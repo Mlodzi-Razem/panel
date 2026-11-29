@@ -56,7 +56,9 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
             {
                 labelKey: 'groupMine',
                 items: [
-                    {href: '/', labelKey: 'dashboard', icon: 'dashboard'},
+                    {href: '/', labelKey: 'start', icon: 'start'},
+                    {href: '/kawiarnia', labelKey: 'kawiarnia', icon: 'community'},
+                    {href: '/panel', labelKey: 'dashboard', icon: 'dashboard'},
                     {href: '/user', labelKey: 'user', icon: 'profile'},
                 ],
             },

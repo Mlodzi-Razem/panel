@@ -1,0 +1,211 @@
+/*!
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space-6);
+    align-items: start;
+
+    @media (max-width: 1000px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.urgent {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+
+    svg {
+        font-size: 1.5rem;
+        flex-shrink: 0;
+    }
+
+    > div {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        min-width: 0;
+    }
+
+    a {
+        text-decoration: underline;
+        font-weight: 600;
+    }
+}
+
+.welcome {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.chips {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.links {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: var(--space-3);
+}
+
+.linkTile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 3rem;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    font-weight: 600;
+    transition: var(--transition-all);
+
+    > svg:first-child {
+        font-size: 1.5rem;
+        color: var(--color-primary);
+        flex-shrink: 0;
+    }
+
+    &:hover {
+        background: var(--color-primary-soft);
+        border-color: var(--color-primary-light);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-focus-strong);
+        outline-offset: 2px;
+    }
+}
+
+.external {
+    margin-left: auto;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.news,
+.events,
+.cafe,
+.affairs {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+
+    > li {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        padding: var(--space-3) 0;
+    }
+
+    > li + li {
+        border-top: 1px solid var(--color-border);
+    }
+
+    small {
+        color: var(--color-text-muted);
+    }
+
+    a {
+        color: var(--color-primary);
+        font-weight: 600;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}
+
+.newsHead {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.composer {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-4);
+
+    summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--color-primary);
+        margin-bottom: var(--space-3);
+        min-height: var(--control-height);
+        display: flex;
+        align-items: center;
+    }
+}
+
+.demo {
+    color: var(--color-text-muted);
+}
+
+.cafeMeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+}
+
+.cafeText {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.affair {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-direction: row;
+}

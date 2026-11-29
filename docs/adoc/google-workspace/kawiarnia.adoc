@@ -1,0 +1,146 @@
+== Kawiarnia Centralna and the start page (Google Workspace)
+
+In the Microsoft 365 vision "Kawiarnia Centralna" was a Viva Engage community. On Google Workspace it is a
+*space in Google Chat*, shown in the Panel at `/kawiarnia` next to the new *Start* page (`/`), which replaces the
+planned SharePoint start site. The earlier dashboard lives on at `/panel` ("Pulpit").
+
+=== What the Panel does and does not do
+
+* The Panel reads the threads of the space, shows them with a kind, a topic, counts of replies and reactions, and the
+  "best answer" of questions, and lets a member start a thread (discussion, question, poll, praise).
+* Replies are written in Google Chat itself (the page links to the thread). Exception: the `PANEL_NATIVE` provider,
+  see "Way out" below.
+* The kind and the topic of a post are coded in the first line of the Chat message, so the message reads well in Chat
+  too: `[Pytanie] #kampanie`, an empty line, the text, poll options as lines starting with `○ `, and a last line
+  `— Ada K.` (first name and initial of the author). A message typed in Chat without the header line is a plain
+  discussion without a topic.
+* The "best answer" is kept in the Panel (table `community_best_answers`: thread, reply, who marked). It can be marked by
+  the author of the question (known only for threads started through the Panel) or by a moderator (an admin or a
+  member with a current ZK mandate), on question threads only. Marking and clearing are audited (ids only).
+
+=== Binding configuration
+
+Nothing is hard-coded. A *binding* (`chat_channel_bindings`) links something in the Panel to a space:
+
+[cols="1,3"]
+|===
+|Column |Meaning
+|`owner_kind`, `owner_ref` |`COMMUNITY` (a code such as `KAWIARNIA`), `BODY` / `DISTRICT` (an id), `GROUP` (a code)
+|`purpose` |`GENERAL` or `ANNOUNCEMENTS`; one live binding per owner and purpose
+|`provider` |`GOOGLE_CHAT` or `PANEL_NATIVE`
+|`space_name` |the immutable resource name `spaces/...`; never the display name
+|`display_name_cached` |only a cache, refreshed when the binding is connected or reconnected
+|`membership_group` |address of the Google group that holds the members of the space (informational; see below)
+|`drive_folder_url` |optional shared drive folder pinned to the community (files go there, not through Chat)
+|`state`, `missing_since`, `last_seen_at`, `last_error_code` |`ACTIVE`, `MISSING`, `ARCHIVED` and when the space was last seen
+|===
+
+"Kawiarnia Centralna" is the binding of the community whose code is set by `panel.community.community-code`
+(env `PANEL_COMMUNITY_CODE`, default `KAWIARNIA`). Admins (BODIES_MANAGE) manage bindings in the Panel under
+*Kawiarnia > Settings*: list, "connect to an existing space" (by resource name; the Panel checks that the space exists
+and is readable), "connect another space", "continue in the Panel", "import history", "archive". Every operation is
+audited with ids and field names only.
+
+Creating a space is *not* implemented. With the Chat API it is `spaces.create` (space type `SPACE`, with a
+`displayName`), followed by `spaces.members.create` for the group; an admin can do the same in the Chat UI. The
+procedure for now: create the space in Chat, add the association group, connect the space in the Panel.
+
+=== How the space gets its members
+
+The space is joined by a *Google group*, for example `wszyscy@mlodzirazem.org`, which the Panel keeps in sync with the
+register of members (one-way: the Panel is the source of truth, the group is overwritten from it; see the
+group-synchronisation notes of the Google Workspace plan). The group is added to the space once (Chat UI or
+`spaces.members.create` with a group member). Moderators are *space managers* and are set per person
+(`spaces.members.patch`, role `ROLE_MANAGER`); the Panel does not manage that, it only records `membership_group` for
+reference. Managers of the space and moderators of the Panel (for the best answer) are two separate lists on purpose.
+
+=== Resilience: the source of truth may disappear
+
+Every call of the Chat provider has a connect and a read timeout and returns a short error code, never a body.
+
+* HTTP 403, 404 or 410 from Chat: the space is deleted or the Panel lost access. The binding becomes `MISSING`
+  (`missing_since` and `last_error_code` are written once) and is no longer read from Chat.
+* Timeouts, 5xx and token problems: result "unavailable"; *no state is changed*.
+* The pages always render. The community page shows a banner ("the space was deleted or is unavailable") and the
+  content from the copy kept in the Panel, read-only. Admins get "connect another space" (the history stays with the
+  binding), "continue in the Panel" and "archive". No error page, no HTTP 500.
+* With the Chat provider switched off (`panel.community.chat-mode=disabled`, the default) the page shows the archive
+  and a banner too; the start page shows the same, and a failing block never takes the page down.
+
+=== Copy of the messages and import of the history
+
+`chat_messages_archive` holds, per binding, every message the Panel has seen: message and thread names, the author
+(`author_member_id` only when the Panel created the message, plus a label), the text, kind and topic, the reaction
+count and `deleted_at`. It is filled on *every live read*, by the history import and by the `PANEL_NATIVE` provider; the
+community view is always rendered from it. The Workspace Events API (push of created, updated and deleted messages) is
+the planned way to keep it current without reading and to set `deleted_at`; until then a message deleted in Chat stays
+in the copy.
+
+*History import*: `listAllMessages(space, pageToken)` of the port reads the whole history oldest first, and the admin
+task "import history" copies it into the archive. It is behind `panel.community.history-import-enabled`
+(default `false`); in demo mode it works on made-up data.
+
+*GDPR*: the archive is personal data (authors, texts). The members get the information duty text of the Panel privacy
+notice extended with the Chat archive. Retention is configurable: `panel.community.archive-retention-days` (default `0`,
+no limit) purges older messages nightly. When a member is anonymised, `CommunityService.anonymizeMember` removes the
+member id and label from their messages and strips the signature line from the text; it has to be called by the member
+anonymisation (M8), which is not wired yet. Texts typed by members in Chat are kept as typed; the author label of
+messages the Panel did not create is Chat's display name.
+
+=== Way out: the PANEL_NATIVE provider
+
+A minimal provider that keeps threads and replies only in the Panel, in the same tables. It is the way to leave Google
+Chat, or to continue after the space disappeared: "continue in the Panel" switches the binding to `PANEL_NATIVE`, keeps
+the whole archived history and takes new threads and replies (the Panel writes the replies; Chat is no longer involved).
+There is no way back to the same space; connect another one instead.
+
+=== Tasks and files
+
+Team *tasks* are not done through Chat; they are a future Panel module (only noted here). *Files* are a shared Google
+Drive folder pinned to the team (`drive_folder_url` of the binding, optional); in Chat only a link or a card appears.
+
+=== Configuration reference
+
+[cols="2,3"]
+|===
+|Property (env) |Meaning
+|`panel.community.chat-mode` (`PANEL_COMMUNITY_CHAT_MODE`) |`disabled` (default), `demo` (made-up data, spaces whose id contains `GONE` answer 404), `google`
+|`panel.community.calendar-mode`, `calendar-id` |the same for the calendar of the start page; `PANEL_COMMUNITY_CALENDAR_MODE`, `PANEL_COMMUNITY_CALENDAR_ID`
+|`panel.community.community-code` |code of the community that is Kawiarnia (default `KAWIARNIA`)
+|`panel.community.credentials-file` |path of the service account key (a mounted secret; the key is never in the repository)
+|`panel.community.delegated-user` |optional: act as this Workspace user (domain-wide delegation)
+|`panel.community.space-url-template`, `thread-url-template` |links to a space and a thread; `{space}` and `{thread}` placeholders; by default a link to the space
+|`panel.community.history-import-enabled`, `archive-retention-days` |see above
+|`panel.start.links.*` (`PANEL_START_LINK_MAIL`, `_CHAT`, `_CALENDAR`, `_DRIVE`, `_WIKI`, `_HELP`) |quick links of the start page; an empty address hides the link
+|===
+
+Quick links are plain properties on purpose: the addresses change rarely and need neither an editor nor a migration.
+
+=== Google side: scopes and settings
+
+* *Service account* with a JSON key (secret in Kubernetes). Two ways of acting, chosen by `delegated-user`:
+** *As the Chat app* (no delegated user): scope `https://www.googleapis.com/auth/chat.bot`; the Chat API must be enabled
+   in the project, a Chat app must be configured (Chat API > Configuration) and added to the space. Posts are made by
+   the app, and the Panel signs them with the author's first name and initial.
+** *As a user* (domain-wide delegation of the service account in the Admin console > Security > API controls, for the
+   delegated user): scope `https://www.googleapis.com/auth/chat.messages` (read and write; add `chat.spaces.readonly`
+   when only reading). Posts are then made by that user, not by the members who wrote them in the Panel.
+* Posting *as the member* needs the member's own OAuth token with a Chat scope; the Panel does not hold those tokens, so
+  members' posts are always signed by the app (or the delegated user) with their label.
+* Calendar: scope `https://www.googleapis.com/auth/calendar.readonly`, the calendar shared with the service account (or
+  domain-wide delegation).
+* Admin console: Chat must be turned on for the organisation unit, and the policies for spaces and for apps must allow
+  the Chat app and the group in the space.
+
+=== Limits of the API to verify on the tenant
+
+* Messages: `spaces.messages.list` with `filter` on `createTime` and `orderBy`, `emojiReactionSummaries` on messages,
+  `threadReply` and `thread.name`: the shapes are implemented from the documentation and tested against recorded
+  shapes only; check on the real tenant (also which scopes and which authentication, app or user, return reactions and
+  all messages).
+* Listing as the Chat app returns messages only of spaces the app belongs to; as a user it needs the user in the space.
+* Quotas of the Chat API are per project and per space; the Panel reads the last 60 days in at most 3 pages per page view.
+  If this proves heavy, put a short cache in front or switch to the Events API.
+* Whether a stable link to a single thread exists (default: a link to the space; `thread-url-template` overrides it).
+* Whether polls can be offered natively: the Chat API has none, so a poll is a post with options; voting is by reactions.
+* `spaces.create` for programmatic creation of spaces, and `spaces.members` for groups and managers (not implemented here).
