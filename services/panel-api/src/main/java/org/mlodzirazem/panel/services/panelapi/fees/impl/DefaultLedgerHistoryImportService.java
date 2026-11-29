@@ -83,6 +83,9 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private static final String NOT_CLASSIFIED = "Niesklasyfikowane";
     private static final String EXEMPTION_JUSTIFICATION = "Import historyczny: macierz zwolnień";
+    private static final String FORMER_MEMBER_CATEGORY = "SKLADKA_BYLI";
+    private static final String FORMER_MEMBER_NOTE = "Składka od osoby już nienależącej do stowarzyszenia";
+    private static final String WITHDRAWAL_KEY_PREFIX = "bank-withdrawal:";
 
     private enum Kind {
         FEE, DONATION, REFUND, EXPENSE, CASH_WITHDRAWAL, BANK_FEE, OTHER_INCOME, UNCLASSIFIED;
@@ -539,12 +542,20 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
 
             String status;
             String note = null;
+            String categoryOverride = null;
 
             if (p.amount().signum() < 0) {
                 status = "OUTGOING";
                 outgoing++;
             } else if (p.kind() == Kind.FEE) {
-                if (resolved.isEmpty()) {
+                if (resolved.isEmpty() && !p.allocations().isEmpty()) {
+                    // every named payer is no longer a member (not in the register): booked as their fee, not matched
+                    status = "IGNORED";
+                    note = FORMER_MEMBER_NOTE;
+                    categoryOverride = FORMER_MEMBER_CATEGORY;
+                    unresolvedFee++;
+                    unresolvedAmount = unresolvedAmount.add(p.amount());
+                } else if (resolved.isEmpty()) {
                     status = "UNMATCHED";
                     unresolvedFee++;
                     unmatched++;
@@ -561,7 +572,8 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
                     : NOT_CLASSIFIED;
             }
 
-            String categoryCode = p.categoryCode() != null ? p.categoryCode() : p.kind().defaultCategory();
+            String categoryCode = categoryOverride != null ? categoryOverride
+                : p.categoryCode() != null ? p.categoryCode() : p.kind().defaultCategory();
             Long categoryId = categoryCode == null ? null : categories.get(categoryCode).id();
 
             Map<String, Object> params = new HashMap<>();
@@ -622,6 +634,22 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
 
             if (e.document() != null) {
                 link(actor, e.document(), categoryId, p.amount().abs(), txId, null, documentIds, docCount);
+            }
+
+            if (p.kind() == Kind.CASH_WITHDRAWAL && p.amount().signum() < 0) {
+                // a withdrawal moves money from the account to the cash box: mirror it as cash income
+                int mirrored = jdbc.sql("""
+                    INSERT INTO cash_operations (stable_key, import_id, operation_date, amount, category_id,
+                        description, recorded_by_id, created_by_user_id)
+                    VALUES (:key, :import, :date, :amount, :category, :description, :actor, :actor)
+                    ON CONFLICT (stable_key) DO NOTHING
+                    """)
+                    .param("key", WITHDRAWAL_KEY_PREFIX + e.stableKey()).param("import", importId)
+                    .param("date", p.booking()).param("amount", p.amount().negate()).param("category", categoryId)
+                    .param("description", "Wypłata z rachunku do kasy (import)").param("actor", actor).update();
+                cashCount.received++;
+                cashCount.created += mirrored;
+                cashCount.skipped += 1 - mirrored;
             }
         }
 
@@ -711,8 +739,8 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
         String base = note == null || note.isBlank() ? null : note.strip();
         String marker = !feeIncome ? null
             : named == 0 ? "Import: brak numeru członka"
-            : resolved == 0 ? "Import: nieznany numer członka"
-            : resolved < named ? "Import: część kwoty dla nieznanego numeru członka" : null;
+            : resolved == 0 ? "Import: składka od osoby już nienależącej"
+            : resolved < named ? "Import: część kwoty od osoby już nienależącej" : null;
 
         return marker == null ? base : base == null ? marker : base + " | " + marker;
     }

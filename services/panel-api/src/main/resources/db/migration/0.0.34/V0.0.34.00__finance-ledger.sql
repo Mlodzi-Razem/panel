@@ -43,6 +43,7 @@ CREATE TABLE finance_categories
 
 INSERT INTO finance_categories (code, name, direction, sort_order)
 VALUES ('SKLADKA', 'Składka członkowska', 'INCOME', 10),
+       ('SKLADKA_BYLI', 'Składka od osoby już nienależącej', 'INCOME', 15),
        ('DAROWIZNA', 'Darowizna', 'INCOME', 20),
        ('ZWROT', 'Zwrot', 'INCOME', 30),
        ('INNY_PRZYCHOD', 'Inny przychód', 'INCOME', 90),

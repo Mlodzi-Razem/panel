@@ -115,12 +115,15 @@ class LedgerHistoryImportTest extends DomainTestSupport {
         LedgerHistoryReport report = service.importHistory(actor.getId(), sample(), SHA, false);
 
         assertThat(report.applied()).isTrue();
-        assertThat(report.bankTransactionStatuses()).containsEntry("MATCHED", 1).containsEntry("UNMATCHED", 2)
-                                                    .containsEntry("IGNORED", 1);
+        assertThat(report.bankTransactionStatuses()).containsEntry("MATCHED", 1).containsEntry("UNMATCHED", 1)
+                                                    .containsEntry("IGNORED", 2);
         assertThat(report.unresolvedFeeTransactions()).isEqualTo(2);
         assertThat(report.unresolvedFeeAmount()).isEqualTo("10.00");
         assertThat(jdbc.queryForObject("SELECT ledger_note FROM bank_transactions WHERE stable_key = 'k3'",
-            String.class)).isEqualTo("Import: nieznany numer członka");
+            String.class)).isEqualTo("Import: składka od osoby już nienależącej");
+        assertThat(jdbc.queryForObject("SELECT c.code || '|' || t.status || '|' || t.ignored_note FROM bank_transactions t "
+            + "JOIN finance_categories c ON c.id = t.category_id WHERE t.stable_key = 'k3'", String.class))
+            .isEqualTo("SKLADKA_BYLI|IGNORED|Składka od osoby już nienależącej do stowarzyszenia");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM fee_payments p JOIN bank_transactions t ON "
             + "t.id = p.bank_transaction_id WHERE t.stable_key = 'k3'", Long.class)).isZero();
         assertThat(report.feePayments().created()).isEqualTo(2);
@@ -155,6 +158,20 @@ class LedgerHistoryImportTest extends DomainTestSupport {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM accounting_document_links", Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM fee_adjustments WHERE kind = 'EXEMPTION'",
             Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void cashWithdrawalIsMirroredIntoTheCashBookOnce() {
+        members();
+        LedgerHistoryImport withdrawal = body(List.of(other("w1", "-100.00", "CASH_WITHDRAWAL", "WYPLATA_GOTOWKI")),
+            List.of(), List.of());
+
+        service.importHistory(actor.getId(), withdrawal, SHA, false);
+        service.importHistory(actor.getId(), withdrawal, SHA, false);
+
+        assertThat(jdbc.queryForObject("SELECT amount FROM cash_operations WHERE stable_key = 'bank-withdrawal:w1'",
+            java.math.BigDecimal.class)).isEqualByComparingTo("100.00");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cash_operations", Long.class)).isEqualTo(1);
     }
 
     @Test
