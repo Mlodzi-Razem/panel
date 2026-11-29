@@ -81,6 +81,8 @@ public abstract class DomainTestSupport {
         jdbc.execute("DELETE FROM recruitment_decisions");
         jdbc.execute("DELETE FROM admission_bans");
         jdbc.execute("DELETE FROM recruitment_cases");
+        jdbc.execute("DELETE FROM finance_dashboards WHERE owner_id IS NOT NULL");
+        jdbc.execute("UPDATE finance_dashboards SET created_by_user_id = NULL, updated_by_user_id = NULL");
         jdbc.execute("DELETE FROM audited_operations");
         jdbc.execute("DELETE FROM member_change_requests");
         jdbc.execute("DELETE FROM member_district_affiliations");
@@ -96,7 +98,8 @@ public abstract class DomainTestSupport {
 
     @AfterEach
     protected void cleanFees() {
-        for (String table : new String[]{"fee_payment_allocations", "fee_payments", "bank_transactions", "bank_statement_imports", "fee_dues", "fee_adjustments",
+        for (String table : new String[]{"accounting_document_links", "accounting_documents", "cash_operations",
+            "fee_payment_allocations", "fee_payments", "bank_transactions", "bank_statement_imports", "fee_dues", "fee_adjustments",
             "member_fee_tiers", "fee_sender_ibans", "fee_tier_rates", "fee_tiers"}) {
             jdbc.execute("DELETE FROM " + table);
         }

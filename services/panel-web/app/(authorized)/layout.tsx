@@ -80,7 +80,11 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
             },
             {
                 labelKey: 'groupFinance',
-                items: [{href: '/fees', labelKey: 'fees', icon: 'fees'}],
+                items: [
+                    {href: '/fees', labelKey: 'fees', icon: 'fees'},
+                    ...(hasPermission(me.me, PERMISSIONS.feesRead)
+                        ? [{href: '/finanse/kokpit', labelKey: 'cockpit', icon: 'fees' as const}] : []),
+                ],
             },
         ];
 

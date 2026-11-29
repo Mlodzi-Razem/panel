@@ -20,7 +20,7 @@ import { Tabs } from "@/components/ui/Blocks";
 import { hasPermission } from "@/panel-api/members/me";
 import { LinkedMe, PERMISSIONS } from "@/panel-api/members/types";
 
-export type FeeTab = 'mine' | 'finance' | 'tiers' | 'import' | 'transactions';
+export type FeeTab = 'mine' | 'finance' | 'tiers' | 'import' | 'transactions' | 'cockpit';
 
 export function managesFees(me: LinkedMe): boolean {
     return me.permissions.global.includes(PERMISSIONS.feesManage);
@@ -41,6 +41,7 @@ export default async function FeeTabs({me, active}: { me: LinkedMe; active: FeeT
     const tabs: { key: FeeTab; href: string; shown: boolean }[] = [
         {key: 'mine', href: '/fees', shown: true},
         {key: 'finance', href: '/fees/finance', shown: reader},
+        {key: 'cockpit', href: '/finanse/kokpit', shown: reader},
         {key: 'tiers', href: '/fees/tiers', shown: reader},
         {key: 'import', href: '/fees/import', shown: manager},
         {key: 'transactions', href: '/fees/transactions', shown: manager},
