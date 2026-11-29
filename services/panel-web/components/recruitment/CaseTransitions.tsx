@@ -25,12 +25,8 @@ import Button from "@/components/button/Button";
 import { SelectField, TextAreaField, TextField } from "@/components/form/Fields";
 import styles from "@/components/recruitment/recruitment.module.scss";
 import { transitionCaseAction, transitionCaseFormAction } from "@/app/actions/recruitment";
-import {
-    CaseTransition,
-    NOTE_REQUIRED_REASON,
-    REJECTION_NOTE_MAX_LENGTH,
-    RejectionReason,
-} from "@/panel-api/members/recruitment";
+import type { CaseTransition, RejectionReason } from "@/panel-api/members/recruitment";
+import { NOTE_REQUIRED_REASON, REJECTION_NOTE_MAX_LENGTH } from "@/panel-api/members/recruitment-rules";
 
 /** A body the decision forms offer as the deciding one: the ZO of the case district or the ZK. */
 export type DecidingBodyOption = {

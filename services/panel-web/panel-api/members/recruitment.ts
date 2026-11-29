@@ -37,9 +37,7 @@ export const rejectionReasonSchema = z.enum([
     'NOT_FIT', 'NO_DECLARATION', 'NO_CONTACT', 'VOTE_FAILED', 'FALSE_ENTRY', 'ZK_BAN', 'OTHER',
 ]);
 
-/** The reason that needs a free-text note (the API answers REJECTION_NOTE_REQUIRED without it). */
-export const NOTE_REQUIRED_REASON = 'OTHER';
-export const REJECTION_NOTE_MAX_LENGTH = 1000;
+export { NOTE_REQUIRED_REASON, REJECTION_NOTE_MAX_LENGTH } from "@/panel-api/members/recruitment-rules";
 
 /**
  * Soft duplicate hint of the back office (never a block): an e-mail that is already a member's, an open case
