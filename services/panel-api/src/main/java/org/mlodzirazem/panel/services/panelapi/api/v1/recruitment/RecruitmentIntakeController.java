@@ -32,6 +32,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.Re
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentCaseRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentIntake;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentIntakeRepository;
+import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentDuplicateWarnings;
 import org.mlodzirazem.panel.services.panelapi.recruitment.intake.IntakeSubmission;
 import org.mlodzirazem.panel.services.panelapi.recruitment.intake.RecruitmentIntakeFormService;
 import org.mlodzirazem.panel.services.panelapi.recruitment.intake.RecruitmentIntakeQueueService;
@@ -74,6 +75,7 @@ public class RecruitmentIntakeController {
     private final RecruitmentIntakeQueueService queue;
     private final TRecruitmentIntakeRepository intakes;
     private final TRecruitmentCaseRepository cases;
+    private final RecruitmentDuplicateWarnings duplicates;
 
     public record IntakeRequest(
         @Nullable String firstName,
@@ -112,7 +114,8 @@ public class RecruitmentIntakeController {
     public record IntakeDetail(IntakeSummary summary, @Nullable String firstName, @Nullable String lastName,
                                @Nullable String email, @Nullable String phone, @Nullable String birthDate,
                                @Nullable String locality, String consentVersion, ZonedDateTime consentedAt,
-                               boolean openCaseWithSameEmail, IntakeActions actions) {
+                               boolean openCaseWithSameEmail, IntakeActions actions,
+                               List<RecruitmentResponses.DuplicateWarningResponse> duplicateWarnings) {
     }
 
     public record DistrictRequest(@Nullable Long districtBodyId) {
@@ -121,7 +124,8 @@ public class RecruitmentIntakeController {
     public record DiscardRequest(@Nullable RecruitmentIntakeDiscardReason reason) {
     }
 
-    public record AcceptedResponse(long caseId) {
+    public record AcceptedResponse(long caseId,
+                                   List<RecruitmentResponses.DuplicateWarningResponse> duplicateWarnings) {
     }
 
     @GetMapping(IntakeBodyLimitFilter.PATH)
@@ -201,7 +205,11 @@ public class RecruitmentIntakeController {
             throw new ForbiddenException("RECRUITMENT_MANAGE is required in the submission's district");
         }
 
-        return new AcceptedResponse(queue.accept(id, caller.id()));
+        // hints of the waiting submission, read before the accept erases its data; the case never counts itself
+        List<RecruitmentResponses.DuplicateWarningResponse> warnings = intakeWarnings(caller, intake);
+        long caseId = queue.accept(id, caller.id());
+
+        return new AcceptedResponse(caseId, warnings);
     }
 
     @PostMapping("/recruitment-intakes/{id}/discard")
@@ -267,7 +275,20 @@ public class RecruitmentIntakeController {
             intake.getPhone(), intake.getBirthDate() == null ? null : intake.getBirthDate().toString(),
             intake.getLocality(), intake.getConsentVersion(), intake.getConsentedAt(),
             hasReadableOpenCase(caller, intake.getEmail()),
-            new IntakeActions(accept, pending, pending, erase));
+            new IntakeActions(accept, pending, pending, erase),
+            pending ? intakeWarnings(caller, intake) : List.of());
+    }
+
+    private List<RecruitmentResponses.DuplicateWarningResponse> intakeWarnings(Caller caller,
+                                                                              TRecruitmentIntake intake) {
+        if (intake.getStatus() != RecruitmentIntakeStatus.PENDING) {
+            return List.of();
+        }
+
+        return duplicates.forEmail(intake.getEmail(), districtId(intake), null, intake.getId(),
+                caller.permissions().canGlobally(PermissionType.CONTACT_PERSONAL_DATA_READ)).stream()
+            .map(RecruitmentResponses.DuplicateWarningResponse::of)
+            .toList();
     }
 
     /** A duplicate hint limited to the cases the caller may read anyway; members and bans are never consulted. */

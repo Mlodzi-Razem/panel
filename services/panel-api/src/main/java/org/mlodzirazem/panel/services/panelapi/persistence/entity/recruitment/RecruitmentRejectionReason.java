@@ -18,5 +18,5 @@
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment;
 
 public enum RecruitmentRejectionReason {
-    NOT_FIT, NO_DECLARATION, NO_CONTACT, VOTE_FAILED, FALSE_ENTRY, ZK_BAN
+    NOT_FIT, NO_DECLARATION, NO_CONTACT, VOTE_FAILED, FALSE_ENTRY, ZK_BAN, OTHER
 }

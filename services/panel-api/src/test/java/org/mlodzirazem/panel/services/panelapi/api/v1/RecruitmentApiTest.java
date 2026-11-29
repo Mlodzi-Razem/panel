@@ -147,6 +147,41 @@ class RecruitmentApiTest extends ApiTestSupport {
     }
 
     @Test
+    void otherReasonNeedsANoteAndDuplicateHintsReachTheCaseCard() {
+        Res inSilesia = post(zoB, "/recruitment-cases", caseBody(slaskie(),
+            candidate("Barbara", "Slaska", "wspolny-api@example.org")));
+        assertThat(inSilesia.body().path("duplicateWarnings").isMissingNode()
+            || inSilesia.body().path("duplicateWarnings").isEmpty()).isTrue();
+
+        Res mine = post(zoA, "/recruitment-cases", caseBody(mazowieckie(),
+            candidate("Kandydat", "Kandydacki", "Wspolny-API@example.org")));
+        assertThat(mine.status()).isEqualTo(201);
+        assertThat(mine.body().path("duplicateWarnings")).hasSize(1);
+        assertThat(mine.body().path("duplicateWarnings").get(0).path("kind").asString())
+            .isEqualTo("OPEN_CASE_OTHER_DISTRICT");
+        assertThat(mine.body().path("duplicateWarnings").get(0).path("districtName").asString())
+            .isEqualTo(district("slaskie").getName());
+        assertThat(mine.body().path("duplicateWarnings").get(0).has("memberRef")).isFalse();
+        long id = mine.body().path("id").asLong();
+
+        // read-only viewers get the same hints on the card
+        assertThat(get(readerA, "/recruitment-cases/" + id).body().path("duplicateWarnings")).hasSize(1);
+
+        Res noNote = post(zoA, "/recruitment-cases/" + id + "/transitions",
+            Map.of("target", "REJECTED", "rejectionReason", "OTHER"));
+        assertThat(noNote.status()).isEqualTo(422);
+        assertThat(noNote.code()).isEqualTo("REJECTION_NOTE_REQUIRED");
+
+        Res closed = post(zoA, "/recruitment-cases/" + id + "/transitions",
+            Map.of("target", "REJECTED", "rejectionReason", "OTHER", "note", " Powód własny "));
+        assertThat(closed.status()).isEqualTo(200);
+        assertThat(closed.body().path("rejectionReason").asString()).isEqualTo("OTHER");
+        assertThat(closed.body().path("rejectionNote").asString()).isEqualTo("Powód własny");
+        // a closed case carries no hints
+        assertThat(closed.body().path("duplicateWarnings")).isEmpty();
+    }
+
+    @Test
     void listIsScopedAndFilterable() {
         post(zoA, "/recruitment-cases", caseBody(mazowieckie(), candidate("Anna", "Mazowiecka", "a@example.org")));
         post(zoA, "/recruitment-cases", caseBody(mazowieckie(), candidate("Adam", "Mazowiecki", "b@example.org")));
@@ -325,7 +360,7 @@ class RecruitmentApiTest extends ApiTestSupport {
         List<String> reasons = new ArrayList<>();
         options.body().path("transitions").get(2).path("rejectionReasons")
             .forEach(node -> reasons.add(node.asText()));
-        assertThat(reasons).containsExactly("FALSE_ENTRY");
+        assertThat(reasons).containsExactly("FALSE_ENTRY", "OTHER");
 
         assertThat(get(readerA, "/recruitment-cases/" + caseId + "/transitions").status()).isEqualTo(200);
         assertThat(get(zoB, "/recruitment-cases/" + caseId + "/transitions").status()).isEqualTo(403);
@@ -352,7 +387,7 @@ class RecruitmentApiTest extends ApiTestSupport {
         List<String> reasons = new ArrayList<>();
         atDeclaration.body().path("transitions").get(1).path("rejectionReasons")
             .forEach(node -> reasons.add(node.asText()));
-        assertThat(reasons).containsExactly("NO_DECLARATION");
+        assertThat(reasons).containsExactly("NO_DECLARATION", "FALSE_ENTRY", "OTHER");
 
         post(zoA, "/recruitment-cases/" + caseId + "/transitions",
             Map.of("target", "REJECTED", "rejectionReason", "NO_DECLARATION"));
@@ -637,7 +672,7 @@ class RecruitmentApiTest extends ApiTestSupport {
         List<String> reasons = new ArrayList<>();
         options.body().path("transitions").get(1).path("rejectionReasons")
             .forEach(node -> reasons.add(node.asText()));
-        assertThat(reasons).containsExactly("VOTE_FAILED", "ZK_BAN");
+        assertThat(reasons).containsExactly("VOTE_FAILED", "ZK_BAN", "OTHER");
     }
 
     @Test

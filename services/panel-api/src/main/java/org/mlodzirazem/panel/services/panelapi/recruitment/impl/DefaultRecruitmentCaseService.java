@@ -152,7 +152,8 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
     @Override
     @Transactional
     public TRecruitmentCase transition(long caseId, RecruitmentCaseStatus target,
-                                       @Nullable RecruitmentRejectionReason reason, long actorMemberId) {
+                                       @Nullable RecruitmentRejectionReason reason, @Nullable String note,
+                                       long actorMemberId) {
         TRecruitmentCase candidateCase = open(caseId);
         RecruitmentCaseStatus from = candidateCase.getStatus();
 
@@ -166,6 +167,8 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
                     + " is not part of the intake cluster");
         }
 
+        String rejectionNote = null;
+
         if (target == RecruitmentCaseStatus.REJECTED) {
             if (reason == null) {
                 throw new RuleViolationException("REJECTION_REASON_REQUIRED",
@@ -177,7 +180,9 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
                     "The reason " + reason.name() + " does not end a case before the declaration");
             }
 
+            rejectionNote = RecruitmentRules.checkRejectionNote(reason, note);
             candidateCase.setRejectionReason(reason);
+            candidateCase.setRejectionNote(rejectionNote);
             candidateCase.setClosedAt(LocalDate.now(clock));
         }
 
@@ -185,7 +190,9 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
         members.findById(actorMemberId).ifPresent(candidateCase::setUpdatedBy);
         cases.saveAndFlush(candidateCase);
 
-        record(candidateCase, RecruitmentCaseEventType.STATUS_CHANGED, List.of("status"));
+        // the target status is a code, not a value: the timeline names the stage the case moved to
+        events.saveAndFlush(newEvent(candidateCase, RecruitmentCaseEventType.STATUS_CHANGED,
+            "{\"fields\": [\"status\"], \"to\": \"" + target.name() + "\"}"));
         auditLog.record("recruitment :: case-transition",
             AuditPayload.of("caseId", caseId)
                 .withId("districtBodyId", candidateCase.getDistrict().getId())
@@ -193,7 +200,9 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
                 .withOutcome(target.name()));
 
         if (target == RecruitmentCaseStatus.REJECTED) {
-            record(candidateCase, RecruitmentCaseEventType.CASE_CLOSED, List.of("rejection_reason", "closed_at"));
+            record(candidateCase, RecruitmentCaseEventType.CASE_CLOSED, rejectionNote == null
+                ? List.of("rejection_reason", "closed_at")
+                : List.of("rejection_reason", "rejection_note", "closed_at"));
         }
 
         return candidateCase;

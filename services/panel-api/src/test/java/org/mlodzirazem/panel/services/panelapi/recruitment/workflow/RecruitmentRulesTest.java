@@ -137,15 +137,48 @@ class RecruitmentRulesTest {
     @Test
     void rejectionReasonsFollowTheStates() {
         assertThat(RecruitmentRules.allowedRejectionReasons(RecruitmentCaseStatus.PROBATION))
-            .containsExactlyInAnyOrder(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN);
+            .containsExactlyInAnyOrder(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER);
         assertThat(RecruitmentRules.allowedRejectionReasons(RecruitmentCaseStatus.PROBATION_EXTENDED))
-            .containsExactlyInAnyOrder(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN);
+            .containsExactlyInAnyOrder(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER);
         assertThat(RecruitmentRules.allowedRejectionReasons(RecruitmentCaseStatus.ZK_VOTING))
-            .containsExactlyInAnyOrder(RecruitmentRejectionReason.VOTE_FAILED, RecruitmentRejectionReason.ZK_BAN);
+            .containsExactlyInAnyOrder(RecruitmentRejectionReason.VOTE_FAILED, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER);
+        assertThat(RecruitmentRules.allowedRejectionReasons(RecruitmentCaseStatus.AWAITING_DECLARATION))
+            .containsExactlyInAnyOrder(RecruitmentRejectionReason.NO_DECLARATION,
+                RecruitmentRejectionReason.FALSE_ENTRY, RecruitmentRejectionReason.OTHER);
 
         assertThat(RecruitmentRules.allowedRejectionReasons(RecruitmentCaseStatus.DECLARATION_RECEIVED)).isEmpty();
         assertThat(RecruitmentRules.allowedRejectionReasons(RecruitmentCaseStatus.ZO_RECOMMENDED)).isEmpty();
         assertThat(RecruitmentRules.allowedRejectionReasons(RecruitmentCaseStatus.ACCEPTED)).isEmpty();
+    }
+
+    @Test
+    void otherIsAllowedWhereverACaseCanBeRejected() {
+        for (RecruitmentCaseStatus status : RecruitmentCaseStatus.values()) {
+            if (RecruitmentRules.canTransition(status, RecruitmentCaseStatus.REJECTED)) {
+                assertThat(RecruitmentRules.allowedRejectionReasons(status))
+                    .as("reasons of %s", status).contains(RecruitmentRejectionReason.OTHER);
+            }
+        }
+    }
+
+    @Test
+    void rejectionNoteRules() {
+        assertThatThrownBy(() -> RecruitmentRules.checkRejectionNote(RecruitmentRejectionReason.OTHER, "   "))
+            .isInstanceOf(RuleViolationException.class).extracting("code").isEqualTo("REJECTION_NOTE_REQUIRED");
+        assertThatThrownBy(() -> RecruitmentRules.checkRejectionNote(RecruitmentRejectionReason.OTHER, null))
+            .isInstanceOf(RuleViolationException.class).extracting("code").isEqualTo("REJECTION_NOTE_REQUIRED");
+        assertThatThrownBy(() -> RecruitmentRules.checkRejectionNote(RecruitmentRejectionReason.NOT_FIT,
+            "x".repeat(1001)))
+            .isInstanceOf(RuleViolationException.class).extracting("code").isEqualTo("REJECTION_NOTE_TOO_LONG");
+
+        assertThat(RecruitmentRules.checkRejectionNote(RecruitmentRejectionReason.OTHER, "  powod  "))
+            .isEqualTo("powod");
+        assertThat(RecruitmentRules.checkRejectionNote(RecruitmentRejectionReason.NOT_FIT, " ")).isNull();
+        assertThat(RecruitmentRules.checkRejectionNote(RecruitmentRejectionReason.NOT_FIT, "x".repeat(1000)))
+            .hasSize(1000);
     }
 
     @Test

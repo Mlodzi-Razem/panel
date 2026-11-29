@@ -391,18 +391,22 @@ class DefaultRecruitmentWorkflowService implements RecruitmentWorkflowService {
                 "Rejection %s is not allowed from %s".formatted(reason, recruitmentCase.getStatus()));
         }
 
+        String rejectionNote = RecruitmentRules.checkRejectionNote(reason, note);
+        List<String> closedFields = rejectionNote == null
+            ? List.of("rejection_reason", "closed_at")
+            : List.of("rejection_reason", "rejection_note", "closed_at");
+
         saveDecision(recruitmentCase, actorMemberId, decidingBodyId, RecruitmentDecisionKind.REJECTION,
             decidedOn, signature, note);
 
         recruitmentCase.setRejectionReason(reason);
+        recruitmentCase.setRejectionNote(rejectionNote);
         recruitmentCase.setClosedAt(decidedOn);
 
-        moveTo(recruitmentCase, actorMemberId, RecruitmentCaseStatus.REJECTED, List.of(
-            "rejection_reason", "closed_at"));
-        emit(recruitmentCase, actorMemberId, RecruitmentCaseEventType.CASE_CLOSED, List.of(
-            "rejection_reason", "closed_at"));
+        moveTo(recruitmentCase, actorMemberId, RecruitmentCaseStatus.REJECTED, closedFields);
+        emit(recruitmentCase, actorMemberId, RecruitmentCaseEventType.CASE_CLOSED, closedFields);
 
-        audit(actorMemberId, recruitmentCase, "recruitment :: reject", List.of("rejection_reason", "closed_at"));
+        audit(actorMemberId, recruitmentCase, "recruitment :: reject", closedFields);
 
         return recruitmentCase;
     }
@@ -511,7 +515,17 @@ class DefaultRecruitmentWorkflowService implements RecruitmentWorkflowService {
         recruitmentCase.setUpdatedBy(members.getReferenceById(actorMemberId));
         caseRepository.saveAndFlush(recruitmentCase);
 
-        emit(recruitmentCase, actorMemberId, RecruitmentCaseEventType.STATUS_CHANGED, fields);
+        // the target status is a code, not a value: the timeline of a case names the stage it moved to
+        TRecruitmentCaseEvent event = new TRecruitmentCaseEvent();
+        event.setRecruitmentCase(recruitmentCase);
+        event.setEventType(RecruitmentCaseEventType.STATUS_CHANGED);
+        ObjectNode payload = jsonMapper.createObjectNode();
+        ArrayNode names = payload.putArray("fields");
+        fields.forEach(names::add);
+        payload.put("to", target.name());
+        event.setPayload(jsonMapper.writeValueAsString(payload));
+        event.setCreatedBy(members.getReferenceById(actorMemberId));
+        caseEventRepository.saveAndFlush(event);
 
         return recruitmentCase;
     }

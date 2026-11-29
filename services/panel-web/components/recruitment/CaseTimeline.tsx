@@ -72,7 +72,11 @@ function BlockedSummary({payload}: { payload: unknown }) {
     </>;
 }
 
-export default function CaseTimeline({events}: { events: CaseEvent[] }) {
+export default function CaseTimeline({events, rejectionNote = null}: {
+    events: CaseEvent[];
+    /** The note of the closing decision, shown with the rejection event (it lives on the case, not in the payload). */
+    rejectionNote?: string | null;
+}) {
     const t = useTranslations("recruitment");
     const tEnums = useTranslations("enums");
 
@@ -97,6 +101,8 @@ export default function CaseTimeline({events}: { events: CaseEvent[] }) {
             </div>
             {event.eventType === "CANDIDATE_DATA_CORRECTED" && <CorrectionSummary payload={event.payload}/>}
             {event.eventType === "DECLARATION_BLOCKED" && <BlockedSummary payload={event.payload}/>}
+            {event.eventType === "CASE_CLOSED" && rejectionNote
+                && <p className={styles.timelinePayload}>{t("rejectionNoteShown")}: {rejectionNote}</p>}
             {event.eventType !== "CANDIDATE_DATA_CORRECTED" && event.eventType !== "DECLARATION_BLOCKED"
                 && payloadSummary(event) && <p className={styles.timelinePayload}>{payloadSummary(event)}</p>}
         </li>)}

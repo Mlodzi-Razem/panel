@@ -272,6 +272,11 @@ class RecruitmentRetentionTest extends DomainTestSupport {
 
         retention.runAt(now);
 
+        assertThat(jdbc.queryForObject("SELECT rejection_note FROM recruitment_cases WHERE id = ?", String.class,
+            target.getId())).isNull();
+        assertThat(jdbc.queryForObject("SELECT rejection_reason::text FROM recruitment_cases WHERE id = ?",
+            String.class, target.getId())).isEqualTo("NOT_FIT");
+
         List<String> after = eventTypes(target);
         assertThat(after).startsWith(before.toArray(String[]::new));
         assertThat(after.subList(before.size(), after.size())).containsExactly("CASE_ANONYMIZED");
@@ -471,6 +476,7 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         TRecruitmentCase target = baseCase("ID-R", closedDaysAgo);
         target.setStatus(RecruitmentCaseStatus.REJECTED);
         target.setRejectionReason(RecruitmentRejectionReason.NOT_FIT);
+        target.setRejectionNote("Notatka Sekretna");
         target.setClosedAt(now.toLocalDate().minusDays(closedDaysAgo));
         target.setTrialAccountNumber(990000L + sequence);
         target = cases.saveAndFlush(target);

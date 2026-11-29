@@ -25,12 +25,15 @@ import { TextAreaField, TextField } from "@/components/form/Fields";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import CaseClocks from "@/components/recruitment/CaseClocks";
 import CaseDecisions from "@/components/recruitment/CaseDecisions";
+import CaseStageTrack from "@/components/recruitment/CaseStageTrack";
 import CaseTimeline from "@/components/recruitment/CaseTimeline";
 import CaseTransitions, { DecidingBodyOption } from "@/components/recruitment/CaseTransitions";
 import CandidateDataCorrection from "@/components/recruitment/CandidateDataCorrection";
+import DuplicateWarnings from "@/components/recruitment/DuplicateWarnings";
 import DeclarationLinkButton from "@/components/recruitment/DeclarationLinkButton";
 import DeclarationScanButton from "@/components/recruitment/DeclarationScanButton";
 import { candidateName, caseStatusTone, FormattedCaseDate } from "@/components/recruitment/format";
+import { buildStages } from "@/components/recruitment/stages";
 import styles from "@/components/recruitment/recruitment.module.scss";
 import {
     Badge,
@@ -93,6 +96,13 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
         nationalBoard = bodiesResult.data.find(body => body.kind === "NATIONAL_BOARD") ?? null;
     }
 
+    // the latest refused declaration, if any: the board sees why the candidate could not file it
+    const lastBlock = [...candidateCase.events].reverse().find(event => event.eventType === "DECLARATION_BLOCKED");
+    const blockPayload = (lastBlock?.payload && typeof lastBlock.payload === "object"
+        ? lastBlock.payload : {}) as Record<string, unknown>;
+    const blockReason = typeof blockPayload["reason"] === "string" ? blockPayload["reason"] : null;
+    const stages = buildStages(candidateCase);
+
     const nameComparison = candidateCase.candidateNameComparison ?? null;
     const intakeName = [candidateCase.candidateFirstName, candidateCase.candidateLastName]
         .filter(nonBlank).join(" ");
@@ -126,6 +136,19 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
                         {" · "}{t("artifactsDue")} <FormattedCaseDate value={candidateCase.artifactsDueOn}/>
                     </>}
                 </p>}
+            {open && candidateCase.status === "AWAITING_DECLARATION" && lastBlock && <Notice tone="danger" role="status">
+                <p className={styles.blockedBanner}>
+                    {t("blockedBanner", {
+                        reason: blockReason && t.has(`blockReason.${blockReason}`)
+                            ? t(`blockReason.${blockReason}`)
+                            : t("blockedBannerUnknown"),
+                    })}
+                </p>
+            </Notice>}
+            {open && <DuplicateWarnings warnings={candidateCase.duplicateWarnings}/>}
+            {candidateCase.rejectionNote && <p className={styles.rejectionNote}>
+                <strong>{t("rejectionNoteShown")}:</strong> {candidateCase.rejectionNote}
+            </p>}
             <DescriptionList>
                 <div><dt>{t("fields.district")}</dt><dd>{candidateCase.district.name}</dd></div>
                 <div><dt>{t("fields.email")}</dt><dd>{candidateCase.candidateEmail ?? "—"}</dd></div>
@@ -156,18 +179,21 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
         </Card>}
 
         <Card title={t("transitionsCard")} hint={t("transitionsHint")}>
-            {transitionsResult.ok && bodiesResult.ok && districtBoard
-                ? <CaseTransitions caseId={caseId} transitions={transitionsResult.data.transitions}
-                                   canManage={canManage && open}
-                                   canApprove={canApprove}
-                                   postDeclaration={postDeclaration}
-                                   districtBoard={districtBoard}
-                                   nationalBoard={nationalBoard}/>
-                : <ApiErrorNotice error={transitionsResult.ok
-                    ? (bodiesResult.ok
-                        ? {status: 500, code: "INVALID_RESPONSE", message: ""}
-                        : bodiesResult.error)
-                    : transitionsResult.error}/>}            {canManage && open && <div className={styles.actions}>
+            <CaseStageTrack stages={stages}>
+                {transitionsResult.ok && bodiesResult.ok && districtBoard
+                    ? <CaseTransitions caseId={caseId} transitions={transitionsResult.data.transitions}
+                                       canManage={canManage && open}
+                                       canApprove={canApprove}
+                                       postDeclaration={postDeclaration}
+                                       districtBoard={districtBoard}
+                                       nationalBoard={nationalBoard}/>
+                    : <ApiErrorNotice error={transitionsResult.ok
+                        ? (bodiesResult.ok
+                            ? {status: 500, code: "INVALID_RESPONSE", message: ""}
+                            : bodiesResult.error)
+                        : transitionsResult.error}/>}
+            </CaseStageTrack>
+            {canManage && open && <div className={styles.actions}>
                 <ActionButton action={sendCaseReminderAction.bind(null, caseId)}
                               label={t("sendReminder")}
                               variant="outline"
@@ -275,7 +301,7 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
         </Card>}
 
         <Card title={t("timelineCard")} hint={t("timelineHint")}>
-            <CaseTimeline events={candidateCase.events}/>
+            <CaseTimeline events={candidateCase.events} rejectionNote={candidateCase.rejectionNote ?? null}/>
             <Notice tone="info">
                 <p>{t("clocksHint")}</p>
             </Notice>

@@ -128,3 +128,136 @@
     align-items: center;
     gap: var(--space-3);
 }
+
+/* REK: the stage track (horizontal wide, vertical below 768 px) and its actions. */
+.stageTrackWrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.stageTrack {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+
+    @media (min-width: 768px) {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+    }
+}
+
+.stage {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+
+    @media (min-width: 768px) {
+        flex: 1 1 0;
+        min-width: 7.5rem;
+    }
+
+    &[data-state="done"] {
+        color: var(--gray-700);
+        background: var(--gray-50);
+    }
+
+    &[data-state="skipped"] {
+        opacity: 0.6;
+        border-style: dashed;
+    }
+
+    &[data-state="current"] {
+        color: var(--gray-950);
+        border-color: var(--color-primary);
+        border-width: 2px;
+        background: var(--color-surface);
+        box-shadow: var(--shadow-1);
+    }
+
+    &[data-state="current"][data-tone="danger"] {
+        border-color: var(--color-danger);
+    }
+}
+
+.stageMarker {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-top: 0.3rem;
+    border-radius: var(--radius-pill);
+    border: 2px solid var(--color-border);
+
+    .stage[data-state="done"] & {
+        background: var(--success-strong);
+        border-color: var(--success-strong);
+    }
+
+    .stage[data-state="current"] & {
+        background: var(--color-primary);
+        border-color: var(--color-primary);
+    }
+
+    .stage[data-state="current"][data-tone="danger"] & {
+        background: var(--color-danger);
+        border-color: var(--color-danger);
+    }
+}
+
+.stageBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.stageName {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.stageMeta {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.stageActions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.stageActionsTitle {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.rejectionNote {
+    margin: var(--space-1) 0 0;
+    overflow-wrap: anywhere;
+}
+
+.blockedBanner {
+    margin: 0;
+}

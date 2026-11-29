@@ -342,7 +342,7 @@ class RecruitmentCaseServiceTest extends DomainTestSupport {
             assertThat(option.blockedReason()).as("target %s", option.target()).isNull();
             if (option.target() == RecruitmentCaseStatus.REJECTED) {
                 assertThat(option.rejectionReasons())
-                    .containsExactly(RecruitmentRejectionReason.FALSE_ENTRY);
+                    .containsExactly(RecruitmentRejectionReason.FALSE_ENTRY, RecruitmentRejectionReason.OTHER);
             } else {
                 assertThat(option.rejectionReasons()).isNull();
             }
@@ -401,7 +401,8 @@ class RecruitmentCaseServiceTest extends DomainTestSupport {
             .findFirst()
             .orElseThrow();
         assertThat(probationRejection.rejectionReasons())
-            .containsExactly(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN);
+            .containsExactly(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER);
 
         TRecruitmentCase recommended = workflow.recordZoRecommendation(probation.getId(), actor,
             board("mazowieckie").getId(), probation.getAssessmentNotBeforeOn().plusDays(3),
@@ -419,7 +420,8 @@ class RecruitmentCaseServiceTest extends DomainTestSupport {
         assertThat(fromVoting.getFirst().rejectionReasons()).isNull();
         assertThat(fromVoting.get(1).allowed()).isTrue();
         assertThat(fromVoting.get(1).rejectionReasons())
-            .containsExactly(RecruitmentRejectionReason.VOTE_FAILED, RecruitmentRejectionReason.ZK_BAN);
+            .containsExactly(RecruitmentRejectionReason.VOTE_FAILED, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER);
 
         // One decision is not enough; with both recorded the admission (M6a) opens.
         TMember zk = newMember("Bogna", "Krajowa", "mazowieckie");
