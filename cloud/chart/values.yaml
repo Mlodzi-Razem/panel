@@ -77,6 +77,20 @@ panel:
     enabled: false
     sender: ''
     dailyExternalLimit: 300
+  # Identity provider of the sign-in. entra (default): Microsoft 365 + Teams (panel.secrets.entra).
+  # google: Google Workspace (needs the OAuth client in panel.secrets.google.oauth and a real workspaceDomain below);
+  # the stage keeps entra and needs no Google secret.
+  identity:
+    provider: entra
+  # Google Workspace adapters of panel-api, off by default (the key is panel.secrets.googleDirectory).
+  google:
+    directory:
+      enabled: false
+      writeEnabled: false
+    groupSync:
+      enabled: false
+      dryRun: true
+      removalsEnabled: false
   # Payment instructions on the members' fees page. While bankAccount is empty the page shows no account number.
   # titleTemplate must contain {reference}; the default is the association's transfer title.
   fees:
@@ -182,3 +196,8 @@ panel:
       clientSecret: ''
       clientCertificate: ''
       clientCertificateKey: ''
+    # Google Directory adapter (service account with domain-wide delegation). Leave empty unless panel.google.directory.enabled.
+    googleDirectory:
+      serviceAccountEmail: ''
+      privateKey: ''
+      delegatedAdmin: ''

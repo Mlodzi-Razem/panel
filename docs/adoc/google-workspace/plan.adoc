@@ -1,0 +1,261 @@
+= Panel on Google Workspace: adaptation plan (fork GW)
+:toc: left
+:icons: font
+:sectnums:
+
+The association postponed the move to Microsoft 365 (Google Workspace is free for non-profits). This fork keeps the
+Panel working against a *Google Workspace* tenant for the domain `mlodzirazem.org`, while everything built for
+Microsoft stays in the code, dormant behind configuration. Nothing from Entra, Graph or Teams is removed.
+
+NOTE: Status of this page: package GW, 2026-11-29. The Google code is covered by unit and integration tests against stubs
+only; it has never talked to a real Google tenant. Section <<owner>> lists what the owner has to create before it can.
+
+== Principle: one switch, two families
+
+[cols="1,2,2"]
+|===
+| | `entra` (default) | `google`
+
+| Variable (web and API) | `PANEL_IDENTITY_PROVIDER=entra` or unset | `PANEL_IDENTITY_PROVIDER=google`
+| Browser sign-in | Microsoft 365 (`azure-ad`) and Teams SSO (`teams-sso`) | Google Workspace (`google`)
+| Secrets needed | Entra tenant, client and certificate, as today | OAuth client ID and secret; nothing of Entra
+| Account directory | Graph (`directory/entra`, provisioning B2 behind its flag) | Admin SDK Directory (`directory/google`, behind its flag)
+| Stage | *stays here*: runs with no Google secret at all | not used
+|===
+
+An invalid value stops the application at startup (API and web); a blank value means `entra`. In `google` mode the API
+refuses to start without `panel.identity.google.client-id`.
+
+== Inventory of Microsoft dependencies
+
+=== API (`services/panel-api`)
+
+[cols="2,3,2"]
+|===
+| Place | What it does | In the `google` fork
+
+| `directory/entra` (`EntraProperties`, `EntraGraphAppToken`, `GraphEntraUserLookup`)
+| App-only Graph token (secret or certificate assertion); reads `employeeId`, `userPrincipalName`, `accountEnabled` to link an Entra sign-in
+| Dormant. Without `panel.entra.*` it returns empty and logs once. Untouched.
+
+| `members/impl/DefaultCurrentMemberResolver` (`linkByEmployeeId`)
+| First sign-in link of an Entra account by `employeeId` plus UPN = member number (SEC-20c)
+| Dormant (no Entra sign-in reaches it). Untouched; the `GOOGLE` branch gets the strict rules below.
+
+| `directory/provisioning` (B2: `GraphDirectoryClient`, worker, executor, guard, registry)
+| Creates, converts, disables Entra accounts and group members; behind `panel.directory.provisioning.enabled`
+| Dormant, flag off. *Not replaced yet*: Google account provisioning is a later stage (see <<stages>>).
+
+| `directory/api/provisioning/GroupMappingSource` and the B4 body-to-group mapping
+| Bodies to Entra groups
+| Not used. Replaced by the group reconciliation of this fork (`directory/google/GoogleGroupSync`, dry run, flag off).
+
+| `mail/impl/GraphMailSender`
+| Transactional e-mail (recruitment notices) through Graph `sendMail`, behind `panel.mail.enabled`
+| *Gap*: with `mail.enabled=false` (the default) nothing happens. A Gmail API or SMTP-relay sender is needed before mail can be switched on under Google (see <<stages>>).
+
+| `core/user/IdentityProvider`, `member_identities` (migration 0.0.5)
+| `GOOGLE` and `ENTRA` subjects per member; the Google variant predates the Microsoft move
+| Reused. Migration 0.0.36 adds `linked_via`, `hosted_domain`.
+
+| `api/security/ApiSecurityConfiguration`
+| Verifies the HS256 service token that panel-web signs (iss `panel-web`, aud `panel-api`, shared secret)
+| Unchanged. New: in `google` mode a verifier of Google ID tokens (below).
+|===
+
+=== Web (`services/panel-web`)
+
+[cols="2,3,2"]
+|===
+| Place | What it does | In the `google` fork
+
+| `auth/authOptions.ts`
+| NextAuth providers: `azure-ad`, `teams-sso`, `dev-login`
+| `google` mode registers the Google provider (+ `dev-login`); the Microsoft providers are not registered and their `signIn` cases refuse.
+| `auth/teamsSso.ts`, `auth/entraClientAssertion.ts`
+| Teams token verification (JWKS of the tenant), client assertion for the certificate flow
+| Dormant, unreferenced in `google` mode.
+| `components/teams/*`, `app/(teams)/teams/*`, `teams/`, `teams-start/` (manifests)
+| The Teams tab app and its start tab
+| Dormant. Routes stay; without Teams SSO nobody signs in there. Remove from the Teams side by not uploading the manifests.
+| `config/env.ts`
+| `PANEL_ENTRA_*`
+| Unchanged; new optional `PANEL_IDENTITY_PROVIDER`, `PANEL_GOOGLE_CLIENT_ID`, `PANEL_GOOGLE_CLIENT_SECRET`, `PANEL_GOOGLE_WORKSPACE_DOMAIN`.
+| `app/(public)/login/*`, `i18n/messages/*`
+| Microsoft button and texts
+| Chooses the Google button and texts by mode (`loginWithGoogle`, `*Google` keys).
+| `next.config.ts` (frame-ancestors for Teams hosts)
+| Allows Teams to frame `/teams`
+| Unchanged, harmless.
+|===
+
+=== Chart and deployment (`cloud/`, `deploy/stage/`)
+
+* `panel.secrets.entra` and its env variables: unchanged, optional.
+* New values (all empty or off): `panel.identity.provider: entra`, `panel.google.directory.{enabled,writeEnabled}`,
+  `panel.google.groupSync.{enabled,dryRun,removalsEnabled}`, secret block `panel.secrets.googleDirectory`
+  (service account e-mail, private key, delegated admin).
+* The older `panel.secrets.google.oauth.*` and `panel.web.auth.google.workspaceDomain` already existed (the Google-era
+  chart); they now feed `PANEL_GOOGLE_CLIENT_ID`, `PANEL_GOOGLE_CLIENT_SECRET`, `PANEL_GOOGLE_WORKSPACE_DOMAIN`.
+  The stage keeps its placeholders there; with `entra` they are never read.
+
+== How sign-in works in `google` mode
+
+. The browser signs in with Google through NextAuth. The request carries `hd=mlodzirazem.org`, which only steers the
+  account chooser. *The server enforces it*: the `signIn` callback accepts a profile only with a `sub`,
+  `email_verified=true`, `hd` equal to the Workspace domain and an e-mail of exactly that domain.
+. NextAuth keeps the immutable `sub` (the key of the identity) and the Google ID token in its encrypted session cookie.
+  `getPanelServerSession` (server side only; the session endpoint the browser reads never shows it) attaches the ID
+  token while it is fresh, and the service token that panel-web signs for panel-api carries it as claim `idt`.
+. panel-api verifies `idt` itself with Google's keys (`https://www.googleapis.com/oauth2/v3/certs`, RS256): `iss`
+  (`https://accounts.google.com` or `accounts.google.com`), `aud` = the Panel OAuth client, `exp`, `hd` and the e-mail domain
+  equal to the Workspace domain, `email_verified`, and `sub` equal to the service token's subject. A failure is not
+  an error response: the request just carries no verified e-mail.
+. The first request of an unlinked `sub` links it (`DefaultCurrentMemberResolver`, `google` mode):
+** *only* the verified e-mail counts, never the one panel-web reports;
+** it must match exactly one member's `domain_email` or an entry of `domain_email_aliases` (lower-case); never a name;
+** the local part may carry the number (`imie.000205.nazwisko`): then the number must be the member's own;
+** the member needs a numeric number outside the trial (990000-999999), unallocated (970000-989999) and (unless
+   `panel.members.fixture-numbers-linkable`) fixture (950000-969999) bands;
+** a member that already has a Google identity is not re-linked: the first `sub` stays;
+** the row records `linked_via` (`DOMAIN_EMAIL` or `ALIAS`) and `hosted_domain`; the audit entry names fields only.
+. After the link, requests are resolved by `sub` alone, so the ID token (valid about one hour) is needed only for the
+  first request; later it is simply ignored.
+. A session created under `entra` (valid up to 12 hours) is not honoured after the switch: the member signs in again.
+
+The sign-in e-mail may be `imie.nazwisko@mlodzirazem.org` or `imie.numer.nazwisko@mlodzirazem.org`; the Panel does not
+care which as long as the address (or its alias) is the member's `domain_email` or in `domain_email_aliases`.
+`domain_email` must therefore be set to the *Google primary address* of each member before the first sign-in; there is no UPN.
+
+CAUTION: `panel.identity.google.allow-unverified-email-link` (env `PANEL_GOOGLE_ALLOW_UNVERIFIED_EMAIL_LINK`) exists only
+for local development with `dev-login`: it links on the reported e-mail. The API refuses to start with it unless the `dev`
+profile is active.
+
+Passkeys: the Panel does not and cannot enforce the sign-in method. Passkey-only is a Google Admin console policy (see
+<<owner>>); the Panel just receives a normal OAuth sign-in after Google has authenticated the person.
+
+== Migration 0.0.36
+
+* `member_identities.linked_via` (`DOMAIN_EMAIL`, `ALIAS`, `EMPLOYEE_ID`, `DIRECTORY_SYNC`, `ADMIN`; null for older rows)
+  and `hosted_domain`.
+* GIN index on `members.domain_email_aliases` for the alias lookup.
+* No rows are rewritten. Existing `ENTRA` identities stay; a member can hold both an `ENTRA` and a `GOOGLE` identity
+  (UNIQUE per provider, as since 0.0.5). Going back to `entra` needs no data change.
+* A check that a Google `sub` is numeric was considered and left out: older rows and tests use other subjects.
+
+== Directory adapter (`directory/google`)
+
+Off unless `panel.google.directory.enabled=true`; the beans do not exist otherwise (the stage starts without Google).
+
+[cols="2,3"]
+|===
+| Setting (env) | Meaning
+
+| `enabled` (`PANEL_GOOGLE_DIRECTORY_ENABLED`) | Master switch; reads allowed.
+| `write-enabled` (`PANEL_GOOGLE_DIRECTORY_WRITE_ENABLED`) | Also required for every write.
+| `workspace-domain` (`PANEL_GOOGLE_WORKSPACE_DOMAIN`) | Addresses outside it never enter a request.
+| `service-account-email` (`PANEL_GOOGLE_SERVICE_ACCOUNT_EMAIL`) | `iss` of the delegated token request.
+| `private-key` (`PANEL_GOOGLE_SERVICE_ACCOUNT_KEY`) | PKCS#8 PEM; only from a Kubernetes Secret; never logged.
+| `delegated-admin` (`PANEL_GOOGLE_DELEGATED_ADMIN`) | The administrator the account acts as (`sub` of the assertion).
+|===
+
+Implementation: plain REST on the existing `RestClient` (no new dependency); a JWT bearer grant signed RS256 with the
+existing Nimbus library; token cached until two minutes before expiry. Operations:
+
+* users: get by address or id, list the domain (paginated), set the *member number* as an `externalIds` entry of type
+  `organization` (six digits with leading zeros; other external ids are kept; the same value is a no-op; a different
+  value is a conflict, never overwritten), add an alias;
+* groups: exists, list direct members (all roles), add a plain `MEMBER`, remove a member.
+
+Failures carry an error code only (no Google body, no cause: Google quotes addresses). It also backs the
+`DirectoryImplementation` seam: `DirectoryImplementationProvider` returns `GoogleDirectoryImplementation` when the mock is off
+and the adapter is on (it serves `DirectoryUserProfileFetcher`).
+
+NOTE: the Directory user `id` equals the OpenID `sub` of the same account. The plan relies on it for a later
+"pre-link by directory" step (`linked_via = DIRECTORY_SYNC`); it has to be confirmed with the first real sign-in.
+
+== Mandate to group reconciliation (`GoogleGroupSync`)
+
+* Source of truth: the Panel. For every body with an address in `bodies.email` (the Google group), the desired members are
+  the `domain_email` of members with an ACTIVE mandate today (not VOIDED, started, not ended). History is never touched; only
+  the current picture is projected.
+* Needs both `panel.google.directory.enabled` and `panel.google.group-sync.enabled`; runs hourly (`cron`, UTC) and logs counts and group
+  addresses only.
+* *Dry run is the default* (`PANEL_GOOGLE_GROUP_SYNC_DRY_RUN=true`): the report lists additions and removals per group and
+  changes nothing. Applying needs `dry-run=false` *and* `write-enabled=true`.
+* Guard rails: only plain `MEMBER` entries of type user are reconciled (owners, managers and nested groups are never touched);
+  `ignored-members` are never added or removed (break-glass addresses); removals need `removals-enabled`; a plan larger than
+  `max-changes` (default 50) is refused whole; a missing group is reported and skipped, never created; groups outside
+  `group-domain` are skipped.
+* The report (with member addresses) stays in memory with the caller. An admin endpoint to read the last report is the
+  next step; today `GoogleGroupSync#plan()` is the interface.
+
+=== Chat spaces
+
+Groups can be added to a Google Chat space as a member; the space then follows the group (one direction: group to space).
+Space *managers* are per person and cannot be a group, so they must be reconciled separately: the Chat API
+(`spaces.members` with `useAdminAccess`, administrator Chat scopes) can list and set the manager role. This is designed but
+not implemented: the first step is only to point the spaces at the groups named in `bodies.email`; managers can be
+set by hand until a Chat reconciliation exists (it needs the delegated admin to hold a Chat admin role and the
+`chat.admin.memberships` scope in the delegation).
+
+[[stages]]
+== Stages
+
+[cols="1,4,3"]
+|===
+| Stage | Content | State
+
+| 1 | Provider switch, Google sign-in with server-side `hd` checks, API verification of ID tokens, link by `sub` (migration 0.0.36) | Done in this package; untested against real Google
+| 2 | Directory read: list users, compare addresses with `members.domain_email`, set `externalIds` (member number), pre-link by Directory `id` | Client done (reads and writes behind flags); the comparison job is not written
+| 3 | Group reconciliation: dry-run reports, then apply additions, then removals | Skeleton done, flags off
+| 4 | Chat spaces: point spaces at groups; reconcile space managers via the Chat API | Designed only
+| 5 | Account provisioning on Google (replacement of B2): create user, org unit, aliases, license; disable on removal | Not started; B2 stays dormant
+| 6 | Transactional mail under Google (Gmail API `send` as a mailbox via delegation, or an SMTP relay) | Not started; `panel.mail.enabled=false` in the meantime
+| 7 | Cutover on a copy of the data: the owner flips `PANEL_IDENTITY_PROVIDER=google` in the fork's environment | After 1 to 3 are verified with real accounts
+|===
+
+[[owner]]
+== What the owner has to provide
+
+. *Google Cloud project* owned by the Workspace organisation (a project for the Panel only).
+. *OAuth consent screen* of type *Internal* (only Workspace users), then an *OAuth client* of type web application:
+** authorised JavaScript origin: the Panel URL;
+** authorised redirect URI: `<Panel URL>/api/auth/callback/google`;
+** put the client ID and secret into `panel.secrets.google.oauth.clientId` and `.clientSecret` of the private values file
+   (never into the repository). The client ID is also the `aud` the API checks.
+. *Service account* (for the Directory adapter; skip until stage 2):
+** enable the Admin SDK API in the project;
+** create the account and a JSON key; put the `private_key` (PKCS#8 PEM) and `client_email` into
+   `panel.secrets.googleDirectory`; do not commit the key; rotate it on a schedule;
+** *domain-wide delegation* (Admin console, Security, Access and data control, API controls, Manage domain-wide delegation):
+   add the account's numeric client ID with the scopes
+   `https://www.googleapis.com/auth/admin.directory.user`,
+   `https://www.googleapis.com/auth/admin.directory.group`,
+   `https://www.googleapis.com/auth/admin.directory.group.member`
+   (start with the `.readonly` variants of the first two while only reading);
+** a *dedicated delegated administrator* with a custom admin role limited to users and groups (not a super admin) and
+   no mailbox use; its address is `PANEL_GOOGLE_DELEGATED_ADMIN`.
+. *Admin console settings* (menu names to be checked in the console):
+** passkeys: allow passkeys for the organisation and, when the association wants passkey-only, the policy that lets
+   people sign in without a password plus 2-Step Verification enforcement; recovery and the first-sign-in flow for
+   new members have to be decided (a person without a passkey cannot sign in to the Panel either);
+** Google Groups: one group per body address (`bodies.email`), created by an administrator (the adapter never creates
+   groups); who may post and who may join are group settings; "allow members outside the organisation" off;
+** Chat: spaces created by the owner and the groups added to them as members; the person(s) who manage the spaces.
+. *Data*: `members.domain_email` = the Google primary address of every member; other spellings in `domain_email_aliases`;
+  Directory `externalIds` filled by stage 2 (or by hand/CSV).
+. *Decisions*: who is the dedicated delegated administrator; whether removals in groups are ever automatic
+  (`removals-enabled`); mail path under Google (stage 6); what happens to Teams manifests (not uploaded).
+
+== Risks
+
+* The Google paths are exercised by stubbed tests only. The first real sign-in may expose differences (claims of the ID token
+  for the organisation, the `sub`/Directory `id` equality, the cookie size with the ID token inside it). The ID token is
+  kept in the NextAuth cookie; if it makes the cookie too large for a browser, it moves to a server-side store.
+* The ID token lives about one hour: a member whose first request comes later has to sign in again to be linked.
+* Domain-wide delegation is powerful: the delegated admin's role is the real limit. Keep the role narrow and the
+  scopes to the three above; reads first.
+* An address typo in `domain_email` or an alias links nobody (safe) or, if it equals another member's address, is
+  caught by the uniqueness of the match (more than one member means no link, with a log line).
+* In `google` mode the mail module has no working sender (see stage 6).

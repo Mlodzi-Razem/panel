@@ -18,8 +18,12 @@
 package org.mlodzirazem.panel.services.panelapi.directory.beans.impl;
 
 import org.mlodzirazem.panel.services.panelapi.directory.api.DirectoryImplementation;
+import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.directory.google.GoogleDirectoryClient;
+import org.mlodzirazem.panel.services.panelapi.directory.google.GoogleDirectoryImplementation;
 import org.mlodzirazem.panel.services.panelapi.directory.mock.MockDirectoryImplementation;
 import org.mlodzirazem.panel.services.panelapi.directory.mock.state.MockDirectoryState;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
@@ -36,12 +40,24 @@ public class DirectoryImplementationProvider {
     private final ResourceLoader resourceLoader;
     private final boolean mockEnabled;
     private final String mockStateFile;
+    private final @Nullable GoogleDirectoryClient googleClient;
 
     public DirectoryImplementationProvider(
         ResourceLoader resourceLoader,
-        @Value("${panel.directory.mock.enabled:false}") boolean mockEnabled,
-        @Value("${panel.directory.mock.state-file:classpath:directory/mock-state.json}") String mockStateFile
+        boolean mockEnabled,
+        String mockStateFile
     ) {
+        this(resourceLoader, mockEnabled, mockStateFile, null);
+    }
+
+    @Autowired
+    public DirectoryImplementationProvider(
+        ResourceLoader resourceLoader,
+        @Value("${panel.directory.mock.enabled:false}") boolean mockEnabled,
+        @Value("${panel.directory.mock.state-file:classpath:directory/mock-state.json}") String mockStateFile,
+        @Nullable GoogleDirectoryClient googleClient
+    ) {
+        this.googleClient = googleClient;
         this.resourceLoader = resourceLoader;
         this.mockEnabled = mockEnabled;
         this.mockStateFile = mockStateFile;
@@ -52,9 +68,14 @@ public class DirectoryImplementationProvider {
             return new MockDirectoryImplementation(loadMockState());
         }
 
+        if (googleClient != null) {
+            return new GoogleDirectoryImplementation(googleClient);
+        }
+
         throw new UnsupportedOperationException(
-            "No production directory provider (Google) is implemented yet. "
-                + "Set panel.directory.mock.enabled=true to use the mock directory."
+            "No production directory provider is configured. "
+                + "Set panel.directory.mock.enabled=true to use the mock directory, "
+                + "or panel.google.directory.enabled=true for Google Workspace."
         );
     }
 

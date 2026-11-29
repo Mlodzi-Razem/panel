@@ -54,6 +54,10 @@ const plMessages: typeof enMessages = {
         pitch: "Panel stowarzyszenia: członkowie, organy, składki",
         organisationOnly: "Zalogować się mogą tylko konta stowarzyszenia w Microsoft 365.",
         notConfigured: "Logowanie kontem Microsoft 365 nie jest skonfigurowane na tym serwerze.",
+        loginWithGoogle: "Zaloguj się kontem Google",
+        subtitleGoogle: "Użyj konta stowarzyszenia w Google Workspace (adres @mlodzirazem.org), aby otworzyć panel.",
+        organisationOnlyGoogle: "Zalogować się mogą tylko konta stowarzyszenia w Google Workspace.",
+        notConfiguredGoogle: "Logowanie kontem Google nie jest skonfigurowane na tym serwerze.",
         logout: "Wyloguj się"
     },
     menu: {

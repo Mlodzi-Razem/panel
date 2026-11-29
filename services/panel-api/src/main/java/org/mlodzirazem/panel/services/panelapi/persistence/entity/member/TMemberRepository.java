@@ -52,6 +52,16 @@ public interface TMemberRepository extends JpaRepository<TMember, Long> {
     @Query("select m from TMember m where lower(m.domainEmail) = lower(:email)")
     Optional<TMember> findByDomainEmailIgnoreCase(@Param("email") String email);
 
+    /**
+     * Members whose domain address or one of its aliases equals the lower-cased {@code email}; aliases are stored
+     * lower-cased. Exact match only, never by name.
+     */
+    @Query(
+        value = "select * from members where lower(domain_email) = :email or domain_email_aliases @> ARRAY[CAST(:email AS text)]",
+        nativeQuery = true
+    )
+    List<TMember> findByDomainEmailOrAlias(@Param("email") String email);
+
     @Query("""
         select m from TMember m
         where m.membershipType in :types and m.status in :statuses

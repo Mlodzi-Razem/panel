@@ -17,6 +17,28 @@ panel:
   entra:
     client-certificate: ${PANEL_ENTRA_CLIENT_CERTIFICATE:}
     client-certificate-key: ${PANEL_ENTRA_CLIENT_CERTIFICATE_KEY:}
+  identity:
+    # entra (default) | google; the same variable panel-web reads. google needs the OAuth client ID (the aud of ID tokens).
+    provider: ${PANEL_IDENTITY_PROVIDER:entra}
+    google:
+      client-id: ${PANEL_GOOGLE_CLIENT_ID:}
+      workspace-domain: ${PANEL_GOOGLE_WORKSPACE_DOMAIN:mlodzirazem.org}
+      # development only (needs the dev profile): link on the e-mail the web app reports
+      allow-unverified-email-link: ${PANEL_GOOGLE_ALLOW_UNVERIFIED_EMAIL_LINK:false}
+  google:
+    directory:
+      # Admin SDK Directory adapter; off: nothing of Google is contacted and no Google secret is needed
+      enabled: ${PANEL_GOOGLE_DIRECTORY_ENABLED:false}
+      write-enabled: ${PANEL_GOOGLE_DIRECTORY_WRITE_ENABLED:false}
+      workspace-domain: ${PANEL_GOOGLE_WORKSPACE_DOMAIN:mlodzirazem.org}
+      service-account-email: ${PANEL_GOOGLE_SERVICE_ACCOUNT_EMAIL:}
+      # PKCS#8 PEM private key of the service account: only from a Kubernetes Secret
+      private-key: ${PANEL_GOOGLE_SERVICE_ACCOUNT_KEY:}
+      delegated-admin: ${PANEL_GOOGLE_DELEGATED_ADMIN:}
+    group-sync:
+      enabled: ${PANEL_GOOGLE_GROUP_SYNC_ENABLED:false}
+      dry-run: ${PANEL_GOOGLE_GROUP_SYNC_DRY_RUN:true}
+      removals-enabled: ${PANEL_GOOGLE_GROUP_SYNC_REMOVALS_ENABLED:false}
   api:
     recruitment:
       declaration:

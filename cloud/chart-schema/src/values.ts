@@ -155,6 +155,28 @@ const PanelMail = z.object({
     dailyExternalLimit: z.number().int().min(0),
 })
 
+// Which identity provider members sign in with. "entra" (the default) = Microsoft 365 and Teams; "google" = Google
+// Workspace, which needs the OAuth client (panel.secrets.google.oauth) and panel.web.auth.google.workspaceDomain.
+const PanelIdentity = z.object({
+    provider: z.enum(["entra", "google"]),
+});
+
+// Google Workspace adapters of panel-api; both off by default. The service account's key lives only in the
+// panel.secrets.googleDirectory secret; nothing here is secret.
+const PanelGoogle = z.object({
+    directory: z.object({
+        enabled: z.boolean(),
+        // Writes (user external ids, aliases, group members) need this on top of "enabled".
+        writeEnabled: z.boolean(),
+    }),
+    groupSync: z.object({
+        enabled: z.boolean(),
+        // Report the differences between mandates and Google groups, change nothing.
+        dryRun: z.boolean(),
+        removalsEnabled: z.boolean(),
+    }),
+});
+
 const PanelFees = z.object({
     // The association's account shown to members; empty until it is filled in for the installation.
     bankAccount: z.string(),
@@ -255,6 +277,14 @@ const Secrets = z.object({
         clientCertificate: z.string(),
         clientCertificateKey: z.string(),
     }).optional(),
+    // Service account with domain-wide delegation for the Google Directory adapter. Empty values disable it.
+    googleDirectory: z.object({
+        serviceAccountEmail: z.string(),
+        // PKCS#8 PEM private key of the service account.
+        privateKey: z.string(),
+        // The administrator the service account acts as (a dedicated custom-role admin, not a super admin).
+        delegatedAdmin: z.string(),
+    }).optional(),
     panel: z.object({
         web: z.object({
             metricsToken: z.string(),
@@ -271,6 +301,8 @@ const PanelValues = z.object({
         postgres: Postgres,
         api: PanelApi,
         mail: PanelMail.optional(),
+        identity: PanelIdentity.optional(),
+        google: PanelGoogle.optional(),
         fees: PanelFees.optional(),
         web: PanelWeb,
         gateway: Gateway,

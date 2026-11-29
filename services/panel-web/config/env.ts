@@ -51,6 +51,10 @@ const PanelEnv: Record<PanelEnvKeyName, string> = REQUIRED_ENV_VARS_NAMES
 export default PanelEnv;
 
 const OPTIONAL_ENV_VARS = {
+    PANEL_IDENTITY_PROVIDER: 'The identity provider members sign in with: "entra" (the default, Microsoft 365 and Teams) or "google" (Google Workspace)',
+    PANEL_GOOGLE_CLIENT_ID: 'The OAuth client ID of the Panel web client in Google Cloud; with the secret, enables Google sign-in when PANEL_IDENTITY_PROVIDER=google',
+    PANEL_GOOGLE_CLIENT_SECRET: 'The OAuth client secret of PANEL_GOOGLE_CLIENT_ID',
+    PANEL_GOOGLE_WORKSPACE_DOMAIN: 'The Google Workspace primary domain whose accounts may sign in (the hd claim); defaults to mlodzirazem.org',
     PANEL_ENTRA_TENANT_ID: 'The Microsoft Entra tenant ID; enables Microsoft 365 sign-in and the Teams app',
     PANEL_ENTRA_CLIENT_ID: 'The client ID of the Panel MR app registration in Microsoft Entra',
     PANEL_ENTRA_CLIENT_SECRET: 'The client secret of the Panel MR app registration; one way to enable sign-in in the browser',
@@ -101,6 +105,48 @@ export function entraConfig(): EntraConfig | undefined {
         clientId,
         clientSecret: optional('PANEL_ENTRA_CLIENT_SECRET'),
         clientCertificate: certificate && key ? {certificate, key} : undefined,
+    };
+}
+
+export type IdentityProviderKind = 'entra' | 'google';
+
+/**
+ * Which identity provider panel-web signs members in with. "entra" (the default, also for an empty value) is the
+ * Microsoft 365 behaviour and needs nothing of Google; "google" switches to Google Workspace. Any other value is a
+ * configuration error, not a silent fallback.
+ */
+export function identityProvider(): IdentityProviderKind {
+    const value = optional('PANEL_IDENTITY_PROVIDER')?.toLowerCase();
+
+    if (value === undefined || value === 'entra') {
+        return 'entra';
+    }
+    if (value === 'google') {
+        return 'google';
+    }
+    throw new Error('PANEL_IDENTITY_PROVIDER must be "entra" or "google"');
+}
+
+export type GoogleConfig = {
+    clientId: string;
+    clientSecret: string;
+    /** The Workspace primary domain: the required `hd` claim and e-mail domain. */
+    workspaceDomain: string;
+};
+
+/** Google sign-in settings, or undefined when the client ID or secret is missing. */
+export function googleConfig(): GoogleConfig | undefined {
+    const clientId = optional('PANEL_GOOGLE_CLIENT_ID');
+    const clientSecret = optional('PANEL_GOOGLE_CLIENT_SECRET');
+
+    if (!clientId || !clientSecret) {
+        return undefined;
+    }
+
+    return {
+        clientId,
+        clientSecret,
+        workspaceDomain: (optional('PANEL_GOOGLE_WORKSPACE_DOMAIN') ?? 'mlodzirazem.org').toLowerCase(),
     };
 }
 

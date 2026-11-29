@@ -17,8 +17,12 @@
 
 package org.mlodzirazem.panel.services.panelapi.api.filter;
 
+import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.api.security.GoogleIdTokenVerifier;
 import org.mlodzirazem.panel.services.panelapi.core.user.IdentityProvider;
 import org.mlodzirazem.panel.services.panelapi.core.user.UserAuthInfo;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -28,6 +32,24 @@ import java.util.Optional;
 
 @Component
 public class RequestUserInfoProvider {
+    /**
+     * Service-token claim carrying the Google ID token panel-web received at sign-in ({@code google} identity mode).
+     * It is verified here, independently of the service token's own signature; it lives about an hour, so it only
+     * serves the first sign-in link and an expired one is simply ignored.
+     */
+    public static final String GOOGLE_ID_TOKEN_CLAIM = "idt";
+
+    private final @Nullable GoogleIdTokenVerifier googleVerifier;
+
+    public RequestUserInfoProvider() {
+        this.googleVerifier = null;
+    }
+
+    @Autowired
+    RequestUserInfoProvider(ObjectProvider<GoogleIdTokenVerifier> googleVerifier) {
+        this.googleVerifier = googleVerifier.getIfAvailable();
+    }
+
     /**
      * Service-token claim naming the identity provider that signed the user in ({@code google} or {@code entra}).
      */
@@ -54,7 +76,18 @@ public class RequestUserInfoProvider {
                 userId,
                 jwt.getClaimAsString("email"),
                 jwt.getClaimAsString("name"),
-                provider
+                provider,
+                verifiedGoogleEmail(jwt, provider, userId)
             ));
+    }
+
+    private @Nullable String verifiedGoogleEmail(Jwt jwt, IdentityProvider provider, String userId) {
+        if (googleVerifier == null || provider != IdentityProvider.GOOGLE) {
+            return null;
+        }
+
+        return googleVerifier.verify(jwt.getClaimAsString(GOOGLE_ID_TOKEN_CLAIM), userId)
+                             .map(GoogleIdTokenVerifier.Verified::email)
+                             .orElse(null);
     }
 }

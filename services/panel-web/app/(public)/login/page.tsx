@@ -18,7 +18,7 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { isAuthenticated, isEntraSignInEnabled } from "@/auth/authOptions";
+import { activeIdentityProvider, isAuthenticated, isEntraSignInEnabled, isGoogleSignInEnabled } from "@/auth/authOptions";
 import LoginPageSignInButton from "@/app/(public)/login/LoginPageSignInButton";
 import mrLogo from "@/assets/mr-logo.svg";
 
@@ -30,7 +30,9 @@ export default async function Login() {
     }
 
     const t = await getTranslations('login');
-    const microsoft = isEntraSignInEnabled();
+    const google = activeIdentityProvider() === 'google';
+    const configured = google ? isGoogleSignInEnabled() : isEntraSignInEnabled();
+    const suffix = google ? 'Google' : '';
 
     return <main className={styles.page}>
         <section className={styles.brand}>
@@ -41,12 +43,12 @@ export default async function Login() {
             <div className={styles.card}>
                 <div className={styles.cardText}>
                     <h1>{t('title')}</h1>
-                    <p>{t('subtitle')}</p>
+                    <p>{t(`subtitle${suffix}`)}</p>
                 </div>
-                {microsoft
-                    ? <LoginPageSignInButton/>
-                    : <p className={styles.note} role="status">{t('notConfigured')}</p>}
-                <p className={styles.note}>{t('organisationOnly')}</p>
+                {configured
+                    ? <LoginPageSignInButton provider={google ? 'google' : 'entra'}/>
+                    : <p className={styles.note} role="status">{t(`notConfigured${suffix}`)}</p>}
+                <p className={styles.note}>{t(`organisationOnly${suffix}`)}</p>
             </div>
         </section>
     </main>;

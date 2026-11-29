@@ -77,6 +77,8 @@ spec:
                 secretKeyRef:
                   key: nextauth-secret
                   name: panel-web-secret
+            - name: PANEL_IDENTITY_PROVIDER
+              value: {{ (.Values.panel.identity | default dict).provider | default "entra" | quote }}
             - name: PANEL_GOOGLE_WORKSPACE_DOMAIN
               value: {{ tpl .Values.panel.web.auth.google.workspaceDomain . | quote }}
             - name: NEXTAUTH_URL

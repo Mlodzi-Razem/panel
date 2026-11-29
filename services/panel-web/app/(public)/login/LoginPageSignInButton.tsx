@@ -20,7 +20,7 @@
 import { signIn } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/button/Button";
-import { ENTRA_PROVIDER } from "@/auth/providers";
+import { ENTRA_PROVIDER, GOOGLE_PROVIDER } from "@/auth/providers";
 
 function MicrosoftLogoIcon() {
     return <svg viewBox="0 0 21 21" style={{height: '100%', width: 'auto'}} aria-hidden="true">
@@ -31,8 +31,24 @@ function MicrosoftLogoIcon() {
     </svg>;
 }
 
-export default function LoginPageSignInButton() {
+function GoogleLogoIcon() {
+    return <svg viewBox="0 0 24 24" style={{height: '100%', width: 'auto'}} aria-hidden="true">
+        <circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" strokeWidth="2"/>
+        <text x="12" y="17" textAnchor="middle" fontSize="14" fontWeight="700" fill="currentColor">G</text>
+    </svg>;
+}
+
+export default function LoginPageSignInButton({provider = 'entra'}: { provider?: 'entra' | 'google' }) {
     const t = useTranslations('login');
+
+    if (provider === 'google') {
+        return <Button variant="primary"
+                       style={{width: '100%'}}
+                       iconLeft={<GoogleLogoIcon/>}
+                       onClick={() => signIn(GOOGLE_PROVIDER)}>
+            {t('loginWithGoogle')}
+        </Button>;
+    }
 
     return <Button variant="primary"
                    style={{width: '100%'}}

@@ -31,6 +31,7 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.jspecify.annotations.Nullable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.mlodzirazem.panel.services.panelapi.core.user.IdentityProvider;
@@ -60,4 +61,12 @@ public class TMemberIdentity extends TBaseEntity {
 
     @Column(name = "subject", nullable = false)
     private String subject;
+
+    /** How the identity was linked: DOMAIN_EMAIL, ALIAS, EMPLOYEE_ID, DIRECTORY_SYNC or ADMIN; null for older rows. */
+    @Column(name = "linked_via")
+    private @Nullable String linkedVia;
+
+    /** The Google hosted domain ({@code hd}) verified at the link; null for other providers and older rows. */
+    @Column(name = "hosted_domain")
+    private @Nullable String hostedDomain;
 }

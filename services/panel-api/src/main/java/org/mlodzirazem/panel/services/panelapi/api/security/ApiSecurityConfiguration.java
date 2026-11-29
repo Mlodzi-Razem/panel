@@ -19,10 +19,13 @@ package org.mlodzirazem.panel.services.panelapi.api.security;
 
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -55,7 +58,7 @@ import java.util.List;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableWebSecurity
-@EnableConfigurationProperties(ServiceTokenProperties.class)
+@EnableConfigurationProperties({ServiceTokenProperties.class, IdentityProperties.class})
 class ApiSecurityConfiguration {
     private static final String ERROR_BODY_TEMPLATE = "{\"status\":%d,\"error\":\"%s\"}";
 
@@ -86,6 +89,20 @@ class ApiSecurityConfiguration {
             );
 
         return http.build();
+    }
+
+    /**
+     * Only in {@code google} identity mode: the stage with {@code entra} (the default) needs nothing of Google.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "panel.identity.provider", havingValue = "google")
+    GoogleIdTokenVerifier googleIdTokenVerifier(IdentityProperties properties, Environment environment) {
+        if (properties.google().allowUnverifiedEmailLink() && !environment.acceptsProfiles(Profiles.of("dev"))) {
+            throw new IllegalStateException(
+                "panel.identity.google.allow-unverified-email-link is for local development and needs the 'dev' profile");
+        }
+
+        return new GoogleIdTokenVerifier(properties.google());
     }
 
     @Bean

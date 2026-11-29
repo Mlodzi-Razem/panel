@@ -52,6 +52,10 @@ const enMessages = {
         pitch: "Association panel: members, bodies, fees",
         organisationOnly: "Only the association's Microsoft 365 accounts can sign in.",
         notConfigured: "Microsoft 365 sign-in is not configured on this server.",
+        loginWithGoogle: "Sign in with Google",
+        subtitleGoogle: "Use your association account in Google Workspace (an @mlodzirazem.org address) to open the panel.",
+        organisationOnlyGoogle: "Only the association's Google Workspace accounts can sign in.",
+        notConfiguredGoogle: "Google sign-in is not configured on this server.",
         logout: "Logout"
     },
     menu: {

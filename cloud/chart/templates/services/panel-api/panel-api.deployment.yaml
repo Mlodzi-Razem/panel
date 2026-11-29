@@ -123,6 +123,37 @@ spec:
                   name: panel-api-auth
                   optional: true
             {{- end }}
+            # identity provider (entra by default) and the Google Workspace adapters: all off unless values enable them
+            - name: PANEL_IDENTITY_PROVIDER
+              value: {{ (.Values.panel.identity | default dict).provider | default "entra" | quote }}
+            - name: PANEL_GOOGLE_WORKSPACE_DOMAIN
+              value: {{ tpl .Values.panel.web.auth.google.workspaceDomain . | quote }}
+            - name: PANEL_GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  key: google-client-id
+                  name: panel-api-auth
+                  optional: true
+            {{- range $env, $key := dict "PANEL_GOOGLE_SERVICE_ACCOUNT_EMAIL" "google-sa-email" "PANEL_GOOGLE_SERVICE_ACCOUNT_KEY" "google-sa-key" "PANEL_GOOGLE_DELEGATED_ADMIN" "google-delegated-admin" }}
+            - name: {{ $env }}
+              valueFrom:
+                secretKeyRef:
+                  key: {{ $key }}
+                  name: panel-api-auth
+                  optional: true
+            {{- end }}
+            {{- with .Values.panel.google }}
+            - name: PANEL_GOOGLE_DIRECTORY_ENABLED
+              value: {{ .directory.enabled | quote }}
+            - name: PANEL_GOOGLE_DIRECTORY_WRITE_ENABLED
+              value: {{ .directory.writeEnabled | quote }}
+            - name: PANEL_GOOGLE_GROUP_SYNC_ENABLED
+              value: {{ .groupSync.enabled | quote }}
+            - name: PANEL_GOOGLE_GROUP_SYNC_DRY_RUN
+              value: {{ .groupSync.dryRun | quote }}
+            - name: PANEL_GOOGLE_GROUP_SYNC_REMOVALS_ENABLED
+              value: {{ .groupSync.removalsEnabled | quote }}
+            {{- end }}
             {{- with .Values.panel.mail }}
             # transactional mail (M5): off unless panel.mail.enabled; the sender must be in the association's own domain
             - name: PANEL_MAIL_ENABLED

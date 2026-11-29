@@ -39,6 +39,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -61,6 +62,18 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
     @Value("${panel.members.fixture-numbers-linkable:false}")
     private boolean fixtureNumbersLinkable;
 
+    /**
+     * {@code panel.identity.provider}: with {@code google} a first Google sign-in links only on the e-mail of an ID
+     * token that panel-api verified itself (see {@link #linkVerifiedGoogleAccount}); {@code entra} keeps the earlier
+     * rule (the e-mail the web app reports), which only development sign-ins still use.
+     */
+    @Value("${panel.identity.provider:entra}")
+    private String identityMode;
+
+    /** Development only (refused without the dev profile at startup): link on the reported e-mail in google mode. */
+    @Value("${panel.identity.google.allow-unverified-email-link:false}")
+    private boolean allowUnverifiedEmailLink;
+
     @Override
     @Transactional
     public Optional<TMember> resolve(UserAuthInfo userAuthInfo) {
@@ -71,7 +84,9 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
         }
 
         return switch (userAuthInfo.provider()) {
-            case GOOGLE -> linkByDomainEmail(userAuthInfo);
+            case GOOGLE -> "google".equalsIgnoreCase(identityMode.strip()) && !allowUnverifiedEmailLink
+                ? linkVerifiedGoogleAccount(userAuthInfo)
+                : linkByDomainEmail(userAuthInfo);
             case ENTRA -> linkByEmployeeId(userAuthInfo);
         };
     }
@@ -91,7 +106,71 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
 
         return members.findByDomainEmailIgnoreCase(email.strip())
             .filter(member -> !identities.existsByMemberIdAndProvider(member.getId(), IdentityProvider.GOOGLE))
-            .map(member -> link(member, IdentityProvider.GOOGLE, userAuthInfo.userId()));
+            .map(member -> link(member, IdentityProvider.GOOGLE, userAuthInfo.userId(), "DOMAIN_EMAIL", null));
+    }
+
+    /**
+     * Google Workspace link (identity mode google). The e-mail must come from an ID token panel-api verified
+     * (signature, audience, hosted domain, expiry, same {@code sub}) and match exactly one member's domain address or
+     * alias, never a name. The local part may carry the member number ({@code imie.numer.nazwisko}); when it does, the
+     * number must be the member's own. A member without a number, trial, unallocated and (unless enabled) fixture numbers never link, and a
+     * member that already has a Google identity is not re-linked: the sub stays the immutable key.
+     */
+    private Optional<TMember> linkVerifiedGoogleAccount(UserAuthInfo userAuthInfo) {
+        String email = userAuthInfo.verifiedEmail();
+
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+
+        String address = email.strip().toLowerCase(Locale.ROOT);
+        List<TMember> candidates = members.findByDomainEmailOrAlias(address);
+
+        if (candidates.size() > 1) {
+            log.warn("A Google address matches {} members; account {} stays unlinked", candidates.size(), userAuthInfo.userId());
+        }
+
+        if (candidates.size() != 1) {
+            return Optional.empty();
+        }
+
+        TMember member = candidates.getFirst();
+
+        if (identities.existsByMemberIdAndProvider(member.getId(), IdentityProvider.GOOGLE)) {
+            return Optional.empty();
+        }
+
+        String number = memberNumber(member.getMemberId());
+
+        if (number == null || !linkableMemberNumber(number)) {
+            return Optional.empty();
+        }
+
+        if (!numberInLocalPartMatches(address, number)) {
+            return Optional.empty();
+        }
+
+        boolean primary = address.equalsIgnoreCase(member.getDomainEmail() == null ? "" : member.getDomainEmail().strip());
+        String domain = address.substring(address.lastIndexOf('@') + 1);
+
+        return Optional.of(link(member, IdentityProvider.GOOGLE, userAuthInfo.userId(), primary ? "DOMAIN_EMAIL" : "ALIAS", domain));
+    }
+
+    /**
+     * A six-digit segment of the local part ({@code imie.000205.nazwisko}) must be the member's number; without such
+     * a segment nothing is demanded.
+     */
+    static boolean numberInLocalPartMatches(String address, @Nullable String memberNumber) {
+        String local = address.substring(0, Math.max(0, address.lastIndexOf('@')));
+
+        for (String segment : local.split("[._+-]")) {
+            if (segment.matches("[0-9]{6}")) {
+                String number = memberNumber(segment);
+                return number != null && number.equals(memberNumber);
+            }
+        }
+
+        return true;
     }
 
     private Optional<TMember> linkByEmployeeId(UserAuthInfo userAuthInfo) {
@@ -129,14 +208,16 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
             return Optional.empty();
         }
 
-        return Optional.of(link(member, IdentityProvider.ENTRA, userAuthInfo.userId()));
+        return Optional.of(link(member, IdentityProvider.ENTRA, userAuthInfo.userId(), "EMPLOYEE_ID", null));
     }
 
-    private TMember link(TMember member, IdentityProvider provider, String subject) {
+    private TMember link(TMember member, IdentityProvider provider, String subject, String via, @Nullable String hostedDomain) {
         TMemberIdentity identity = new TMemberIdentity();
         identity.setMember(member);
         identity.setProvider(provider);
         identity.setSubject(subject);
+        identity.setLinkedVia(via);
+        identity.setHostedDomain(hostedDomain);
 
         try {
             identities.saveAndFlush(identity);
