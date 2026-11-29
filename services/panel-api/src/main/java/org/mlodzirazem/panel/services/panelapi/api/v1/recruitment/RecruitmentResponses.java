@@ -28,6 +28,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.Re
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.RecruitmentRejectionReason;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.RecruitmentSource;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCandidateNames;
+import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentDuplicateWarnings;
 import tools.jackson.databind.JsonNode;
 
 import java.time.LocalDate;
@@ -82,6 +83,7 @@ public final class RecruitmentResponses {
         RecruitmentCaseStatus status,
         RecruitmentSource source,
         @Nullable RecruitmentRejectionReason rejectionReason,
+        @Nullable String rejectionNote,
         @Nullable LocalDate closedAt,
         ZonedDateTime createdAt,
         @Nullable ZonedDateTime updatedAt,
@@ -108,8 +110,30 @@ public final class RecruitmentResponses {
         @Nullable String candidateDisplayFirstName,
         @Nullable String candidateDisplayLastName,
         RecruitmentCandidateNames.Source candidateNameSource,
-        RecruitmentCandidateNames.Comparison candidateNameComparison
+        RecruitmentCandidateNames.Comparison candidateNameComparison,
+        List<DuplicateWarningResponse> duplicateWarnings
     ) {
+    }
+
+    /**
+     * Soft duplicate hint of the back office: the kind, the other district's name for an open case there, and the
+     * member reference only for viewers who may read members. Never carries a name, an e-mail or a case id.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record DuplicateWarningResponse(
+        RecruitmentDuplicateWarnings.Kind kind,
+        @Nullable String districtName,
+        @Nullable MemberRefResponse memberRef
+    ) {
+        public static DuplicateWarningResponse of(RecruitmentDuplicateWarnings.Warning warning) {
+            return new DuplicateWarningResponse(warning.kind(), warning.districtName(),
+                warning.memberRef() == null ? null
+                    : new MemberRefResponse(warning.memberRef().id(), warning.memberRef().memberNumber()));
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record MemberRefResponse(long id, @Nullable String memberNumber) {
     }
 
     /**

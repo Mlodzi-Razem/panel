@@ -19,6 +19,7 @@ import React from "react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
+import DuplicateWarnings from "@/components/recruitment/DuplicateWarnings";
 import { FormattedCaseDate } from "@/components/recruitment/format";
 import {
     AcceptIntakeForm,
@@ -58,6 +59,7 @@ export default async function IntakePage({params}: { params: Promise<{ id: strin
     return <Page title={title} backHref="/rekrutacja/zgloszenia" backLabel={t("title")}>
         <Card id="dane" title={t("dataTitle")}>
             {intake.openCaseWithSameEmail && <Notice tone="warning">{t("openCaseHint")}</Notice>}
+            <DuplicateWarnings warnings={intake.duplicateWarnings}/>
             {summary.dataErased && <Notice>{t("erasedHint")}</Notice>}
             {summary.status === "PENDING" && <Notice>{t("unverifiedHint")}</Notice>}
             <DescriptionList>

@@ -34,8 +34,23 @@ export const CASE_SOURCES = ['GOOGLE_FORM', 'WEBSITE', 'MANUAL'] as const;
 export const caseStatusSchema = z.enum(CASE_STATUSES);
 export const caseSourceSchema = z.enum(CASE_SOURCES);
 export const rejectionReasonSchema = z.enum([
-    'NOT_FIT', 'NO_DECLARATION', 'NO_CONTACT', 'VOTE_FAILED', 'FALSE_ENTRY', 'ZK_BAN',
+    'NOT_FIT', 'NO_DECLARATION', 'NO_CONTACT', 'VOTE_FAILED', 'FALSE_ENTRY', 'ZK_BAN', 'OTHER',
 ]);
+
+/** The reason that needs a free-text note (the API answers REJECTION_NOTE_REQUIRED without it). */
+export const NOTE_REQUIRED_REASON = 'OTHER';
+export const REJECTION_NOTE_MAX_LENGTH = 1000;
+
+/**
+ * Soft duplicate hint of the back office (never a block): an e-mail that is already a member's, an open case
+ * of another district, or a waiting submission. memberRef only for viewers who may read members.
+ */
+export const duplicateWarningSchema = z.object({
+    kind: z.enum(['MEMBER', 'OPEN_CASE_OTHER_DISTRICT', 'PENDING_INTAKE']),
+    districtName: z.string().nullish(),
+    memberRef: z.object({id: z.number(), memberNumber: z.string().nullish()}).nullish(),
+});
+export type DuplicateWarning = z.infer<typeof duplicateWarningSchema>;
 export const caseEventTypeSchema = z.enum([
     'CASE_CREATED', 'STATUS_CHANGED', 'REMINDER_SENT', 'ZK_NOTIFIED_PROBATION_START',
     'DECLARATION_RECORDED', 'DECLARATION_LINK_CREATED', 'RECOMMENDATION_SENT', 'VOTE_STARTED',
@@ -144,6 +159,8 @@ export const caseDetailSchema = z.object({
     status: caseStatusSchema,
     source: caseSourceSchema,
     rejectionReason: rejectionReasonSchema.nullish(),
+    // the manager's note of the closing: required for OTHER; wiped at anonymization
+    rejectionNote: z.string().nullish(),
     closedAt: z.string().nullish(),
     createdAt: z.string(),
     updatedAt: z.string().nullish(),
@@ -167,6 +184,7 @@ export const caseDetailSchema = z.object({
     artifactsPurgedAt: z.string().nullish(),
     artifactsDueOn: z.string().nullish(),
     anonymizationDueOn: z.string().nullish(),
+    duplicateWarnings: z.array(duplicateWarningSchema).default([]),
 });
 
 /** One candidate move served by GET /recruitment-cases/{id}/transitions — the server's truth. */

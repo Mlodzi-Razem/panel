@@ -52,6 +52,7 @@ import org.mlodzirazem.panel.services.panelapi.recruitment.NewRecruitmentCase;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentAdmissionService;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCandidateNames;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseService;
+import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentDuplicateWarnings;
 import org.mlodzirazem.panel.services.panelapi.recruitment.eform.RecruitmentEformService;
 import org.mlodzirazem.panel.services.panelapi.recruitment.retention.RecruitmentRetention;
 import org.mlodzirazem.panel.services.panelapi.recruitment.workflow.RecruitmentRules;
@@ -101,6 +102,7 @@ public class RecruitmentCasesController {
     private final TBodyRepository bodies;
     private final JsonMapper json;
     private final RecruitmentRetention retention;
+    private final RecruitmentDuplicateWarnings duplicates;
 
     public record CreateCaseRequest(
         @Nullable Long districtBodyId,
@@ -273,7 +275,7 @@ public class RecruitmentCasesController {
         } else if (postDeclaration) {
             transitionPostDeclaration(candidateCase, caller.id(), request);
         } else {
-            recruitment.transition(id, request.target(), request.rejectionReason(), caller.id());
+            recruitment.transition(id, request.target(), request.rejectionReason(), request.note(), caller.id());
         }
 
         return detail(recruitment.get(id), recruitment.timeline(id));
@@ -512,6 +514,7 @@ public class RecruitmentCasesController {
             candidateCase.getStatus(),
             candidateCase.getSource(),
             candidateCase.getRejectionReason(),
+            candidateCase.getRejectionNote(),
             candidateCase.getClosedAt(),
             candidateCase.getCreatedAt(),
             candidateCase.getUpdatedAt(),
@@ -542,8 +545,27 @@ public class RecruitmentCasesController {
             displayName.first(),
             displayName.last(),
             displayName.source(),
-            RecruitmentCandidateNames.compare(candidateCase)
+            RecruitmentCandidateNames.compare(candidateCase),
+            duplicateWarnings(candidateCase)
         );
+    }
+
+    /**
+     * Soft duplicate hints for an open case, for viewers with RECRUITMENT_READ (the detail endpoints check it).
+     * Member references only for global readers of contact data, who see the e-mail anyway.
+     */
+    private List<RecruitmentResponses.DuplicateWarningResponse> duplicateWarnings(TRecruitmentCase candidateCase) {
+        if (candidateCase.getClosedAt() != null || candidateCase.getAnonymizedAt() != null
+            || candidateCase.getCandidateEmail() == null) {
+            return List.of();
+        }
+
+        boolean memberRefs = callers.require().permissions().canGlobally(PermissionType.CONTACT_PERSONAL_DATA_READ);
+
+        return duplicates.forEmail(candidateCase.getCandidateEmail(), candidateCase.getDistrict().getId(),
+                candidateCase.getId(), null, memberRefs).stream()
+            .map(RecruitmentResponses.DuplicateWarningResponse::of)
+            .toList();
     }
 
     private CaseDecisionResponse decision(TRecruitmentDecision decision) {

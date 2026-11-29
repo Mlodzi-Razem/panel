@@ -122,21 +122,32 @@ public final class RecruitmentRules {
      * AWAITING_DECLARATION) are the M2 intake territory; the engine validates only the post-decision part.
      */
     private static final Map<RecruitmentCaseStatus, Set<RecruitmentRejectionReason>> REJECTION_REASONS = Map.ofEntries(
-        entry(RecruitmentCaseStatus.NEW, Set.of(RecruitmentRejectionReason.FALSE_ENTRY)),
-        entry(RecruitmentCaseStatus.IN_PROGRESS, Set.of(RecruitmentRejectionReason.NOT_FIT)),
-        entry(RecruitmentCaseStatus.NO_CONTACT, Set.of(RecruitmentRejectionReason.NO_CONTACT)),
-        entry(RecruitmentCaseStatus.AWAITING_DECLARATION, Set.of(RecruitmentRejectionReason.NO_DECLARATION)),
+        entry(RecruitmentCaseStatus.NEW,
+            Set.of(RecruitmentRejectionReason.FALSE_ENTRY, RecruitmentRejectionReason.OTHER)),
+        entry(RecruitmentCaseStatus.IN_PROGRESS,
+            Set.of(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.OTHER)),
+        entry(RecruitmentCaseStatus.NO_CONTACT,
+            Set.of(RecruitmentRejectionReason.NO_CONTACT, RecruitmentRejectionReason.OTHER)),
+        entry(RecruitmentCaseStatus.AWAITING_DECLARATION,
+            Set.of(RecruitmentRejectionReason.NO_DECLARATION, RecruitmentRejectionReason.FALSE_ENTRY,
+                RecruitmentRejectionReason.OTHER)),
         entry(RecruitmentCaseStatus.DECLARATION_RECEIVED, Set.of()),
         entry(RecruitmentCaseStatus.PROBATION,
-            Set.of(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN)),
+            Set.of(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER)),
         entry(RecruitmentCaseStatus.PROBATION_EXTENDED,
-            Set.of(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN)),
+            Set.of(RecruitmentRejectionReason.NOT_FIT, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER)),
         entry(RecruitmentCaseStatus.ZO_RECOMMENDED, Set.of()),
         entry(RecruitmentCaseStatus.ZK_VOTING,
-            Set.of(RecruitmentRejectionReason.VOTE_FAILED, RecruitmentRejectionReason.ZK_BAN)),
+            Set.of(RecruitmentRejectionReason.VOTE_FAILED, RecruitmentRejectionReason.ZK_BAN,
+                RecruitmentRejectionReason.OTHER)),
         entry(RecruitmentCaseStatus.ACCEPTED, Set.of()),
         entry(RecruitmentCaseStatus.REJECTED, Set.of())
     );
+
+    /** Longest note that closes a case as rejected (mirrors the DB CHECK of V0.0.33.01). */
+    public static final int REJECTION_NOTE_MAX_LENGTH = 1000;
 
     private RecruitmentRules() {
     }
@@ -147,6 +158,29 @@ public final class RecruitmentRules {
 
     public static Set<RecruitmentCaseStatus> allowedTargets(RecruitmentCaseStatus from) {
         return TRANSITIONS.getOrDefault(from, Set.of());
+    }
+
+    /**
+     * Normalises the closing note (trimmed, blank = none) and applies its rules: the reason OTHER requires a
+     * note ({@code REJECTION_NOTE_REQUIRED}), no note exceeds {@link #REJECTION_NOTE_MAX_LENGTH}.
+     */
+    public static @org.jspecify.annotations.Nullable String checkRejectionNote(
+        RecruitmentRejectionReason reason, @org.jspecify.annotations.Nullable String note
+    ) {
+        String trimmed = note == null ? null : note.strip();
+        String normalized = trimmed == null || trimmed.isEmpty() ? null : trimmed;
+
+        if (reason == RecruitmentRejectionReason.OTHER && normalized == null) {
+            throw new RuleViolationException("REJECTION_NOTE_REQUIRED",
+                "The reason OTHER requires a note explaining it");
+        }
+
+        if (normalized != null && normalized.length() > REJECTION_NOTE_MAX_LENGTH) {
+            throw new RuleViolationException("REJECTION_NOTE_TOO_LONG",
+                "The note is longer than " + REJECTION_NOTE_MAX_LENGTH + " characters");
+        }
+
+        return normalized;
     }
 
     public static Set<RecruitmentRejectionReason> allowedRejectionReasons(RecruitmentCaseStatus from) {

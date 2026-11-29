@@ -126,6 +126,10 @@ public class TRecruitmentCase extends TBaseEntity {
     @Column(name = "rejection_reason", columnDefinition = "recruitment_rejection_reason")
     private @Nullable RecruitmentRejectionReason rejectionReason;
 
+    /** Free text of the closing decision: required for {@code OTHER}, optional otherwise; wiped at anonymization. */
+    @Column(name = "rejection_note")
+    private @Nullable String rejectionNote;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "declaration_form", columnDefinition = "declaration_form")

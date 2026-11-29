@@ -59,8 +59,20 @@ public interface RecruitmentCaseService {
      * {@code closed_at} and {@code rejection_reason}. Any other edge, including the post-declaration
      * cluster, fails with {@code TRANSITION_NOT_ALLOWED}.
      */
+    default TRecruitmentCase transition(long caseId, RecruitmentCaseStatus target,
+                                        @Nullable RecruitmentRejectionReason reason, long actorMemberId) {
+        return transition(caseId, target, reason, null, actorMemberId);
+    }
+
+    /**
+     * Like {@link #transition(long, RecruitmentCaseStatus, RecruitmentRejectionReason, long)} with the closing
+     * note: required for the reason {@code OTHER} ({@code REJECTION_NOTE_REQUIRED}), 1-1000 characters after
+     * trimming, optional for every other reason. The note is stored on the case; the audit trail and the timeline
+     * payload carry only the field name.
+     */
     TRecruitmentCase transition(long caseId, RecruitmentCaseStatus target,
-                                @Nullable RecruitmentRejectionReason reason, long actorMemberId);
+                                @Nullable RecruitmentRejectionReason reason, @Nullable String note,
+                                long actorMemberId);
 
     /**
      * Records a NOTE_ADDED timeline event. The note text is the recorded datum of the event; it is

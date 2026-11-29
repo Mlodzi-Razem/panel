@@ -66,7 +66,7 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         "candidate_first_name", "candidate_last_name", "candidate_email", "candidate_phone",
         "candidate_social_profile_url", "candidate_birth_date", "candidate_formal_first_name",
         "candidate_formal_last_name", "candidate_preferred_first_name", "candidate_preferred_last_name",
-        "candidate_pronouns", "candidate_formal_identifier");
+        "candidate_pronouns", "candidate_formal_identifier", "rejection_note");
 
     private final TRecruitmentCaseRepository cases;
     private final TDeclarationArtifactRepository artifacts;
@@ -216,6 +216,8 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         candidateCase.setCandidatePreferredLastName(null);
         candidateCase.setCandidatePronouns(null);
         candidateCase.setCandidateFormalIdentifier(null);
+        // the closing note is free text typed by a manager and can quote the candidate as well
+        candidateCase.setRejectionNote(null);
         candidateCase.setAnonymizedAt(now);
         cases.saveAndFlush(candidateCase);
 

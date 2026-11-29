@@ -17,6 +17,7 @@
 
 import * as z from "zod";
 import { apiCall } from "@/panel-api/members/client";
+import { duplicateWarningSchema } from "@/panel-api/members/recruitment";
 import { ApiResult } from "@/panel-api/members/types";
 
 /** Back office of the public join form. The list carries no personal data; the detail view does. */
@@ -59,6 +60,7 @@ const detailSchema = z.object({
     consentVersion: z.string(),
     consentedAt: z.string(),
     openCaseWithSameEmail: z.boolean(),
+    duplicateWarnings: z.array(duplicateWarningSchema).default([]),
     actions: z.object({
         accept: z.boolean(),
         assignDistrict: z.boolean(),

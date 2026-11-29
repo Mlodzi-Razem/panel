@@ -25,13 +25,68 @@ import Button from "@/components/button/Button";
 import { SelectField, TextAreaField, TextField } from "@/components/form/Fields";
 import styles from "@/components/recruitment/recruitment.module.scss";
 import { transitionCaseAction, transitionCaseFormAction } from "@/app/actions/recruitment";
-import { CaseTransition } from "@/panel-api/members/recruitment";
+import {
+    CaseTransition,
+    NOTE_REQUIRED_REASON,
+    REJECTION_NOTE_MAX_LENGTH,
+    RejectionReason,
+} from "@/panel-api/members/recruitment";
 
 /** A body the decision forms offer as the deciding one: the ZO of the case district or the ZK. */
 export type DecidingBodyOption = {
     id: number;
     name: string;
 };
+
+/**
+ * The fields of a rejection: the reason, the note (required for OTHER, optional otherwise) and, after the
+ * declaration, the collegial resolution. The note is one field for both: the API stores it on the case and,
+ * after the declaration, on the REJECTION decision as well.
+ */
+function RejectionFields({reasons, decisionOptions}: {
+    reasons: RejectionReason[];
+    decisionOptions: DecidingBodyOption[] | null;
+}) {
+    const t = useTranslations("recruitment");
+    const tEnums = useTranslations("enums");
+    const [reason, setReason] = React.useState("");
+    const noteRequired = reason === NOTE_REQUIRED_REASON;
+
+    return <>
+        <SelectField name="rejectionReason"
+                     label={t("rejectionReason")}
+                     required
+                     emptyLabel={t("chooseReason")}
+                     onChange={setReason}
+                     options={reasons.map(value => ({
+                         value,
+                         label: tEnums(`recruitmentRejectionReason.${value}`),
+                     }))}/>
+        <TextAreaField name="note"
+                       label={t("rejectionNote")}
+                       required={noteRequired}
+                       maxLength={REJECTION_NOTE_MAX_LENGTH}
+                       hint={noteRequired ? t("rejectionNoteRequiredHint") : t("rejectionNoteOptionalHint")}/>
+        {decisionOptions && <>
+            <SelectField name="decidingBodyId"
+                         label={t("decidingBody")}
+                         required
+                         emptyLabel={t("chooseBody")}
+                         options={decisionOptions.map(body => ({
+                             value: String(body.id),
+                             label: body.name,
+                         }))}/>
+            <TextField name="decidedOn"
+                       type="date"
+                       label={t("decidedOn")}
+                       required/>
+            <TextField name="signature"
+                       label={t("resolutionSignature")}
+                       required
+                       hint={t("resolutionSignatureHint")}/>
+        </>}
+    </>;
+}
 
 /**
  * The available moves, rendered exactly as GET /recruitment-cases/{id}/transitions serves them:
@@ -108,34 +163,8 @@ export default function CaseTransitions({
                                 ariaLabel={t("rejectAria", {status: label})}>
                         <input type="hidden" name="target" value="REJECTED"/>
                         <p className={styles.terminalWarning}>{t("transitionWarning")}</p>
-                        <SelectField name="rejectionReason"
-                                     label={t("rejectionReason")}
-                                     required
-                                     emptyLabel={t("chooseReason")}
-                                     options={(option.rejectionReasons ?? []).map(reason => ({
-                                         value: reason,
-                                         label: tEnums(`recruitmentRejectionReason.${reason}`),
-                                     }))}/>
-                        {decisionBearing && <SelectField name="decidingBodyId"
-                                             label={t("decidingBody")}
-                                             required
-                                             emptyLabel={t("chooseBody")}
-                                             options={decisionOptions.map(body => ({
-                                                 value: String(body.id),
-                                                 label: body.name,
-                                             }))}/>}
-                        {decisionBearing && <TextField name="decidedOn"
-                                             type="date"
-                                             label={t("decidedOn")}
-                                             required/>}
-                        {decisionBearing && <TextField name="signature"
-                                             label={t("resolutionSignature")}
-                                             required
-                                             hint={t("resolutionSignatureHint")}/>}
-                        {decisionBearing && <TextAreaField name="note"
-                                             label={t("resolutionNote")}
-                                             maxLength={2000}
-                                             hint={t("resolutionNoteHint")}/>}
+                        <RejectionFields reasons={option.rejectionReasons ?? []}
+                                         decisionOptions={decisionBearing ? decisionOptions : null}/>
                     </ActionForm>
                 </div>;
             }

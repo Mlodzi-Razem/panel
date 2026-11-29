@@ -326,7 +326,8 @@ function decisionInputFromForm(formData: FormData):
 
     const carriesDecision = decidingBodyId !== null || decidedOn.length > 0 || signature.length > 0;
     if (!carriesDecision) {
-        return {input: {}};
+        // a pre-declaration rejection has no collegial resolution, but still carries its note (reason OTHER)
+        return {input: note.length > 0 ? {note} : {}};
     }
 
     if (decidingBodyId === null) {
