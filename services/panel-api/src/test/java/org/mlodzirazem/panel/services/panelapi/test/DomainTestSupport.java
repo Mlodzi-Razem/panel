@@ -96,10 +96,13 @@ public abstract class DomainTestSupport {
 
     @AfterEach
     protected void cleanFees() {
-        for (String table : new String[]{"fee_payment_allocations", "fee_payments", "bank_transactions", "bank_statement_imports", "fee_dues", "fee_adjustments",
+        for (String table : new String[]{"accounting_document_links", "cash_operations", "accounting_documents",
+            "fee_payment_allocations", "fee_payments", "bank_transactions", "bank_statement_imports", "fee_dues", "fee_adjustments",
             "member_fee_tiers", "fee_sender_ibans", "fee_tier_rates", "fee_tiers"}) {
             jdbc.execute("DELETE FROM " + table);
         }
+
+        jdbc.execute("DELETE FROM finance_categories WHERE code LIKE 'TEST\\_%'");
     }
 
     /**
