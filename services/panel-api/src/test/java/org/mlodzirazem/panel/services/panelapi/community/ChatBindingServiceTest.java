@@ -1,0 +1,184 @@
+/*
+ * Copyright (C) 2025 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package org.mlodzirazem.panel.services.panelapi.community;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mlodzirazem.panel.services.panelapi.core.error.DomainException;
+import org.mlodzirazem.panel.services.panelapi.test.DomainTestSupport;
+import org.mlodzirazem.panel.services.panelapi.test.db.PostgresTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Bindings and the resilience of the community: a deleted space turns the binding MISSING and the page still renders
+ * from the archive; reconnecting, leaving for the Panel's own store, importing history and anonymising an author.
+ */
+@SpringBootTest(properties = {"panel.community.chat-mode=demo", "panel.community.calendar-mode=demo", "panel.community.history-import-enabled=true"})
+@PostgresTest
+class ChatBindingServiceTest extends DomainTestSupport {
+    private static final NewBinding KAWIARNIA = new NewBinding("COMMUNITY", "KAWIARNIA", "GENERAL", "GOOGLE_CHAT",
+        "spaces/DEMOONE", "wszyscy@example.org", "https://drive.example.org/folder");
+
+    @Autowired
+    ChatBindingService bindings;
+
+    @Autowired
+    CommunityService community;
+
+    private CommunityActor admin;
+    private CommunityActor member;
+
+    @BeforeEach
+    void setUp() {
+        admin = new CommunityActor(newMember("Anna", "Admin", "mazowieckie").getId(), "Anna A.", true, true);
+        member = new CommunityActor(newMember("Marek", "Czlonek", "mazowieckie").getId(), "Marek C.", false, false);
+    }
+
+    @AfterEach
+    void clean() {
+        jdbc.execute("TRUNCATE community_best_answers, chat_messages_archive, chat_channel_bindings");
+    }
+
+    @Test
+    void withoutABindingThePageRendersAnExplanationNotAnError() {
+        CommunityFeed feed = community.feed(CommunityTab.ALL, member);
+
+        assertThat(feed.status()).isEqualTo("NOT_CONFIGURED");
+        assertThat(feed.threads()).isEmpty();
+        assertThat(feed.canCompose()).isFalse();
+    }
+
+    @Test
+    void onlyAdminsConnectAndAnOwnerHasOneLiveBinding() {
+        assertThatThrownBy(() -> bindings.connect(member, KAWIARNIA))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("BINDING_NOT_ALLOWED"));
+
+        BindingView view = bindings.connect(admin, KAWIARNIA);
+
+        assertThat(view.state()).isEqualTo("ACTIVE");
+        assertThat(view.spaceName()).isEqualTo("spaces/DEMOONE");
+        assertThat(view.displayName()).isNotBlank();
+        assertThat(view.membershipGroup()).isEqualTo("wszyscy@example.org");
+        assertThatThrownBy(() -> bindings.connect(admin, KAWIARNIA))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("BINDING_EXISTS"));
+        assertThatThrownBy(() -> bindings.connect(admin, new NewBinding("COMMUNITY", "INNA", "GENERAL", "GOOGLE_CHAT", "Kawiarnia", null, null)))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_VALUE"));
+        assertThatThrownBy(() -> bindings.connect(admin, new NewBinding("COMMUNITY", "INNA", "GENERAL", "GOOGLE_CHAT", "spaces/DEMOGONE", null, null)))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("SPACE_NOT_FOUND"));
+        assertThat(auditPayloads("community :: binding-connect")).doesNotContain("DEMOONE").contains("spaceName");
+    }
+
+    @Test
+    void aDeletedSpaceMarksTheBindingMissingAndThePageStillRendersFromTheArchive() {
+        BindingView view = bindings.connect(admin, KAWIARNIA);
+        int live = community.feed(CommunityTab.ALL, member).threads().size();
+
+        assertThat(live).isPositive();
+
+        // the space is deleted in Google: the next read answers 404
+        jdbc.update("UPDATE chat_channel_bindings SET space_name = 'spaces/DEMOGONE' WHERE id = ?", view.id());
+
+        CommunityFeed feed = community.feed(CommunityTab.ALL, member);
+
+        assertThat(feed.status()).isEqualTo("MISSING");
+        assertThat(feed.threads()).hasSize(live);
+        assertThat(feed.canCompose()).isFalse();
+        assertThat(bindings.list().getFirst().state()).isEqualTo("MISSING");
+        assertThat(bindings.list().getFirst().missingSince()).isNotNull();
+        assertThat(bindings.list().getFirst().lastErrorCode()).isEqualTo("CHAT_HTTP_404");
+        assertThatThrownBy(() -> community.createThread(member, PostKind.DISCUSSION, null, "Hej", List.of()))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("COMMUNITY_READ_ONLY"));
+
+        BindingView back = bindings.reconnect(admin, view.id(), "spaces/DEMOTWO");
+
+        assertThat(back.state()).isEqualTo("ACTIVE");
+        assertThat(back.missingSince()).isNull();
+        assertThat(community.feed(CommunityTab.ALL, member).status()).isEqualTo("OK");
+    }
+
+    @Test
+    void leavingForThePanelKeepsTheHistoryAndTakesNewPosts() {
+        BindingView view = bindings.connect(admin, KAWIARNIA);
+        int before = community.feed(CommunityTab.ALL, member).threads().size();
+        bindings.switchToNative(admin, view.id());
+
+        CommunityFeed feed = community.feed(CommunityTab.ALL, member);
+
+        assertThat(feed.status()).isEqualTo("OK");
+        assertThat(feed.nativeReplies()).isTrue();
+        assertThat(feed.threads()).hasSize(before);
+
+        CommunityThread created = community.createThread(member, PostKind.QUESTION, "panel", "Czy działa bez Chatu?", List.of());
+        community.reply(admin, created.id(), "Działa.");
+
+        CommunityThread read = community.feed(CommunityTab.QUESTIONS, member).threads().stream()
+            .filter(t -> t.id().equals(created.id())).findFirst().orElseThrow();
+
+        assertThat(read.replyCount()).isEqualTo(1);
+        assertThat(read.replies().getFirst().text()).isEqualTo("Działa.");
+        assertThat(read.canMarkBestAnswer()).isTrue();
+        community.markBestAnswer(member, created.id(), read.replies().getFirst().id());
+        assertThat(community.feed(CommunityTab.QUESTIONS, member).threads().stream()
+            .filter(t -> t.id().equals(created.id())).findFirst().orElseThrow().bestAnswer()).isNotNull();
+    }
+
+    @Test
+    void archivingFreesTheOwnerForANewBinding() {
+        BindingView view = bindings.connect(admin, KAWIARNIA);
+        bindings.archive(admin, view.id());
+
+        assertThat(community.feed(CommunityTab.ALL, member).status()).isEqualTo("NOT_CONFIGURED");
+        assertThat(bindings.connect(admin, KAWIARNIA).id()).isNotEqualTo(view.id());
+    }
+
+    @Test
+    void historyImportFillsTheArchive() {
+        BindingView view = bindings.connect(admin, KAWIARNIA);
+        int imported = bindings.importHistory(admin, view.id());
+
+        assertThat(imported).isPositive();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM chat_messages_archive WHERE binding_id = ?", Integer.class, view.id()))
+            .isEqualTo(imported);
+        assertThatThrownBy(() -> bindings.importHistory(member, view.id()))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("BINDING_NOT_ALLOWED"));
+        assertThat(auditCount("community :: history-import")).isEqualTo(1);
+    }
+
+    @Test
+    void anonymisingAMemberRemovesTheAuthorFromTheCopy() {
+        bindings.connect(admin, KAWIARNIA);
+        CommunityThread created = community.createThread(member, PostKind.DISCUSSION, null, "Moja opinia", List.of());
+
+        assertThat(community.anonymizeMember(member.memberId())).isEqualTo(1);
+
+        CommunityThread read = community.feed(CommunityTab.ALL, admin).threads().stream()
+            .filter(t -> t.id().equals(created.id())).findFirst().orElseThrow();
+
+        assertThat(read.authorLabel()).isEqualTo("—");
+        assertThat(read.text()).isEqualTo("Moja opinia");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM chat_messages_archive WHERE author_member_id IS NOT NULL AND anonymized",
+            Integer.class)).isZero();
+    }
+}

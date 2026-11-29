@@ -58,6 +58,29 @@ panel:
     # empty keeps the defaults of FeesProperties
     recipient-name: ${PANEL_FEES_RECIPIENT_NAME:}
     title-template: ${PANEL_FEES_TITLE_TEMPLATE:}
+  start:
+    # Quick links of the start page; an empty address hides the link (kawiarnia and panel are pages of the Panel)
+    links:
+      mail: ${PANEL_START_LINK_MAIL:https://mail.google.com/a/mlodzirazem.org}
+      chat: ${PANEL_START_LINK_CHAT:https://chat.google.com/}
+      calendar: ${PANEL_START_LINK_CALENDAR:https://calendar.google.com/}
+      drive: ${PANEL_START_LINK_DRIVE:https://drive.google.com/}
+      wiki: ${PANEL_START_LINK_WIKI:}
+      help: ${PANEL_START_LINK_HELP:}
+  community:
+    # Google Chat provider and Google Calendar: disabled | demo | google (see docs/adoc/google-workspace/kawiarnia.adoc).
+    # Which space stands for which community is data (chat_channel_bindings, set by an admin in the Panel).
+    chat-mode: ${PANEL_COMMUNITY_CHAT_MODE:disabled}
+    calendar-mode: ${PANEL_COMMUNITY_CALENDAR_MODE:disabled}
+    community-code: ${PANEL_COMMUNITY_CODE:KAWIARNIA}
+    space-url-template: ${PANEL_COMMUNITY_SPACE_URL_TEMPLATE:}
+    thread-url-template: ${PANEL_COMMUNITY_THREAD_URL_TEMPLATE:}
+    calendar-id: ${PANEL_COMMUNITY_CALENDAR_ID:}
+    credentials-file: ${PANEL_COMMUNITY_CREDENTIALS_FILE:}
+    delegated-user: ${PANEL_COMMUNITY_DELEGATED_USER:}
+    history-import-enabled: ${PANEL_COMMUNITY_HISTORY_IMPORT_ENABLED:false}
+    # 0 keeps the archived messages without limit
+    archive-retention-days: ${PANEL_COMMUNITY_ARCHIVE_RETENTION_DAYS:0}
   dev:
     # Test-only shift of the single application clock (decision D8): the recruitment harness
     # advances "today" past statutory windows. Refuses to start without the 'dev' profile.

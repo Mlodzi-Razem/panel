@@ -25,6 +25,8 @@ import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import {
     BuildingsIcon,
+    CoffeeIcon,
+    HouseIcon,
     HourglassMediumIcon,
     IdentificationCardIcon,
     ListIcon,
@@ -42,6 +44,8 @@ import { activeHref, NavGroup, NavIcon } from "@/components/shell/nav";
 import styles from "./Shell.module.scss";
 
 const ICONS: Record<NavIcon, React.ReactNode> = {
+    start: <HouseIcon aria-hidden/>,
+    community: <CoffeeIcon aria-hidden/>,
     dashboard: <SquaresFourIcon aria-hidden/>,
     profile: <IdentificationCardIcon aria-hidden/>,
     members: <UsersThreeIcon aria-hidden/>,
