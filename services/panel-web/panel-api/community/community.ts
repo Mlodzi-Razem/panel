@@ -15,13 +15,13 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { COMPOSABLE_KINDS, FEED_STATUSES, POST_KINDS, TABS } from "@/panel-api/community/community-constants";
+export { COMPOSABLE_KINDS, FEED_STATUSES, POST_KINDS, TABS };
+
 import * as z from "zod";
 import { apiCall } from "@/panel-api/members/client";
 import { chatModeSchema } from "@/panel-api/start/start";
 
-export const POST_KINDS = ['DISCUSSION', 'QUESTION', 'POLL', 'PRAISE', 'ANNOUNCEMENT'] as const;
-export const COMPOSABLE_KINDS = ['DISCUSSION', 'QUESTION', 'POLL', 'PRAISE'] as const;
-export const TABS = ['ALL', 'QUESTIONS', 'ANNOUNCEMENTS', 'POLLS'] as const;
 
 export type PostKind = typeof POST_KINDS[number];
 export type CommunityTab = typeof TABS[number];
@@ -51,7 +51,6 @@ export const threadSchema = z.object({
     url: z.string(),
 });
 
-export const FEED_STATUSES = ['OK', 'NOT_CONFIGURED', 'DISABLED', 'MISSING', 'UNAVAILABLE'] as const;
 
 export const feedSchema = z.object({
     status: z.enum(FEED_STATUSES),

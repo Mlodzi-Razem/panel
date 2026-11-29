@@ -22,7 +22,7 @@ import { useTranslations } from "next-intl";
 import { createThreadAction } from "@/app/actions/community";
 import ActionForm from "@/components/form/ActionForm";
 import { TextAreaField, TextField } from "@/components/form/Fields";
-import { COMPOSABLE_KINDS } from "@/panel-api/community/community";
+import { COMPOSABLE_KINDS } from "@/panel-api/community/community-constants";
 import styles from "./Kawiarnia.module.scss";
 
 export default function Composer() {
