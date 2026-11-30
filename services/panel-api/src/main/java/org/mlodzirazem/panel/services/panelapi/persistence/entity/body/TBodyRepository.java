@@ -44,10 +44,19 @@ public interface TBodyRepository extends JpaRepository<TBody, Long> {
         + " from TBody b where b.bodyTemplate.kind = :kind and b.parentBody.id = :parentId")
     boolean existsByKindAndParent(@Param("kind") BodyKind kind, @Param("parentId") long parentId);
 
+    @Query("select case when count(b) > 0 then true else false end from TBody b where b.bodyTemplate.id = :templateId")
+    boolean existsByTemplate(@Param("templateId") long templateId);
+
+    @Query("select case when count(b) > 0 then true else false end"
+        + " from TBody b where b.bodyTemplate.id = :templateId and b.parentBody.id = :parentId")
+    boolean existsByTemplateAndParent(@Param("templateId") long templateId, @Param("parentId") long parentId);
+
     @Query("select b from TBody b where b.bodyTemplate.kind = :kind and b.parentBody.id = :parentId order by b.id")
     List<TBody> findByKindAndParent(@Param("kind") BodyKind kind, @Param("parentId") long parentId);
 
     long countByParentBodyId(Long parentId);
+
+    long countByBodyTemplateId(Long templateId);
 
     /**
      * The body of the given kind installed under the parent body, e.g. the Zarząd Okręgu of a

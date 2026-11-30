@@ -51,17 +51,17 @@ class BodyHygieneApiTest extends ApiTestSupport {
         Res districtBoard = post(secretary, "/bodies", createRequest(BodyKind.DISTRICT_BOARD,
             "Drugi zarząd okręgu", "test-board-duplicate", district("mazowieckie").getId()));
         assertThat(districtBoard.status()).isEqualTo(409);
-        assertThat(districtBoard.code()).isEqualTo("BODY_ALREADY_EXISTS");
+        assertThat(districtBoard.code()).isEqualTo("BODY_CARDINALITY");
 
         Res nationalBoard = post(secretary, "/bodies", createRequest(BodyKind.NATIONAL_BOARD,
             "Drugi zarząd krajowy", "test-national-duplicate", null));
         assertThat(nationalBoard.status()).isEqualTo(409);
-        assertThat(nationalBoard.code()).isEqualTo("BODY_ALREADY_EXISTS");
+        assertThat(nationalBoard.code()).isEqualTo("BODY_CARDINALITY");
 
         Res nationalCouncil = post(secretary, "/bodies", createRequest(BodyKind.NATIONAL_COUNCIL,
             "Druga rada krajowa", "test-council-duplicate", null));
         assertThat(nationalCouncil.status()).isEqualTo(409);
-        assertThat(nationalCouncil.code()).isEqualTo("BODY_ALREADY_EXISTS");
+        assertThat(nationalCouncil.code()).isEqualTo("BODY_CARDINALITY");
         assertThat(auditCount("bodies :: create")).isZero();
     }
 

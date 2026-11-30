@@ -33,6 +33,8 @@ import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.TPermissionGroup;
 
+import java.time.ZonedDateTime;
+
 @Getter
 @Setter
 @Entity
@@ -60,7 +62,15 @@ public class TBodyTemplateMemberType extends TBaseEntity {
     @JoinColumn(name = "body_template_id", nullable = false)
     private TBodyTemplate bodyTemplate;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "permission_group_id", nullable = false)
-    private TPermissionGroup permissionGroup;
+    /** Legacy starting template (0.0.39): effective permissions live in {@code body_function_grants}. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "permission_group_id")
+    private @Nullable TPermissionGroup permissionGroup;
+
+    @Column(name = "archived_at")
+    private @Nullable ZonedDateTime archivedAt;
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
 }

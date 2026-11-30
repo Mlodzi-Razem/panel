@@ -1,0 +1,171 @@
+# Katalog uprawnień Panelu (źródło prawdy dla opisów, skrótów i dozwolonych zakresów).
+#
+# Każda wartość enuma PermissionType (Java) i permission_type (PostgreSQL) musi mieć tu dokładnie jeden wpis, i
+# odwrotnie: inaczej aplikacja nie wystartuje (PermissionCatalogValidator). Jak dodać uprawnienie: enum + migracja
+# (ALTER TYPE ... ADD VALUE w osobnym pliku) + wpis tutaj + użycie w kodzie - docs/adoc/features/permissions.adoc.
+#
+#   code       nazwa wartości enuma
+#   short      skrót w stylu "dziedzina.akcja" (drugorzędny tekst w interfejsie)
+#   group      klucz z sekcji groups
+#   name       krótka nazwa dla człowieka (pl/en)
+#   description  co to umożliwia, prostym językiem (pl/en)
+#   scopes     w jakich zakresach uprawnienie można nadać funkcji:
+#                BODY   - tylko ten organ, w którym osoba pełni funkcję
+#                LOCAL  - okręg organu (dla organu okręgowego jego okręg)
+#                GLOBAL - cały kraj
+#   sensitive  true = dane szczególnie chronione (RODO), nadawać z namysłem
+
+groups:
+  - { code: PERSONAL_DATA, pl: "Dane osobowe", en: "Personal data" }
+  - { code: FINANCE,       pl: "Finanse",       en: "Finance" }
+  - { code: RECRUITMENT,   pl: "Rekrutacja",    en: "Recruitment" }
+  - { code: SUSPENSIONS,   pl: "Zawieszenia",   en: "Suspensions" }
+  - { code: ORGANS,        pl: "Organy",        en: "Organs" }
+  - { code: DIRECTORY,     pl: "Katalog Google", en: "Google directory" }
+  - { code: ADMINISTRATION, pl: "Administracja", en: "Administration" }
+
+permissions:
+  - code: CONTACT_PERSONAL_DATA_READ
+    short: members.contact.read
+    group: PERSONAL_DATA
+    name: { pl: "Dane kontaktowe - podgląd", en: "Contact data - view" }
+    description:
+      pl: "Widzi adresy e-mail, telefony i adres zamieszkania członków."
+      en: "Can see members' e-mail addresses, phone numbers and home address."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: false
+  - code: CONTACT_PERSONAL_DATA_MANAGE
+    short: members.contact.manage
+    group: PERSONAL_DATA
+    name: { pl: "Dane kontaktowe - edycja", en: "Contact data - edit" }
+    description:
+      pl: "Poprawia dane kontaktowe członków i rozpatruje ich wnioski o zmianę."
+      en: "Edits members' contact data and decides on their change requests."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: false
+  - code: FORMAL_PERSONAL_DATA_READ
+    short: members.formal.read
+    group: PERSONAL_DATA
+    name: { pl: "Dane formalne - podgląd", en: "Formal data - view" }
+    description:
+      pl: "Widzi imię i nazwisko z dokumentów, datę urodzenia i inne dane formalne."
+      en: "Can see the legal name, date of birth and other formal data."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: true
+  - code: FORMAL_PERSONAL_DATA_MANAGE
+    short: members.formal.manage
+    group: PERSONAL_DATA
+    name: { pl: "Dane formalne - edycja", en: "Formal data - edit" }
+    description:
+      pl: "Zmienia dane formalne członków i decyduje o ich zmianach oraz zakończeniu członkostwa."
+      en: "Changes members' formal data and decides on changes and ending of membership."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: true
+  - code: FEES_READ
+    short: fees.read
+    group: FINANCE
+    name: { pl: "Składki - podgląd", en: "Fees - view" }
+    description:
+      pl: "Widzi składki, zaległości i wpłaty członków oraz kokpit finansowy."
+      en: "Can see members' fees, arrears and payments and the finance cockpit."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: false
+  - code: FEES_MANAGE
+    short: fees.manage
+    group: FINANCE
+    name: { pl: "Składki i księga - zarządzanie", en: "Fees and ledger - manage" }
+    description:
+      pl: "Księguje wpłaty, importuje wyciągi, przyznaje zwolnienia, prowadzi gotówkę i kategorie."
+      en: "Records payments, imports statements, grants exemptions, keeps the cash and categories."
+    scopes: [GLOBAL]
+    sensitive: true
+  - code: RECRUITMENT_READ
+    short: recruitment.read
+    group: RECRUITMENT
+    name: { pl: "Rekrutacja - podgląd", en: "Recruitment - view" }
+    description:
+      pl: "Widzi sprawy rekrutacyjne i dane kandydatów."
+      en: "Can see recruitment cases and candidates' data."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: true
+  - code: RECRUITMENT_MANAGE
+    short: recruitment.manage
+    group: RECRUITMENT
+    name: { pl: "Rekrutacja - prowadzenie spraw", en: "Recruitment - handle cases" }
+    description:
+      pl: "Przyjmuje zgłoszenia, prowadzi sprawy kandydatów i zmienia ich etapy."
+      en: "Accepts applications, handles candidates' cases and moves them between stages."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: true
+  - code: RECRUITMENT_APPROVE
+    short: recruitment.approve
+    group: RECRUITMENT
+    name: { pl: "Rekrutacja - decyzje kolegialne", en: "Recruitment - collegial decisions" }
+    description:
+      pl: "Zapisuje opinię Zarządu Krajowego i uchwałę o przyjęciu kandydata."
+      en: "Records the National Board's opinion and the admission resolution."
+    scopes: [GLOBAL]
+    sensitive: false
+  - code: SUSPENSIONS_READ
+    short: suspensions.read
+    group: SUSPENSIONS
+    name: { pl: "Zawieszenia - podgląd", en: "Suspensions - view" }
+    description:
+      pl: "Widzi rejestr zawieszeń członków."
+      en: "Can see the register of member suspensions."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: false
+  - code: SUSPENSIONS_MANAGE
+    short: suspensions.manage
+    group: SUSPENSIONS
+    name: { pl: "Zawieszenia - nakładanie i uchylanie", en: "Suspensions - impose and lift" }
+    description:
+      pl: "Zawiesza członków (zgodnie z uchwałą) i uchyla zawieszenia."
+      en: "Suspends members (by resolution) and lifts suspensions."
+    scopes: [LOCAL, GLOBAL]
+    sensitive: false
+  - code: BODIES_MANAGE
+    short: organs.manage
+    group: ORGANS
+    name: { pl: "Organy - pełne zarządzanie", en: "Organs - full management" }
+    description:
+      pl: "Tworzy organy i nadaje funkcje w dowolnym organie (z zachowaniem reguł statutu)."
+      en: "Creates organs and assigns functions in any organ (statute rules still apply)."
+    scopes: [GLOBAL]
+    sensitive: false
+  - code: BODY_COMPOSITION_MANAGE
+    short: organs.composition
+    group: ORGANS
+    name: { pl: "Skład organu - edycja", en: "Organ composition - edit" }
+    description:
+      pl: "Dodaje i kończy funkcje osób w organie: tylko w swoim organie, w organach okręgu albo w całym kraju."
+      en: "Adds and ends people's functions in an organ: only their own, the district's, or country-wide."
+    scopes: [BODY, LOCAL, GLOBAL]
+    sensitive: false
+  - code: DIRECTORY_GROUPS_MANAGE
+    short: directory.groups
+    group: DIRECTORY
+    name: { pl: "Grupy Google - zarządzanie", en: "Google groups - manage" }
+    description:
+      pl: "Zarządza grupami i skrzynkami współdzielonymi w katalogu Google."
+      en: "Manages groups and shared mailboxes in the Google directory."
+    scopes: [GLOBAL]
+    sensitive: false
+  - code: DIRECTORY_USERS_MANAGE
+    short: directory.users
+    group: DIRECTORY
+    name: { pl: "Konta Google - zarządzanie", en: "Google accounts - manage" }
+    description:
+      pl: "Zakłada konta członków w domenie i zmienia ich aliasy."
+      en: "Creates members' accounts in the domain and changes their aliases."
+    scopes: [GLOBAL]
+    sensitive: false
+  - code: ORGANS_ADMIN
+    short: organs.admin
+    group: ADMINISTRATION
+    name: { pl: "Administracja rodzajami organów i uprawnień", en: "Organ kinds and permissions administration" }
+    description:
+      pl: "Tworzy rodzaje organów i funkcje oraz ustawia w matrycy, kto co może. Dla zespołu IT."
+      en: "Creates organ kinds and functions and sets in the matrix who can do what. For the IT team."
+    scopes: [GLOBAL]
+    sensitive: true

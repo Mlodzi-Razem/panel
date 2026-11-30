@@ -426,6 +426,14 @@ class DefaultBodyMembershipService implements BodyMembershipService {
                 "The member type does not belong to the body's template"));
         }
 
+        if (memberType.isArchived()) {
+            violations.add(violation(FunctionViolation.Code.FUNCTION_ARCHIVED, "The function is archived"));
+        }
+
+        if (template != null && template.isArchived()) {
+            violations.add(violation(FunctionViolation.Code.ORGAN_KIND_ARCHIVED, "The organ kind is archived"));
+        }
+
         boolean validPeriod = violations.stream().noneMatch(v -> v.code() == FunctionViolation.Code.INVALID_PERIOD);
 
         if (template != null && validPeriod) {

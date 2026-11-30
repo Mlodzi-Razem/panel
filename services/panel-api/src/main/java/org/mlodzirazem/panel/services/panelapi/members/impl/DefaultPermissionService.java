@@ -28,6 +28,8 @@ import org.mlodzirazem.panel.services.panelapi.members.PermissionService;
 import org.mlodzirazem.panel.services.panelapi.members.SuspensionRegistry;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyFunctionPermission;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyFunctionPermissionRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyMembership;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyMembershipRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyRepository;
@@ -35,7 +37,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.MemberS
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMemberRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
-import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.TPermissionGroup;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,14 +44,17 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 class DefaultPermissionService implements PermissionService {
     private final TMemberRepository members;
     private final TBodyMembershipRepository bodyMemberships;
+    private final TBodyFunctionPermissionRepository functionPermissions;
     private final TBodyRepository bodies;
     private final AffiliationService affiliations;
     private final CurrentMemberResolver currentMemberResolver;
@@ -73,19 +77,28 @@ class DefaultPermissionService implements PermissionService {
 
         Set<PermissionGrant> grants = new HashSet<>();
 
-        for (TBodyMembership membership : bodyMemberships.findActiveByMemberId(memberId, LocalDate.now(clock))) {
-            TBody body = membership.getBody();
-            TPermissionGroup group = membership.getMemberType().getPermissionGroup();
+        List<TBodyMembership> active = bodyMemberships.findActiveByMemberId(memberId, LocalDate.now(clock));
 
-            for (PermissionType permission : group.getPermissions()) {
-                switch (group.getScope()) {
-                    case GLOBAL -> grants.add(new PermissionGrant(permission, group.getScope(), null, body.getId()));
-                    case BODY -> grants.add(new PermissionGrant(permission, group.getScope(), body.getId(), body.getId()));
+        // what each function holds is the permission matrix (body_function_grants), one query for all of them
+        Map<Long, List<TBodyFunctionPermission>> matrix = functionPermissions
+            .findByMemberTypeIdIn(active.stream().map(m -> m.getMemberType().getId()).distinct().toList())
+            .stream()
+            .collect(Collectors.groupingBy(TBodyFunctionPermission::getMemberTypeId));
+
+        for (TBodyMembership membership : active) {
+            TBody body = membership.getBody();
+
+            for (TBodyFunctionPermission cell : matrix.getOrDefault(membership.getMemberType().getId(), List.of())) {
+                PermissionType permission = cell.getPermission();
+
+                switch (cell.getScope()) {
+                    case GLOBAL -> grants.add(new PermissionGrant(permission, cell.getScope(), null, body.getId()));
+                    case BODY -> grants.add(new PermissionGrant(permission, cell.getScope(), body.getId(), body.getId()));
                     case LOCAL -> {
                         Long districtId = districtOf(body);
 
                         if (districtId != null) {
-                            grants.add(new PermissionGrant(permission, group.getScope(), districtId, body.getId()));
+                            grants.add(new PermissionGrant(permission, cell.getScope(), districtId, body.getId()));
                         }
                     }
                 }

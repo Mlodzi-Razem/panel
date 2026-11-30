@@ -88,6 +88,12 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
                         ? [{href: '/finanse/kokpit', labelKey: 'cockpit', icon: 'fees' as const}] : []),
                 ],
             },
+            {
+                labelKey: 'groupSettings',
+                items: hasPermission(me.me, PERMISSIONS.organsAdmin)
+                    ? [{href: '/ustawienia/organy', labelKey: 'organKinds', icon: 'settings' as const}]
+                    : [],
+            },
         ];
 
         return <PanelAppRoot user={user} groups={groups}>

@@ -57,7 +57,11 @@ public record FunctionViolation(
         /** The statute fixes the size of the organ (ZK 7, KSK 9, KKR 5, KKW 5, commissioner board 2). */
         BODY_COMPOSITION_FULL,
         DECISION_REFERENCE_TOO_LONG,
-        LAST_BODIES_MANAGER
+        LAST_BODIES_MANAGER,
+        /** The function was archived in the organ administration: it is no longer given to anyone. */
+        FUNCTION_ARCHIVED,
+        /** The organ kind was archived in the organ administration. */
+        ORGAN_KIND_ARCHIVED
     }
 
     public FunctionViolation(Code code, String message) {

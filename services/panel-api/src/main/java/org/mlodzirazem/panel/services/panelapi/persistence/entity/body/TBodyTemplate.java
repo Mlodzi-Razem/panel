@@ -36,6 +36,8 @@ import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 
+import java.time.ZonedDateTime;
+
 @Getter
 @Setter
 @Entity
@@ -74,4 +76,19 @@ public class TBodyTemplate extends TBaseEntity {
 
     @Column(name = "max_extensions")
     private @Nullable Integer maxExtensions;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "cardinality", nullable = false, columnDefinition = "body_cardinality")
+    private BodyCardinality cardinality = BodyCardinality.MANY;
+
+    @Column(name = "statutory", nullable = false)
+    private boolean statutory;
+
+    @Column(name = "archived_at")
+    private @Nullable ZonedDateTime archivedAt;
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
 }

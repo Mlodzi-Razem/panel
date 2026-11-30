@@ -50,6 +50,16 @@ public class CallerResolver {
         return caller;
     }
 
+    public Caller requireOrgansAdmin() {
+        Caller caller = require();
+
+        if (!caller.canAdministerOrgans()) {
+            throw new ForbiddenException("ORGANS_ADMIN is required");
+        }
+
+        return caller;
+    }
+
     private Caller caller(TMember member) {
         return new Caller(member, permissionService.of(member.getId()));
     }

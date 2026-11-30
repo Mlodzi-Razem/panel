@@ -87,7 +87,7 @@ export function TextAreaField({name, label, required, hint, disabled, defaultVal
     </div>;
 }
 
-export type SelectOption = { value: string; label: string };
+export type SelectOption = { value: string; label: string; disabled?: boolean };
 
 export function SelectField({
     name, label, required, hint, disabled, options, defaultValue, emptyLabel, onChange,
@@ -110,7 +110,7 @@ export function SelectField({
                 aria-describedby={hintId}
                 onChange={onChange ? (e => onChange(e.target.value)) : undefined}>
             {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
-            {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {options.map(o => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
         </select>
         {hint && <span className={styles.hint} id={hintId}>{hint}</span>}
     </div>;

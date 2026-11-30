@@ -132,7 +132,9 @@ public class BodiesController {
 
         List<MemberTypeResponse> memberTypes = body.getBodyTemplate() == null
             ? List.of()
-            : bodies.memberTypes(body.getBodyTemplate().getId()).stream().map(BodiesController::memberType).toList();
+            : bodies.memberTypes(body.getBodyTemplate().getId()).stream()
+                    .filter(t -> !t.isArchived())
+                    .map(BodiesController::memberType).toList();
 
         return new BodyDetailResponse(body(body), composition, memberTypes, bodyMemberships.advisories(id));
     }
@@ -270,13 +272,14 @@ public class BodiesController {
             t.getId(), t.getName(), t.getKind(), t.getScope(),
             t.getParentTemplate() == null ? null : t.getParentTemplate().getId(),
             t.getMaxConsecutiveTerms(), t.getTermLengthMonths(), t.getMaxTermMonths(), t.getMaxExtensions(),
-            options.creatable(), options.unavailableParentIds(),
+            options.creatable(), options.unavailableParentIds(), options.reason(),
+            t.getCardinality(), t.isStatutory(), t.isArchived(),
             bodies.memberTypes(t.getId()).stream().map(BodiesController::memberType).toList()
         );
     }
 
     private static MemberTypeResponse memberType(TBodyTemplateMemberType t) {
-        return new MemberTypeResponse(t.getId(), t.getName(), t.getCode(), t.isDefaultType());
+        return new MemberTypeResponse(t.getId(), t.getName(), t.getCode(), t.isDefaultType(), t.isArchived());
     }
 
     private static BodyResponse body(TBody b) {

@@ -19,6 +19,7 @@ import React from "react";
 import {
     BuildingsIcon,
     CoffeeIcon,
+    GearSixIcon,
     HouseIcon,
     HourglassMediumIcon,
     IdentificationCardIcon,
@@ -41,4 +42,5 @@ export const NAV_ICONS: Record<NavIcon, React.ReactNode> = {
     bodies: <BuildingsIcon aria-hidden/>,
     fees: <MoneyIcon aria-hidden/>,
     recruitment: <UserPlusIcon aria-hidden/>,
+    settings: <GearSixIcon aria-hidden/>,
 };

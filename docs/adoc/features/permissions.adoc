@@ -1,0 +1,29 @@
+== Permissions and the organ administration
+
+What a person may do in the panel follows from the functions they hold in organs (mandates). Each function holds
+permissions, each with a scope: `BODY` (only the organ the function is held in), `LOCAL` (the district of the organ),
+`GLOBAL` (the whole country). The permissions of a function are rows of `body_function_grants`
+(`member_type_id`, `permission_type`, `scope`), edited in the matrix at `/ustawienia/organy` by holders of
+`ORGANS_ADMIN` (GLOBAL).
+
+=== The catalogue
+
+`services/panel-api/src/main/resources/permissions.yml` lists every permission: `code`, `short` (for example
+`fees.read`), `group`, `name` and `description` in Polish and English, the allowed `scopes` and `sensitive`.
+At start-up the application compares the file with the Java enum `PermissionType` and the PostgreSQL enum
+`permission_type`; any difference stops the start with a message naming the permission.
+
+=== Adding a permission
+
+. Add the value to `PermissionType`.
+. Add a migration with `ALTER TYPE permission_type ADD VALUE '...'` in its own file (PostgreSQL cannot use a new value
+in the same transaction); give it to functions in a later file with rows in `body_function_grants`.
+. Add the entry to `permissions.yml`.
+. Use it in code (`EffectivePermissions.can...`).
+
+=== Organ kinds
+
+A kind (`body_templates`) has a `cardinality` (`MANY`, `ONE_PER_DISTRICT`, `ONE_NATIONAL`), `statutory` and
+`archived_at`. The API answers `BODY_CARDINALITY` when a second organ would break it and a database trigger backs it up.
+Kinds and functions that follow from the statute are changed by migration, not in the interface; their permissions can
+be edited. Statute rules (member limits, incompatibility pairs, function slots) stay in code.

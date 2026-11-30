@@ -21,6 +21,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.bodies.AssignmentCheck;
 import org.mlodzirazem.panel.services.panelapi.bodies.CompositionAdvisory;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyCardinality;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyScope;
 
@@ -47,7 +48,14 @@ public final class BodyResponses {
     ) {
     }
 
-    public record MemberTypeResponse(long id, String name, @Nullable String code, boolean isDefault) {
+    public record MemberTypeResponse(
+        long id,
+        String name,
+        @Nullable String code,
+        boolean isDefault,
+        /** Archived in the organ administration: not offered when assigning functions. */
+        boolean archived
+    ) {
     }
 
     public record CompositionEntry(
@@ -82,6 +90,11 @@ public final class BodyResponses {
         @Nullable Integer maxExtensions,
         boolean creatable,
         List<Long> unavailableParentIds,
+        /** Why something is unavailable (ARCHIVED, ONE_NATIONAL_TAKEN, SOME_/ALL_DISTRICTS_TAKEN) or null. */
+        @Nullable String unavailableReason,
+        BodyCardinality cardinality,
+        boolean statutory,
+        boolean archived,
         List<MemberTypeResponse> memberTypes
     ) {
     }

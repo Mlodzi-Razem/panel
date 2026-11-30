@@ -90,6 +90,7 @@ public abstract class DomainTestSupport {
         jdbc.execute("DELETE FROM body_memberships");
         removeDistrictReaderFunction();
         jdbc.execute("DELETE FROM bodies WHERE code IS NULL OR code LIKE 'test-%'");
+        removeCustomOrganKinds();
         jdbc.execute("DELETE FROM member_identities");
         // append-only register (DELETE is refused by trigger): TRUNCATE is not a row-level event, so it passes
         jdbc.execute("TRUNCATE member_membership_acts");
@@ -124,6 +125,20 @@ public abstract class DomainTestSupport {
             + "WHERE t.kind = 'DISTRICT_BOARD' AND g.name = 'Test district reader' "
             + "ON CONFLICT (body_template_id, code) DO NOTHING");
         return grant(member, board(districtSlug), "TEST_READER");
+    }
+
+    /** Organ kinds made by the administration API (not statutory) with their functions and matrix, around every test. */
+    @AfterEach
+    protected void removeCustomOrganKinds() {
+        String custom = "(SELECT mt.id FROM body_template_member_types mt "
+            + "JOIN body_templates t ON t.id = mt.body_template_id WHERE NOT t.statutory)";
+        jdbc.execute("DELETE FROM body_membership_endings WHERE body_membership_id IN "
+            + "(SELECT id FROM body_memberships WHERE member_type_id IN " + custom + ")");
+        jdbc.execute("DELETE FROM body_memberships WHERE member_type_id IN " + custom);
+        jdbc.execute("DELETE FROM bodies WHERE body_template_id IN (SELECT id FROM body_templates WHERE NOT statutory)");
+        jdbc.execute("DELETE FROM body_template_member_types WHERE body_template_id IN "
+            + "(SELECT id FROM body_templates WHERE NOT statutory)");
+        jdbc.execute("DELETE FROM body_templates WHERE NOT statutory");
     }
 
     @AfterEach

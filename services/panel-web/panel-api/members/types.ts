@@ -149,6 +149,7 @@ export const memberTypeSchema = z.object({
     name: z.string(),
     code: z.string().nullish(),
     isDefault: z.boolean(),
+    archived: z.boolean().default(false),
 });
 
 export const compositionEntrySchema = z.object({
@@ -186,6 +187,11 @@ export const templateSchema = z.object({
     maxExtensions: z.number().nullish(),
     creatable: z.boolean().default(true),
     unavailableParentIds: z.array(z.number()).default([]),
+    // ARCHIVED | ONE_NATIONAL_TAKEN | SOME_DISTRICTS_TAKEN | ALL_DISTRICTS_TAKEN, null when everything is available
+    unavailableReason: z.string().nullish(),
+    cardinality: z.enum(['MANY', 'ONE_PER_DISTRICT', 'ONE_NATIONAL']).default('MANY'),
+    statutory: z.boolean().default(false),
+    archived: z.boolean().default(false),
     memberTypes: z.array(memberTypeSchema).default([]),
 });
 

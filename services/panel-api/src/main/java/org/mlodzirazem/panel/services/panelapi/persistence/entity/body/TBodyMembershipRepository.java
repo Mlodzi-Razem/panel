@@ -43,7 +43,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
           join fetch bm.body b
           join fetch b.bodyTemplate
           join fetch bm.memberType mt
-          join fetch mt.permissionGroup
         where bm.member.id = :memberId and bm.status <> :notStatus
         order by bm.validFrom, bm.id
         """)
@@ -61,7 +60,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
           join fetch bm.body b
           join fetch b.bodyTemplate
           join fetch bm.memberType mt
-          join fetch mt.permissionGroup
         where bm.member.id = :memberId
           and bm.status = :status
           and bm.validFrom <= :today and (bm.validTo is null or bm.validTo > :today)
@@ -226,12 +224,72 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
         return countOtherMembersActiveOnAndStatus(bodyId, excludedMemberId, date, BodyMembershipStatus.ACTIVE);
     }
 
+    /** People (not mandates) who hold one of the functions today. Status is a bound parameter, see the class note. */
+    @Query("""
+        select count(distinct m.id) from TBodyMembership bm
+          join bm.member m
+          join bm.memberType mt
+        where mt.id in :functionIds
+          and m.status <> :excludedStatus
+          and bm.status = :membershipStatus
+          and bm.validFrom <= :today and (bm.validTo is null or bm.validTo > :today)
+        """)
+    long countCurrentHolders(
+        @Param("functionIds") Collection<Long> functionIds,
+        @Param("excludedStatus") MemberStatus excludedStatus,
+        @Param("membershipStatus") BodyMembershipStatus membershipStatus,
+        @Param("today") LocalDate today
+    );
+
+    /** People who hold, today, a function that gives the permission in the scope. */
+    @Query("""
+        select count(distinct m.id) from TBodyMembership bm
+          join bm.member m
+          join bm.memberType mt
+        where exists (select 1 from TBodyFunctionPermission fp where fp.memberTypeId = mt.id
+                      and fp.scope = :scope and fp.permission = :permission)
+          and m.status <> :excludedStatus
+          and bm.status = :membershipStatus
+          and bm.validFrom <= :today and (bm.validTo is null or bm.validTo > :today)
+        """)
+    long countCurrentHoldersOf(
+        @Param("scope") PermissionScope scope,
+        @Param("permission") PermissionType permission,
+        @Param("excludedStatus") MemberStatus excludedStatus,
+        @Param("membershipStatus") BodyMembershipStatus membershipStatus,
+        @Param("today") LocalDate today
+    );
+
+    /** Mandates of a function that are current or planned (not ended). */
+    @Query("""
+        select count(bm) from TBodyMembership bm
+        where bm.memberType.id = :functionId and bm.status = :membershipStatus
+          and (bm.validTo is null or bm.validTo > :today)
+        """)
+    long countOpenMandatesOfFunction(
+        @Param("functionId") long functionId,
+        @Param("membershipStatus") BodyMembershipStatus membershipStatus,
+        @Param("today") LocalDate today
+    );
+
+    /** Mandates in the organs of a kind that are current or planned (not ended). */
+    @Query("""
+        select count(bm) from TBodyMembership bm
+        where bm.body.bodyTemplate.id = :templateId and bm.status = :membershipStatus
+          and (bm.validTo is null or bm.validTo > :today)
+        """)
+    long countOpenMandatesOfKind(
+        @Param("templateId") long templateId,
+        @Param("membershipStatus") BodyMembershipStatus membershipStatus,
+        @Param("today") LocalDate today
+    );
+
     @Query("""
         select count(bm) from TBodyMembership bm
           join bm.member m
           join bm.memberType mt
-          join mt.permissionGroup g
-        where g.scope = :scope and :permission member of g.permissions
+        where exists (select 1 from TBodyFunctionPermission fp where fp.memberTypeId = mt.id
+                      and fp.scope = :scope and fp.permission = :permission)
           and m.status <> :excludedStatus and m.id not in :excludedMemberIds
           and bm.id not in :excludedMembershipIds
           and bm.status = :membershipStatus

@@ -30,6 +30,7 @@ import org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
 import org.mlodzirazem.panel.services.panelapi.members.BodiesManagerGuard;
 import org.mlodzirazem.panel.services.panelapi.members.CurrentMemberResolver;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyCardinality;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyMembershipRepository;
@@ -46,37 +47,10 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 class DefaultBodyService implements BodyService {
-    /**
-     * Kinds that exist at most once in the whole country (statute 2026: national organs and
-     * one-person offices; PLAN-WORKFLOW.md, A3): the Walne Zgranie, ZK, the Rada Krajowa, KSK, KKR,
-     * KKW, the press spokesperson and the ZK IT proxy.
-     */
-    private static final Set<BodyKind> ONE_IN_THE_COUNTRY = Set.of(
-        BodyKind.GENERAL_ASSEMBLY,
-        BodyKind.NATIONAL_BOARD,
-        BodyKind.NATIONAL_COUNCIL,
-        BodyKind.PEER_COURT,
-        BodyKind.AUDIT_COMMISSION,
-        BodyKind.ELECTORAL_COMMISSION,
-        BodyKind.PRESS_SPOKESPERSON,
-        BodyKind.NATIONAL_IT_PROXY
-    );
-
-    /**
-     * Kinds that exist at most once per district (parent body): WZO and ZO. A commissioner board is
-     * different — each one is a body of its own, see {@code hasOpenCommissionerBoard}. Local
-     * circles, teams and the districts themselves are not limited by the statute.
-     */
-    private static final Set<BodyKind> ONE_PER_DISTRICT = Set.of(
-        BodyKind.DISTRICT_ASSEMBLY,
-        BodyKind.DISTRICT_BOARD
-    );
-
     private final TBodyRepository bodies;
     private final TBodyTemplateRepository templates;
     private final TBodyTemplateMemberTypeRepository memberTypes;
@@ -116,6 +90,11 @@ class DefaultBodyService implements BodyService {
         TBodyTemplate template = templates.findById(newBody.templateId())
                                           .orElseThrow(() -> new NotFoundException("Body template",
                                               newBody.templateId()));
+
+        if (template.isArchived()) {
+            throw new ConflictException("ORGAN_KIND_ARCHIVED", "The organ kind is archived: no new organ of it can be"
+                + " created", List.of("templateId"));
+        }
 
         TBody parent = null;
 
@@ -161,30 +140,25 @@ class DefaultBodyService implements BodyService {
     }
 
     /**
-     * Statute 2026 keeps one organ of a kind: in the country for the national kinds, in the
-     * district for the district kinds (see the kind sets above). The second organ of the same kind
-     * is the mistaken-entry case the stage once produced (a duplicate Zarząd Okręgu), so the
-     * guard lives in the code, not in convention. Advisory lock in {@code create} serialises two
-     * racing creations, but the database has no unique constraint over the template kind —
-     * denormalising the kind onto {@code bodies} would allow one if the senior ever needs it.
+     * How many organs of a kind may exist is the cardinality of its template: ONE_NATIONAL (statute 2026: WZ, ZK, RK,
+     * KSK, KKR, KKW, the press spokesperson, the ZK IT proxy), ONE_PER_DISTRICT (WZO, ZO) or MANY. The second organ
+     * of a one-per-kind template is the mistaken-entry case the stage once produced (a duplicate Zarząd Okręgu), so
+     * the guard lives in the code and, as the last word, in a database trigger. The advisory lock in {@code create}
+     * serialises two racing creations.
      */
     private void checkDuplicateKind(TBodyTemplate template, @Nullable TBody parent) {
         BodyKind kind = template.getKind();
 
-        if (kind == null) {
-            return;
+        if (takenInTheCountry(template)) {
+            throw new ConflictException("BODY_CARDINALITY",
+                "The association already has a body of this kind (one organ of a kind in the country at most)",
+                List.of("kind"));
         }
 
-        if (takenInTheCountry(kind)) {
-            throw new ConflictException("BODY_ALREADY_EXISTS",
-                "The association already has a body of this kind (statute 2026: one organ of a kind"
-                    + " in the country)", List.of("kind"));
-        }
-
-        if (parent != null && takenInTheDistrict(kind, parent)) {
-            throw new ConflictException("BODY_ALREADY_EXISTS",
-                "This district already has a body of this kind (statute 2026: one organ of a kind"
-                    + " in the district)", List.of("kind", "parentBodyId"));
+        if (parent != null && takenInTheDistrict(template, parent)) {
+            throw new ConflictException("BODY_CARDINALITY",
+                "This district already has a body of this kind (one organ of a kind per district at most)",
+                List.of("kind", "parentBodyId"));
         }
 
         if (parent != null && kind == BodyKind.DISTRICT_COMMISSIONER && hasOpenCommissionerBoard(parent)) {
@@ -194,12 +168,13 @@ class DefaultBodyService implements BodyService {
         }
     }
 
-    private boolean takenInTheCountry(BodyKind kind) {
-        return ONE_IN_THE_COUNTRY.contains(kind) && bodies.existsByKind(kind);
+    private boolean takenInTheCountry(TBodyTemplate template) {
+        return template.getCardinality() == BodyCardinality.ONE_NATIONAL && bodies.existsByTemplate(template.getId());
     }
 
-    private boolean takenInTheDistrict(BodyKind kind, TBody district) {
-        return ONE_PER_DISTRICT.contains(kind) && bodies.existsByKindAndParent(kind, district.getId());
+    private boolean takenInTheDistrict(TBodyTemplate template, TBody district) {
+        return template.getCardinality() == BodyCardinality.ONE_PER_DISTRICT
+            && bodies.existsByTemplateAndParent(template.getId(), district.getId());
     }
 
     @Override
@@ -210,16 +185,16 @@ class DefaultBodyService implements BodyService {
         BodyKind kind = template.getKind();
         TBodyTemplate parentTemplate = template.getParentTemplate();
 
-        if (kind == null) {
-            return new CreationOptions(true, List.of());
+        if (template.isArchived()) {
+            return new CreationOptions(false, List.of(), "ARCHIVED");
         }
 
-        if (takenInTheCountry(kind)) {
-            return new CreationOptions(false, List.of());
+        if (takenInTheCountry(template)) {
+            return new CreationOptions(false, List.of(), "ONE_NATIONAL_TAKEN");
         }
 
         if (parentTemplate == null) {
-            return new CreationOptions(true, List.of());
+            return new CreationOptions(true, List.of(), null);
         }
 
         List<TBody> parents = bodies.findAllWithTemplate()
@@ -228,12 +203,15 @@ class DefaultBodyService implements BodyService {
                                         && Objects.equals(b.getBodyTemplate().getId(), parentTemplate.getId()))
                                     .toList();
         List<Long> unavailable = parents.stream()
-                                        .filter(p -> takenInTheDistrict(kind, p)
+                                        .filter(p -> takenInTheDistrict(template, p)
                                             || kind == BodyKind.DISTRICT_COMMISSIONER && hasOpenCommissionerBoard(p))
                                         .map(TBody::getId)
                                         .toList();
 
-        return new CreationOptions(unavailable.size() < parents.size(), unavailable);
+        boolean creatable = unavailable.size() < parents.size();
+
+        return new CreationOptions(creatable, unavailable, unavailable.isEmpty() ? null
+            : creatable ? "SOME_DISTRICTS_TAKEN" : "ALL_DISTRICTS_TAKEN");
     }
 
     /**

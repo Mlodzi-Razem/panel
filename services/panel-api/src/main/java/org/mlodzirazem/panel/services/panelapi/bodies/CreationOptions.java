@@ -17,6 +17,8 @@
 
 package org.mlodzirazem.panel.services.panelapi.bodies;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -24,6 +26,8 @@ import java.util.List;
  *
  * @param creatable            false when no body of the template can be created at all
  * @param unavailableParentIds parent bodies under which another one cannot be created
+ * @param reason               why something is unavailable, for the person: null when everything is available,
+ *                             otherwise ARCHIVED, ONE_NATIONAL_TAKEN, SOME_DISTRICTS_TAKEN or ALL_DISTRICTS_TAKEN
  */
-public record CreationOptions(boolean creatable, List<Long> unavailableParentIds) {
+public record CreationOptions(boolean creatable, List<Long> unavailableParentIds, @Nullable String reason) {
 }

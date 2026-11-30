@@ -30,6 +30,10 @@ public record Caller(TMember member, EffectivePermissions permissions) {
         return permissions.canAny(PermissionType.CONTACT_PERSONAL_DATA_READ, PermissionType.FORMAL_PERSONAL_DATA_READ);
     }
 
+    public boolean canAdministerOrgans() {
+        return permissions.canGlobally(PermissionType.ORGANS_ADMIN);
+    }
+
     public boolean canManageBodies() {
         return permissions.canGlobally(PermissionType.BODIES_MANAGE);
     }

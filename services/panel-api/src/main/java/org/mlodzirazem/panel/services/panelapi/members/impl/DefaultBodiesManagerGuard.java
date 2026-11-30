@@ -21,12 +21,12 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.members.BodiesManagerGuard;
 import org.mlodzirazem.panel.services.panelapi.members.SuspensionRegistry;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyFunctionPermissionRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyMembershipRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyTemplateMemberType;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.MemberStatus;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionScope;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
-import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.TPermissionGroup;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +45,7 @@ class DefaultBodiesManagerGuard implements BodiesManagerGuard {
     private static final long NO_ID = -1L;
 
     private final TBodyMembershipRepository memberships;
+    private final TBodyFunctionPermissionRepository functionPermissions;
     private final SuspensionRegistry suspensions;
     private final Clock clock;
 
@@ -60,12 +61,9 @@ class DefaultBodiesManagerGuard implements BodiesManagerGuard {
         LocalDate validFrom,
         @Nullable LocalDate validTo
     ) {
-        TPermissionGroup group = memberType.getPermissionGroup();
-
         return validTo == null
             && !validFrom.isAfter(LocalDate.now(clock))
-            && group.getScope() == PermissionScope.GLOBAL
-            && group.getPermissions().contains(PermissionType.BODIES_MANAGE);
+            && functionPermissions.holds(memberType.getId(), PermissionType.BODIES_MANAGE, PermissionScope.GLOBAL);
     }
 
     @Override
