@@ -33,6 +33,8 @@ public class GoogleDirectoryException extends RuntimeException {
         TOKEN_FAILED,
         /** The configured private key is not a readable PKCS#8 PEM key. */
         KEY_UNREADABLE,
+        /** Workload identity: the pod token is unreadable, or STS or IAM Credentials signJwt refused or failed. */
+        FEDERATION_FAILED,
         /** A user or group key that is neither an address of the domain nor a numeric id. */
         INVALID_KEY,
         /** 400/409: the request was refused (duplicate alias, member already present, ...). */

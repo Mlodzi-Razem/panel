@@ -177,6 +177,13 @@ const PanelGoogle = z.object({
         dryRun: z.boolean(),
         removalsEnabled: z.boolean(),
     }),
+    // Keyless access for the service account (Workload Identity Federation): the pod gets a projected token with this
+    // audience and exchanges it at Google STS; panel.secrets.googleDirectory.privateKey can then stay empty.
+    workloadIdentity: z.object({
+        enabled: z.boolean(),
+        // //iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+        audience: z.string().regex(/^(\/\/iam\.googleapis\.com\/projects\/[0-9]+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+)?$/),
+    }).optional(),
 });
 
 const PanelFees = z.object({

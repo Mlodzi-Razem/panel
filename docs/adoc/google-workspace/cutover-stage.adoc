@@ -38,6 +38,9 @@ Dla NextAuth Google provider (`next-auth/providers/google`) wystarczą te dwie w
 
 == 2. Konto serwisowe i delegacja domenowa
 
+TIP: zalecane bez klucza: `workload-identity.adoc` (pula WIF + rola Token Creator; `privateKey` zostaje pusty). Poniższa
+ścieżka z kluczem JSON jest awaryjna (organizacje od 2024 r. domyślnie blokują tworzenie kluczy).
+
 . IAM & Admin > Service accounts: utwórz konto (np. `panel-stage`), nie nadawaj ról projektu. Utwórz klucz JSON.
 . Z klucza bierzesz dwa pola: `client_email` i `private_key` (PEM PKCS#8). Wpisz do `values.stage-secrets.yaml`:
 ** `panel.secrets.googleDirectory.serviceAccountEmail`

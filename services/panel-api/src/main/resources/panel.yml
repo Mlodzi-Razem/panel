@@ -35,6 +35,12 @@ panel:
       # PKCS#8 PEM private key of the service account: only from a Kubernetes Secret
       private-key: ${PANEL_GOOGLE_SERVICE_ACCOUNT_KEY:}
       delegated-admin: ${PANEL_GOOGLE_DELEGATED_ADMIN:}
+    workload-identity:
+      # keyless: the pod's projected token -> Google STS -> signJwt on the service account; private-key is then unused
+      enabled: ${PANEL_GOOGLE_WORKLOAD_IDENTITY_ENABLED:false}
+      # //iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+      audience: ${PANEL_GOOGLE_WORKLOAD_IDENTITY_AUDIENCE:}
+      token-file: ${PANEL_GOOGLE_WORKLOAD_IDENTITY_TOKEN_FILE:/var/run/secrets/google/token}
     group-sync:
       enabled: ${PANEL_GOOGLE_GROUP_SYNC_ENABLED:false}
       dry-run: ${PANEL_GOOGLE_GROUP_SYNC_DRY_RUN:true}

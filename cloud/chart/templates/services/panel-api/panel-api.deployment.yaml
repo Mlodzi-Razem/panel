@@ -8,6 +8,9 @@
   $cnpgEnabled
 )  -}}
 {{- $postgresSecret := ternary "cnpg-user-secret" "panel-api-postgres-credentials" $cnpgEnabled -}}
+{{- $wif := dig "google" "workloadIdentity" dict .Values.panel -}}
+{{- $wifEnabled := and $wif.enabled $wif.audience -}}
+{{- $googleTokenDir := "/var/run/secrets/google" -}}
 
 apiVersion: apps/v1
 kind: Deployment
@@ -26,6 +29,7 @@ spec:
       annotations:
         instrumentation.opentelemetry.io/inject-java: "panel-otel-instrumentation"
     spec:
+      serviceAccountName: panel-api
       {{- /* Optional pre-created docker-registry Secret for private images. */ -}}
       {{- with .Values.panel.api.imagePullSecret }}
       imagePullSecrets:
@@ -40,6 +44,18 @@ spec:
         - name: declarations
           persistentVolumeClaim:
             claimName: {{ tpl (.Values.panel.api.declarations.existingClaim | default "panel-api-declarations") . }}
+        {{- if $wifEnabled }}
+        # Workload Identity Federation: a short-lived token of the panel-api service account for Google STS only
+        - name: google-token
+          projected:
+            defaultMode: 0444
+            sources:
+              - serviceAccountToken:
+                  # the provider's default audience: https: + its resource name (//iam.googleapis.com/...)
+                  audience: {{ print "https:" $wif.audience | quote }}
+                  expirationSeconds: 3600
+                  path: token
+        {{- end }}
       hostname: {{ .Release.Namespace }}-panel-api
       initContainers:
         # Hands the volume to the API user and closes it to everyone else. Needed because kubelet's fsGroup
@@ -51,6 +67,11 @@ spec:
           volumeMounts:
             - mountPath: {{ $declarationsMountPath }}
               name: declarations
+            {{- if $wifEnabled }}
+            - mountPath: {{ $googleTokenDir }}
+              name: google-token
+              readOnly: true
+            {{- end }}
           resources:
             limits:
               memory: 64Mi
@@ -153,6 +174,14 @@ spec:
               value: {{ .groupSync.dryRun | quote }}
             - name: PANEL_GOOGLE_GROUP_SYNC_REMOVALS_ENABLED
               value: {{ .groupSync.removalsEnabled | quote }}
+            {{- end }}
+            {{- if $wifEnabled }}
+            - name: PANEL_GOOGLE_WORKLOAD_IDENTITY_ENABLED
+              value: "true"
+            - name: PANEL_GOOGLE_WORKLOAD_IDENTITY_AUDIENCE
+              value: {{ $wif.audience | quote }}
+            - name: PANEL_GOOGLE_WORKLOAD_IDENTITY_TOKEN_FILE
+              value: {{ print $googleTokenDir "/token" | quote }}
             {{- end }}
             {{- with .Values.panel.mail }}
             # transactional mail (M5): off unless panel.mail.enabled; the sender must be in the association's own domain

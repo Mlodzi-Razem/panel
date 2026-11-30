@@ -17,13 +17,7 @@
 
 package org.mlodzirazem.panel.services.panelapi.directory.google;
 
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JOSEObjectType;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.ParameterizedTypeReference;
@@ -34,15 +28,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-import java.security.KeyFactory;
-import java.security.GeneralSecurityException;
-import java.security.PrivateKey;
-import java.security.interfaces.RSAPrivateKey;
-import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
@@ -50,7 +38,8 @@ import java.util.UUID;
 /**
  * The delegated access token of the Panel service account (OAuth 2.0 JWT bearer grant, RFC 7523): a one-hour RS256
  * assertion with {@code iss} = service account, {@code sub} = delegated admin, {@code scope}, {@code aud} = token
- * endpoint, exchanged for an access token that is cached until two minutes before it expires. Failures carry a
+ * endpoint, exchanged for an access token that is cached until two minutes before it expires. The assertion is signed by
+ * a {@link GoogleJwtSigner} (service account key or workload identity). Failures carry a
  * {@link GoogleDirectoryException.Code} only.
  */
 @Slf4j
@@ -62,6 +51,7 @@ public class GoogleAccessToken {
     private static final Duration EXPIRY_MARGIN = Duration.ofMinutes(2);
 
     private final GoogleDirectoryProperties properties;
+    private final GoogleJwtSigner signer;
     private final RestClient restClient;
     private final Clock clock;
 
@@ -69,7 +59,13 @@ public class GoogleAccessToken {
     private Instant accessTokenExpiresAt = Instant.EPOCH;
 
     public GoogleAccessToken(GoogleDirectoryProperties properties, RestClient restClient, Clock clock) {
+        this(properties, new PrivateKeyJwtSigner(properties.privateKey()), restClient, clock);
+    }
+
+    public GoogleAccessToken(GoogleDirectoryProperties properties, GoogleJwtSigner signer, RestClient restClient,
+                             Clock clock) {
         this.properties = properties;
+        this.signer = signer;
         this.restClient = restClient;
         this.clock = clock;
     }
@@ -79,7 +75,7 @@ public class GoogleAccessToken {
             throw new GoogleDirectoryException(GoogleDirectoryException.Code.DISABLED);
         }
 
-        if (!properties.configured()) {
+        if (properties.serviceAccountEmail().isBlank() || properties.delegatedAdmin().isBlank() || !signer.configured()) {
             throw new GoogleDirectoryException(GoogleDirectoryException.Code.NOT_CONFIGURED);
         }
 
@@ -122,42 +118,14 @@ public class GoogleAccessToken {
     }
 
     private String assertion(Instant now) {
-        PrivateKey key = privateKey(properties.privateKey());
-
-        try {
-            SignedJWT jwt = new SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.RS256).type(JOSEObjectType.JWT).build(),
-                new JWTClaimsSet.Builder()
-                    .issuer(properties.serviceAccountEmail())
-                    .subject(properties.delegatedAdmin())
-                    .audience(properties.tokenUrl())
-                    .claim("scope", String.join(" ", properties.scopes()))
-                    .issueTime(Date.from(now))
-                    .expirationTime(Date.from(now.plus(ASSERTION_LIFETIME)))
-                    .jwtID(UUID.randomUUID().toString())
-                    .build());
-            jwt.sign(new RSASSASigner(key));
-            return jwt.serialize();
-        } catch (JOSEException e) {
-            throw new GoogleDirectoryException(GoogleDirectoryException.Code.KEY_UNREADABLE);
-        }
-    }
-
-    private static PrivateKey privateKey(String pem) {
-        try {
-            String body = pem.replaceAll("(?s)-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----", "")
-                             .replace("\\n", "")
-                             .replaceAll("\\s", "");
-            PrivateKey key = KeyFactory.getInstance("RSA")
-                .generatePrivate(new PKCS8EncodedKeySpec(Base64.getMimeDecoder().decode(body)));
-
-            if (!(key instanceof RSAPrivateKey)) {
-                throw new GoogleDirectoryException(GoogleDirectoryException.Code.KEY_UNREADABLE);
-            }
-
-            return key;
-        } catch (GeneralSecurityException | IllegalArgumentException e) {
-            throw new GoogleDirectoryException(GoogleDirectoryException.Code.KEY_UNREADABLE);
-        }
+        return signer.sign(new JWTClaimsSet.Builder()
+            .issuer(properties.serviceAccountEmail())
+            .subject(properties.delegatedAdmin())
+            .audience(properties.tokenUrl())
+            .claim("scope", String.join(" ", properties.scopes()))
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(now.plus(ASSERTION_LIFETIME)))
+            .jwtID(UUID.randomUUID().toString())
+            .build());
     }
 }

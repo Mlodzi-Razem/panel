@@ -67,7 +67,7 @@ public record GoogleDirectoryProperties(
         delegatedAdmin = delegatedAdmin.strip();
     }
 
-    /** Service account, key and delegated admin are all present. */
+    /** Service account, key and delegated admin are all present (the key-based setup; see GoogleWorkloadIdentityProperties). */
     public boolean configured() {
         return !serviceAccountEmail.isBlank() && !privateKey.isBlank() && !delegatedAdmin.isBlank();
     }

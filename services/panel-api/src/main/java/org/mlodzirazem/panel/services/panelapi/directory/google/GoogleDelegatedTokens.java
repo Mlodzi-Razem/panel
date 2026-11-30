@@ -31,19 +31,26 @@ import java.util.Map;
  */
 public class GoogleDelegatedTokens implements GoogleDelegatedToken {
     private final GoogleDirectoryProperties properties;
+    private final GoogleJwtSigner signer;
     private final RestClient restClient;
     private final Clock clock;
     private final Map<String, GoogleAccessToken> tokens = new HashMap<>();
 
     public GoogleDelegatedTokens(GoogleDirectoryProperties properties, RestClient restClient, Clock clock) {
+        this(properties, new PrivateKeyJwtSigner(properties.privateKey()), restClient, clock);
+    }
+
+    public GoogleDelegatedTokens(GoogleDirectoryProperties properties, GoogleJwtSigner signer, RestClient restClient,
+                                 Clock clock) {
         this.properties = properties;
+        this.signer = signer;
         this.restClient = restClient;
         this.clock = clock;
     }
 
     @Override
     public boolean configured() {
-        return !properties.serviceAccountEmail().isBlank() && !properties.privateKey().isBlank();
+        return !properties.serviceAccountEmail().isBlank() && signer.configured();
     }
 
     @Override
@@ -64,6 +71,6 @@ public class GoogleDelegatedTokens implements GoogleDelegatedToken {
             new GoogleDirectoryProperties(true, false, properties.workspaceDomain(), properties.customer(),
                 properties.serviceAccountEmail(), properties.privateKey(), subject, properties.apiUrl(),
                 properties.tokenUrl(), List.of(scope)),
-            restClient, clock));
+            signer, restClient, clock));
     }
 }

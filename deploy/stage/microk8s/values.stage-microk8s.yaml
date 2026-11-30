@@ -16,6 +16,12 @@
 # overlay — to decyzja infra (raport: „Ekspozycja publiczna", RUNBOOK §11).
 
 panel:
+  # Keyless Google service account (docs/adoc/google-workspace/workload-identity.adoc): pool "panel", provider "stage".
+  # Unused until a Google adapter is on (directory, Gmail); login is panel.identity.provider.
+  google:
+    workloadIdentity:
+      enabled: true
+      audience: //iam.googleapis.com/projects/59865501255/locations/global/workloadIdentityPools/panel/providers/stage
   # Tracing: chart domyślnie stawia jaeger-all-in-one; na stage wyłączone
   # (klaster ma tempo+loki w observability — podpięcie to przyszła zmiana
   # chartu; ślady na dzień 1 zbierane nie są — patrz raport).

@@ -34,30 +34,41 @@ import java.time.Duration;
  * (and the stage) contains nothing of Google and needs none of its secrets.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(GoogleDirectoryProperties.class)
+@EnableConfigurationProperties({GoogleDirectoryProperties.class, GoogleWorkloadIdentityProperties.class})
 public class GoogleDirectoryConfiguration {
     @Bean
     @ConditionalOnProperty(name = "panel.google.directory.enabled", havingValue = "true")
-    GoogleDirectoryClient googleDirectoryClient(GoogleDirectoryProperties properties, Clock clock) {
-        RestClient restClient = RestClient.builder()
-            .requestFactory(new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()))
-            .build();
+    GoogleDirectoryClient googleDirectoryClient(GoogleDirectoryProperties properties, GoogleJwtSigner signer, Clock clock) {
+        RestClient restClient = restClient();
 
-        return new GoogleDirectoryClient(properties, new GoogleAccessToken(properties, restClient, clock), restClient);
+        return new GoogleDirectoryClient(properties, new GoogleAccessToken(properties, signer, restClient, clock), restClient);
+    }
+
+    /**
+     * How the Panel service account signs: keyless through workload identity when
+     * {@code panel.google.workload-identity.enabled}, otherwise with {@code panel.google.directory.private-key}.
+     */
+    @Bean
+    GoogleJwtSigner googleJwtSigner(GoogleDirectoryProperties properties, GoogleWorkloadIdentityProperties workloadIdentity,
+                                    Clock clock) {
+        return workloadIdentity.enabled()
+            ? new WorkloadIdentityJwtSigner(workloadIdentity, properties.serviceAccountEmail(), restClient(), clock)
+            : new PrivateKeyJwtSigner(properties.privateKey());
     }
 
     /**
      * Always present (it holds no connection and contacts nothing until asked); {@code configured()} is false without a
-     * service account key. Used by the mail module for the Gmail sender.
+     * service account key or workload identity. Used by the mail module for the Gmail sender.
      */
     @Bean
-    GoogleDelegatedToken googleDelegatedToken(GoogleDirectoryProperties properties, Clock clock) {
-        RestClient restClient = RestClient.builder()
+    GoogleDelegatedToken googleDelegatedToken(GoogleDirectoryProperties properties, GoogleJwtSigner signer, Clock clock) {
+        return new GoogleDelegatedTokens(properties, signer, restClient(), clock);
+    }
+
+    private static RestClient restClient() {
+        return RestClient.builder()
             .requestFactory(new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()))
             .build();
-
-        return new GoogleDelegatedTokens(properties, restClient, clock);
     }
 }

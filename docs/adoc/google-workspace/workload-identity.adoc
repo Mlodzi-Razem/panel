@@ -1,0 +1,91 @@
+= Konto serwisowe bez klucza: Workload Identity Federation (stage)
+
+Dokument dla właściciela. Zastępuje krok „Utwórz klucz JSON” z `cutover-stage.adoc` §2: Panel nie trzyma żadnego klucza
+konta serwisowego. Pod `panel-api` dostaje od Kubernetesa krótki token (konto `system:serviceaccount:stage:panel-api`),
+wymienia go w Google STS na token federacyjny i prosi IAM Credentials (`signJwt`) o podpisanie asercji z `sub` =
+administrator albo skrzynka nadawcza. Delegacja w całej domenie zostaje bez zmian.
+
+Nic tu nie jest sekretem: identyfikatory puli, numer projektu i klucze *publiczne* klastra.
+
+== 1. API w projekcie
+
+APIs & Services > Library: włącz *IAM Service Account Credentials API*, *Security Token Service API*, *Admin SDK API*,
+*Gmail API*.
+
+== 2. Pula i dostawca
+
+IAM & Admin > Workload Identity Federation > *Create pool*:
+
+. Nazwa `Panel`, ID puli `panel`.
+. Provider: typ *OpenID Connect (OIDC)*, nazwa `Stage`, ID dostawcy `stage`.
+. *Issuer (URL)*: `https://kubernetes.default.svc` (wydawca tokenów microk8s na VPS; nie musi być osiągalny z internetu).
+. *JWK file (JSON)*: wgraj klucze publiczne klastra. Plik przygotowany: `~/Downloads/panel-stage-k8s-jwks.json`
+  (odtworzenie: `microk8s kubectl get --raw /openid/v1/jwks` na VPS).
+. *Audiences*: zostaw *Default audience*.
+. Attribute mapping: `google.subject` = `assertion.sub`. Warunek (Attribute condition), zalecany:
+  `assertion.sub == 'system:serviceaccount:stage:panel-api'`.
+. Zapisz *numer projektu* (Project number, cyfry) — jest w nazwie dostawcy.
+
+Gotowa nazwa dostawcy (to jest `audience` w values):
+
+----
+//iam.googleapis.com/projects/<NUMER_PROJEKTU>/locations/global/workloadIdentityPools/panel/providers/stage
+----
+
+== 3. Konto serwisowe bez klucza
+
+. IAM & Admin > Service accounts > *Create*: np. `panel-stage`, bez ról projektu. *Kluczy nie tworzysz.*
+. W koncie: zakładka *Permissions* (Principals with access) > *Grant access*:
+** principal:
++
+----
+principal://iam.googleapis.com/projects/<NUMER_PROJEKTU>/locations/global/workloadIdentityPools/panel/subject/system:serviceaccount:stage:panel-api
+----
+** rola: *Service Account Token Creator* (`roles/iam.serviceAccountTokenCreator`) — tylko na tym koncie, nie w projekcie.
+. Zapisz *Unique ID* konta (numer) i adres e-mail konta.
+
+== 4. Delegacja w całej domenie
+
+Bez zmian względem `cutover-stage.adoc` §2: Admin console > Security > Access and data control > API controls >
+*Manage domain-wide delegation* > Add new: Unique ID z kroku 3 i lista zakresów z tabeli w `cutover-stage.adoc`.
+
+== 5. Wpisy
+
+`values.stage-secrets.yaml` na VPS (tylko te dwa pola, klucz zostaje pusty):
+
+[source,yaml]
+----
+panel:
+  secrets:
+    googleDirectory:
+      serviceAccountEmail: panel-stage@<projekt>.iam.gserviceaccount.com
+      privateKey: ''
+      delegatedAdmin: <dedykowany administrator>@mlodzirazem.org
+----
+
+`values.stage-microk8s.yaml` w repozytorium (niesekretne; zmienia agent po podaniu numeru projektu):
+
+[source,yaml]
+----
+panel:
+  google:
+    workloadIdentity:
+      enabled: true
+      audience: //iam.googleapis.com/projects/<NUMER_PROJEKTU>/locations/global/workloadIdentityPools/panel/providers/stage
+----
+
+Chart montuje wtedy token konta `panel-api` z audience `https:` + nazwa dostawcy (domyślne audience puli) w
+`/var/run/secrets/google/token`; kubelet odnawia go co godzinę.
+
+== 6. Sprawdzenie i błędy
+
+* `FEDERATION_FAILED` w logu API (bez treści odpowiedzi Google): brak tokenu podu, zły issuer albo JWKS w puli, warunek
+  atrybutu, brak roli Token Creator, wyłączone API z kroku 1.
+* `TOKEN_FAILED`: federacja działa, ale delegacja domenowa nie obejmuje zakresu albo konta (krok 4).
+* Rotacja klucza klastra (np. `microk8s refresh-certs`, przebudowa klastra) unieważnia JWKS w puli: wgraj plik ponownie
+  (krok 2, edycja dostawcy). Do tego czasu katalog i poczta Google zwracają `FEDERATION_FAILED`.
+* Tryb awaryjny: `workloadIdentity.enabled: false` + klucz PEM w `privateKey` (stara ścieżka) — tylko gdy polityka
+  organizacji pozwala tworzyć klucze.
+
+Kawiarnia i kalendarz (`panel.community.credentials-file`) nadal używają pliku klucza; przeniesienie ich na federację
+to osobny krok.
