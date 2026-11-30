@@ -16,6 +16,10 @@
 # overlay — to decyzja infra (raport: „Ekspozycja publiczna", RUNBOOK §11).
 
 panel:
+  # Sign-in through Google Workspace (docs/adoc/google-workspace/cutover-stage.adoc §5.D); back to Microsoft: entra.
+  # Entra values stay in the secrets file as the way back.
+  identity:
+    provider: google
   # Keyless Google service account (docs/adoc/google-workspace/workload-identity.adoc): pool "panel", provider "stage".
   # Unused until a Google adapter is on (directory, Gmail); login is panel.identity.provider.
   google:
