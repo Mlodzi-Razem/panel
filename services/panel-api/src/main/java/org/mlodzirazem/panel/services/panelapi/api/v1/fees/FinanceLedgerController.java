@@ -28,6 +28,7 @@ import org.mlodzirazem.panel.services.panelapi.finance.FinanceCategory;
 import org.mlodzirazem.panel.services.panelapi.finance.FinanceCategoryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -83,6 +84,8 @@ public class FinanceLedgerController {
      * and the JSON is read from the same bytes.
      */
     @PostMapping(path = "/ledger-history-imports", consumes = MediaType.APPLICATION_JSON_VALUE)
+    // the import runs in its own transaction: a dry run rolls it back, which must not poison a surrounding one
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LedgerHistoryReport importHistory(
         @RequestParam(name = "dryRun", defaultValue = "true") boolean dryRun,
         @RequestBody byte[] body

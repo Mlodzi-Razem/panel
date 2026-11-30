@@ -90,6 +90,18 @@ public abstract class ApiTestSupport extends DomainTestSupport {
         return call(HttpMethod.POST, path, token(sub(as), as.getDomainEmail()), body);
     }
 
+    /** Posts a JSON body as it is written (no re-serialisation), for endpoints that read raw bytes. */
+    protected Res postRaw(TMember as, String path, String rawJson) {
+        var entity = client.post().uri("http://localhost:" + port + path)
+                           .header(HttpHeaders.AUTHORIZATION, "Bearer " + token(sub(as), as.getDomainEmail()))
+                           .contentType(MediaType.APPLICATION_JSON).body(rawJson)
+                           .retrieve().toEntity(String.class);
+        String text = entity.getBody();
+
+        return new Res(entity.getStatusCode().value(),
+            text == null || text.isBlank() ? json.createObjectNode() : json.readTree(text));
+    }
+
     protected Res patch(TMember as, String path, Object body) {
         return call(HttpMethod.PATCH, path, token(sub(as), as.getDomainEmail()), body);
     }

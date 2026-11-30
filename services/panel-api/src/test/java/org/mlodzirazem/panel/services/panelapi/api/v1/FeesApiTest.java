@@ -340,4 +340,24 @@ class FeesApiTest extends ApiTestSupport {
         return new Res(entity.getStatusCode().value(),
             text == null || text.isBlank() ? json.createObjectNode() : json.readTree(text));
     }
+
+    @Test
+    void ledgerHistoryDryRunAnswersWithAReportAndWritesNothing() {
+        String body = """
+            {"formatVersion":1,"source":"test","accountIban":"PL61109010140000071219812874",
+             "duesStartRule":"MONTH_AFTER_ADMISSION","dueThroughMonth":"2022-06","rateValidFrom":"2022-03-01",
+             "monthlyRate":"5.00","resolutionReference":"Stawka testowa",
+             "bankEntries":[{"stableKey":"api-k1","bookingDate":"2022-05-21","amount":"20.00","currency":"PLN",
+               "operationType":"Inne","title":"tytul","kind":"DONATION","categoryCode":"DAROWIZNA","issues":[]}],
+             "cashEntries":[],"exemptions":[]}
+            """;
+
+        Res dry = postRaw(treasurer, "/finance/ledger-history-imports?dryRun=true", body);
+
+        assertThat(dry.status()).isEqualTo(200);
+        assertThat(dry.body().path("dryRun").asBoolean()).isTrue();
+        assertThat(dry.body().path("errors").size()).isZero();
+        assertThat(dry.body().path("bankTransactions").path("created").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bank_transactions", Long.class)).isZero();
+    }
 }
