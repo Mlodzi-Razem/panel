@@ -23,7 +23,7 @@ import EventsCard from "@/components/start/EventsCard";
 import MyAffairs from "@/components/start/MyAffairs";
 import QuickLinks from "@/components/start/QuickLinks";
 import UrgentBanner from "@/components/start/UrgentBanner";
-import Welcome from "@/components/start/Welcome";
+import Hero from "@/components/start/Hero";
 import styles from "@/components/start/Start.module.scss";
 import { memberName } from "@/components/members/format";
 import { Page } from "@/components/page/Page";
@@ -65,16 +65,21 @@ export default async function StartPage() {
     const firstName = String(me.member.fields['preferredNameFirst'] ?? '').trim() || memberName(me.member.fields);
     const district = me.member.affiliations?.find(a => a.kind === 'PRIMARY')?.districtName ?? null;
 
-    return <Page title={t('title')} subtitle={firstName ? t('greeting', {name: firstName}) : t('subtitle')}>
+    const hero = <Hero name={firstName}
+                       district={district}
+                       functions={currentFunctions(me.member.bodyFunctions)}
+                       now={new Date().toISOString()}>
+        <QuickLinks links={links.ok ? links.data.links : []}/>
+    </Hero>;
+
+    return <Page title={t('title')} header={hero}>
         {news.ok && news.data.urgent && <UrgentBanner announcement={news.data.urgent}/>}
         <div className={styles.columns}>
             <div className={styles.column}>
-                <QuickLinks links={links.ok ? links.data.links : []}/>
-                {news.ok && <AnnouncementsCard news={news.data}/>}
                 <CafePreview feed={cafe.ok ? cafe.data : null}/>
+                {news.ok && <AnnouncementsCard news={news.data}/>}
             </div>
             <div className={styles.column}>
-                <Welcome district={district} functions={currentFunctions(me.member.bodyFunctions)}/>
                 <MyAffairs fees={fees.ok ? fees.data : null}
                            recruitment={recruitment?.ok ? recruitment.data : null}/>
                 <EventsCard events={events.ok ? events.data : null}/>

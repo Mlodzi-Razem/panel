@@ -29,7 +29,6 @@ import {
     LifebuoyIcon,
     SquaresFourIcon,
 } from "@phosphor-icons/react/ssr";
-import { Card } from "@/components/page/Page";
 import { QuickLink } from "@/panel-api/start/start";
 import styles from "./Start.module.scss";
 
@@ -52,20 +51,20 @@ export default function QuickLinks({links}: { links: QuickLink[] }) {
     const urls = new Map(links.map(l => [l.key, l.url]));
     const visible = ENTRIES.filter(e => e.href || urls.has(e.key));
 
-    return <Card id="start-links" title={t('linksTitle')}>
+    return <nav className={styles.quickLinks} aria-label={t('linksTitle')}>
         <ul className={styles.links}>
             {visible.map(entry => <li key={entry.key}>
                 {entry.href
                     ? <Link href={entry.href} className={styles.linkTile}>
-                        {entry.icon}<span>{t(`link.${entry.key}`)}</span>
+                        <span className={styles.linkIcon}>{entry.icon}</span><span>{t(`link.${entry.key}`)}</span>
                     </Link>
                     : <a href={urls.get(entry.key)} className={styles.linkTile} target="_blank" rel="noopener noreferrer">
-                        {entry.icon}
+                        <span className={styles.linkIcon}>{entry.icon}</span>
                         <span>{t(`link.${entry.key}`)}</span>
                         <ArrowSquareOutIcon aria-hidden className={styles.external}/>
                         <span className={styles.srOnly}>{t('opensInNewTab')}</span>
                     </a>}
             </li>)}
         </ul>
-    </Card>;
+    </nav>;
 }

@@ -50,6 +50,8 @@ const nextConfig: NextConfig = {
     output: 'standalone',
     transpilePackages: ['next-intl'],
     experimental: {
+        // Next wraps navigations in document.startViewTransition (animations: <ViewTransition> in PanelAppRoot)
+        viewTransition: true,
         optimizePackageImports: ["@phosphor-icons/react"],
         // bank statements are uploaded through a server action; the API accepts files of up to 10 MB
         serverActions: {bodySizeLimit: '12mb'},

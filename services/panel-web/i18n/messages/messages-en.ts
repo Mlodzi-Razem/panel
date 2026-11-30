@@ -20,6 +20,8 @@ const enMessages = {
         title: "Start",
         subtitle: "Your links, news from the organs and your matters in one place.",
         greeting: "Hello, {name}. Here is what is going on in the association.",
+        heroGreeting: "Good morning, {name}",
+        heroGreetingAnonymous: "Good morning",
         opensInNewTab: "(opens in a new tab)",
         linksTitle: "Quick links",
         link: {
@@ -227,6 +229,16 @@ const enMessages = {
         cockpit: "Finance cockpit",
         recruitment: "Recruitment",
         pendingCount: "{count} pending",
+        toggleMenu: "Show or hide the menu",
+        search: "Search",
+        searchPlaceholder: "Search members",
+        searchPlaceholderNone: "Search (coming soon)",
+        notifications: "Notifications",
+        notificationsCount: "Notifications: {count}",
+        accountMenu: "Your account: {name}",
+        bottomNavigation: "Bottom navigation",
+        bottomFinance: "Finance",
+        bottomAccount: "Account",
         logout: "Log out"
     },
     common: {

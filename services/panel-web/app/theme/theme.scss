@@ -25,14 +25,14 @@
        Stare --plum-* zostają jako aliasi (SPEC §7.1), żeby istniejące komponenty nie wymagały zmian. */
     --brand-950: #2a0619;
     --brand-900: #4a0725;
-    --brand-800: #680c35;
-    --brand-700: #7a0e3e;
+    --brand-800: #540838;
+    --brand-700: #720546;
     --brand-600: #93275d;
     --brand-500: #a8216f;
     --brand-300: #d886ac;
     --brand-200: #efc9de;
-    --brand-100: #f6e3ed;
-    --brand-50: #faf0f6;
+    --brand-100: #f7e3ee;
+    --brand-50: #fcf3f8;
 
     /* Aliasy legacy (cleanup po scaleniu M2b/M3b/M4b). Wartości zgodne ze SPEC §2.1:
        900/800/700/600/100/50 podniesione do brand, 950/500/200 bez zmian (zero regresji gradientów). */
@@ -62,6 +62,7 @@
     --color-primary-light: var(--plum-600);
     --color-primary-soft: var(--plum-50);
     --color-secondary: #3c13aa;
+    --color-secondary-soft: #ece7f8;
     --color-text: var(--gray-950);
     --color-text-muted: var(--gray-600);
     --color-on-text: #ffffff;
@@ -125,8 +126,21 @@
     --space-8: 2rem;
     --control-height: 2.5rem;
 
-    --size-sidebar-width: 16rem;
-    --size-sidebar-collapsed-width: 4.5rem;
+    /* Szkielet aplikacji wg makiet (płótno „Panel Młodego Razemka”): pasek górny, menu 232 px / 68 px. */
+    --size-sidebar-width: 14.5rem;
+    --size-sidebar-collapsed-width: 4.25rem;
+    --size-topbar-height: 3.75rem;
+    --size-bottom-nav-height: 4rem;
+    --size-touch-target: 2.75rem;
+    --radius-xl: 1.5rem;
+    --color-field: var(--gray-100);
+    --color-nav-active-bg: var(--brand-100);
+    --color-nav-active-text: var(--brand-800);
+    --color-backdrop: rgba(24, 19, 26, 0.45);
+    --shadow-card: 0 1px 2px rgba(36, 29, 39, 0.04);
+    /* Animacje przejść między stronami (View Transitions) — 180–240 ms */
+    --vt-duration-out: 0.12s;
+    --vt-duration-in: 0.22s;
     --size-content-max-width: 88rem;
 
     --shadow-1: 0 1px 2px rgba(36, 29, 39, 0.06), 0 1px 3px rgba(36, 29, 39, 0.06);
@@ -136,6 +150,44 @@
     --duration-transition: 0.18s;
     --animation-default: ease-in-out;
     --transition-all: all var(--duration-transition) var(--animation-default);
+}
+
+/* ---------- Animacje przejść między stronami ----------
+   Next (experimental.viewTransition) opakowuje nawigację w document.startViewTransition;
+   <ViewTransition default="page-fade"> w PanelAppRoot oznacza obszar treści (bez paska i menu).
+   Przeglądarki bez View Transitions nawigują zwyczajnie. */
+@keyframes vt-fade-out {
+    to {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes vt-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+::view-transition-old(.page-fade) {
+    animation: vt-fade-out var(--vt-duration-out) ease-in both;
+}
+
+::view-transition-new(.page-fade) {
+    animation: vt-fade-in var(--vt-duration-in) ease-out both;
+}
+
+::view-transition-group(.page-title) {
+    animation-duration: var(--vt-duration-in);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
 }
 
 * {

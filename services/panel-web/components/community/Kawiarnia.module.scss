@@ -26,12 +26,11 @@
 
 .header {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-6);
-    border-radius: var(--radius-lg);
-    background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-6) 0;
+    border-radius: var(--radius-xl);
+    background: var(--color-secondary);
     color: #ffffff;
 
     svg {
@@ -39,8 +38,8 @@
         flex-shrink: 0;
     }
 
-    h2 {
-        font-size: 1.375rem;
+    h1 {
+        font-size: 1.5rem;
     }
 
     p {
@@ -48,14 +47,56 @@
         opacity: 0.95;
     }
 
-    a {
+    .headerActions a {
         color: #ffffff;
         text-decoration: underline;
         font-weight: 600;
     }
 
     @media (max-width: 900px) {
-        padding: var(--space-4);
+        padding: var(--space-4) var(--space-4) 0;
+    }
+}
+
+.headerTop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.tabs {
+    display: flex;
+    gap: var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--size-touch-target);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    color: #ffffff;
+    font-weight: 550;
+    white-space: nowrap;
+    transition: var(--transition-all);
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.14);
+    }
+
+    &[aria-current="page"] {
+        background: var(--color-background-deep);
+        color: var(--color-secondary);
+        font-weight: 650;
+        text-decoration: none;
+    }
+
+    &:focus-visible {
+        outline: 3px solid #ffffff;
+        outline-offset: -3px;
     }
 }
 

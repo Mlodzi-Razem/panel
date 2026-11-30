@@ -15,29 +15,24 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import React, { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
+import React, { Suspense, ViewTransition } from "react";
 import SuspenseFallback from "@/app/SuspenseFallback";
-import Sidebar, { SidebarUser } from "@/components/shell/Sidebar";
+import AppShell, { SidebarUser } from "@/components/shell/AppShell";
 import { NavGroup } from "@/components/shell/nav";
-import styles from "@/components/shell/Shell.module.scss";
 
 export type PanelAppRootProps = React.PropsWithChildren<{ user: SidebarUser; groups: NavGroup[] }>;
 
 /**
- * The application shell. The skip link is the first focusable element of the page (C9):
- * keyboard users jump straight over the navigation to the main content region.
+ * The application shell (top bar, menu, bottom navigation — see AppShell). Only the content area is wrapped in
+ * <ViewTransition>: navigation cross-fades and slides the page, while the bar and the menu stay still.
+ * The "page-fade" class is styled in app/theme/theme.scss; browsers without View Transitions navigate as usual.
  */
-export default async function PanelAppRoot({user, groups, children}: PanelAppRootProps) {
-    const t = await getTranslations("menu");
-
-    return <div className={styles.shell}>
-        <a className={styles.skipLink} href="#main-content">{t("skipToContent")}</a>
-        <Sidebar user={user} groups={groups}/>
-        <div className={styles.main} id="main-content">
+export default function PanelAppRoot({user, groups, children}: PanelAppRootProps) {
+    return <AppShell user={user} groups={groups}>
+        <ViewTransition default="page-fade">
             <Suspense fallback={<SuspenseFallback/>}>
                 {children}
             </Suspense>
-        </div>
-    </div>;
+        </ViewTransition>
+    </AppShell>;
 }
