@@ -19,26 +19,23 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { WarningIcon } from "@phosphor-icons/react/ssr";
 import { FormattedDate } from "@/components/members/format";
-import { Notice } from "@/components/page/Page";
 import { Announcement } from "@/panel-api/start/start";
 import styles from "./Start.module.scss";
 
 export default function UrgentBanner({announcement}: { announcement: Announcement }) {
     const t = useTranslations('start');
-    return <Notice tone="danger" role="status">
-        <div className={styles.urgent}>
-            <WarningIcon aria-hidden weight="fill"/>
-            <div>
-                <strong>{t('urgent')}: {announcement.title}</strong>
-                {announcement.content && <p>{announcement.content}</p>}
-                <small>
-                    {announcement.bodyName}
-                    {announcement.urgentUntil && <> · {t('urgentUntil')} <FormattedDate value={announcement.urgentUntil}/></>}
-                    {announcement.linkUrl && <> · <a href={announcement.linkUrl} target="_blank" rel="noopener noreferrer">
-                        {t('readMore')}<span className={styles.srOnly}> {t('opensInNewTab')}</span>
-                    </a></>}
-                </small>
-            </div>
+    return <div className={styles.urgentBar} role="status">
+        <WarningIcon aria-hidden weight="fill"/>
+        <div className={styles.urgentText}>
+            <strong>{t('urgent')}: {announcement.title}</strong>
+            {announcement.content && <p>{announcement.content}</p>}
         </div>
-    </Notice>;
+        <small className={styles.urgentMeta}>
+            {announcement.bodyName}
+            {announcement.urgentUntil && <> · {t('urgentUntil')} <FormattedDate value={announcement.urgentUntil}/></>}
+            {announcement.linkUrl && <> · <a href={announcement.linkUrl} target="_blank" rel="noopener noreferrer">
+                {t('readMore')}<span className={styles.srOnly}> {t('opensInNewTab')}</span>
+            </a></>}
+        </small>
+    </div>;
 }

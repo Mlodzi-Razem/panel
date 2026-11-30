@@ -24,7 +24,7 @@ import ThreadCard from "@/components/community/ThreadCard";
 import styles from "@/components/community/Kawiarnia.module.scss";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { Card, Notice, Page } from "@/components/page/Page";
-import { EmptyState, Tabs } from "@/components/ui/Blocks";
+import { EmptyState } from "@/components/ui/Blocks";
 import { CommunityTab, getCommunityFeed, TABS } from "@/panel-api/community/community";
 import { requireMe } from "@/panel-api/members/requireMe";
 
@@ -46,30 +46,39 @@ export default async function KawiarniaPage({searchParams}: { searchParams: Sear
 
     const feed = result.data;
 
+    const degraded = feed.status !== 'OK';
+    const demo = feed.mode === 'DEMO';
+
     return <Page title={t('title')} header={<header className={styles.header}>
-        <CoffeeIcon aria-hidden weight="duotone"/>
-        <div className={styles.headerText}>
-            <h1>{t('title')}</h1>
-            <p>{t('about')}</p>
+        <div className={styles.headerTop}>
+            <CoffeeIcon aria-hidden weight="duotone"/>
+            <div className={styles.headerText}>
+                <h1>{t('title')}</h1>
+                <p>{t('about')}</p>
+            </div>
+            <div className={styles.headerActions}>
+                {feed.spaceUrl && <a href={feed.spaceUrl} target="_blank" rel="noopener noreferrer">
+                    <ArrowSquareOutIcon aria-hidden/> {t('openInChat')}
+                    <span className={styles.srOnly}> {t('opensInNewTab')}</span>
+                </a>}
+                {me.canManageBodies && <Link href="/kawiarnia/ustawienia"><GearIcon aria-hidden/> {t('settings')}</Link>}
+            </div>
         </div>
-        <div className={styles.headerActions}>
-            {feed.spaceUrl && <a href={feed.spaceUrl} target="_blank" rel="noopener noreferrer">
-                <ArrowSquareOutIcon aria-hidden/> {t('openInChat')}
-                <span className={styles.srOnly}> {t('opensInNewTab')}</span>
-            </a>}
-            {me.canManageBodies && <Link href="/kawiarnia/ustawienia"><GearIcon aria-hidden/> {t('settings')}</Link>}
-        </div>
+        <nav className={styles.tabs} aria-label={t('tabsLabel')}>
+            {TABS.map(x => <Link key={x}
+                                 href={x === 'ALL' ? '/kawiarnia' : `/kawiarnia?tab=${x}`}
+                                 className={styles.tab}
+                                 aria-current={x === tab ? 'page' : undefined}
+                                 scroll={false}>
+                {t(`tabs.${x}`)}
+            </Link>)}
+        </nav>
     </header>}>
-        {feed.status !== 'OK' && <Notice tone={feed.status === 'NOT_CONFIGURED' ? 'info' : 'warning'} role="status">
-            <strong>{t(`banner.${feed.status}`)}</strong>
+        {(degraded || demo) && <Notice tone={degraded && feed.status !== 'NOT_CONFIGURED' ? 'warning' : 'info'} role="status">
+            {degraded && <strong>{t(`banner.${feed.status}`)}</strong>}
+            {demo && <p>{t('demoData')}</p>}
             {feed.status === 'MISSING' && me.canManageBodies && <p><Link href="/kawiarnia/ustawienia">{t('banner.fix')}</Link></p>}
         </Notice>}
-        {feed.mode === 'DEMO' && <Notice tone="neutral" role="status">{t('demoData')}</Notice>}
-        <Tabs label={t('tabsLabel')} items={TABS.map(x => ({
-            href: x === 'ALL' ? '/kawiarnia' : `/kawiarnia?tab=${x}`,
-            label: t(`tabs.${x}`),
-            active: x === tab,
-        }))}/>
         <div className={styles.columns}>
             <div className={styles.column}>
                 {feed.canCompose && <Card><Composer/></Card>}

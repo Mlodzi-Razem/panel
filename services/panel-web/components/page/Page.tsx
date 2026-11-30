@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import React from "react";
+import React, { ViewTransition } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ssr";
 import styles from "./Page.module.scss";
@@ -35,10 +35,12 @@ export function Page({title, subtitle, actions, backHref, backLabel, header, chi
             <ArrowLeftIcon aria-hidden/>{backLabel}
         </Link>}
         {header ?? <header className={styles.header}>
-            <div className={styles.headerText}>
-                <h1 className={styles.title}>{title}</h1>
-                {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
-            </div>
+            <ViewTransition name="page-title" default="page-title">
+                <div className={styles.headerText}>
+                    <h1 className={styles.title}>{title}</h1>
+                    {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+                </div>
+            </ViewTransition>
             {actions && <div className={styles.actions}>{actions}</div>}
         </header>}
         {children}
