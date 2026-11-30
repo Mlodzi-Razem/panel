@@ -19,6 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.mail.impl;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.util.List;
 import java.util.Locale;
@@ -65,6 +66,8 @@ public record MailProperties(
         this(enabled, null, sender, allowedSenderDomain, internalDomains, dailyExternalLimit);
     }
 
+    // two constructors: Spring Boot must be told which one binds the properties
+    @ConstructorBinding
     public MailProperties {
         provider = blank(provider) ? PROVIDER_GRAPH : provider.strip().toLowerCase(Locale.ROOT);
         if (!provider.equals(PROVIDER_GRAPH) && !provider.equals(PROVIDER_GMAIL)) {
