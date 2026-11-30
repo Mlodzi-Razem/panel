@@ -158,6 +158,8 @@ spec:
             # transactional mail (M5): off unless panel.mail.enabled; the sender must be in the association's own domain
             - name: PANEL_MAIL_ENABLED
               value: {{ .enabled | default false | quote }}
+            - name: PANEL_MAIL_PROVIDER
+              value: {{ .provider | default "graph" | quote }}
             {{- if .sender }}
             - name: PANEL_MAIL_SENDER
               value: {{ .sender | quote }}

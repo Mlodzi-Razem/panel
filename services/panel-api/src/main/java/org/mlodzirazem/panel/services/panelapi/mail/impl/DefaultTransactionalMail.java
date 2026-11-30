@@ -19,7 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.mail.impl;
 
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import org.mlodzirazem.panel.services.panelapi.directory.api.GraphAppToken;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailDispatch;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailMessage;
 import org.mlodzirazem.panel.services.panelapi.mail.api.TransactionalMail;
@@ -41,8 +40,7 @@ class DefaultTransactionalMail implements TransactionalMail {
     private static final String ONMICROSOFT = ".onmicrosoft.com";
 
     private final MailProperties properties;
-    private final GraphAppToken token;
-    private final GraphMailSender sender;
+    private final MailTransport sender;
     private final MailDeliveries deliveries;
     private final Clock clock;
 
@@ -50,13 +48,11 @@ class DefaultTransactionalMail implements TransactionalMail {
 
     DefaultTransactionalMail(
         MailProperties properties,
-        GraphAppToken token,
-        GraphMailSender sender,
+        MailTransport sender,
         MailDeliveries deliveries,
         Clock clock
     ) {
         this.properties = properties;
-        this.token = token;
         this.sender = sender;
         this.deliveries = deliveries;
         this.clock = clock;
@@ -65,7 +61,7 @@ class DefaultTransactionalMail implements TransactionalMail {
     @Override
     public MailDispatch sendAfterCommit(MailMessage original) {
         MailMessage message = original;
-        if (!properties.enabled() || !token.configured()) {
+        if (!properties.enabled() || !sender.configured()) {
             warnDisabledOnce();
             return MailDispatch.DISABLED;
         }
@@ -119,7 +115,7 @@ class DefaultTransactionalMail implements TransactionalMail {
         String errorCode = "INTERNAL";
 
         try {
-            GraphMailSender.Result result = sender.send(senderAddress, message);
+            MailTransport.Result result = sender.send(senderAddress, message);
             status = result.sent() ? MailDeliveryStatus.SENT : MailDeliveryStatus.FAILED;
             errorCode = result.errorCode();
         } catch (RuntimeException e) {
@@ -179,7 +175,8 @@ class DefaultTransactionalMail implements TransactionalMail {
     private void warnDisabledOnce() {
         if (!warnedDisabled) {
             warnedDisabled = true;
-            log.warn("panel.mail is disabled or Microsoft Graph is not configured: mail is not sent");
+            log.warn("panel.mail is disabled or the mail provider ({}) is not configured: mail is not sent",
+                properties.provider());
         }
     }
 }

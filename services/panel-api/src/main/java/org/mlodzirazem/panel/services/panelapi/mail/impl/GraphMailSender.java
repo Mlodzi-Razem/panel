@@ -18,10 +18,10 @@
 package org.mlodzirazem.panel.services.panelapi.mail.impl;
 
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.directory.api.GraphAppToken;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailMessage;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -41,17 +41,9 @@ import java.util.regex.Pattern;
  */
 @Slf4j
 @Component
-class GraphMailSender {
+@ConditionalOnProperty(name = "panel.mail.provider", havingValue = "graph", matchIfMissing = true)
+class GraphMailSender implements MailTransport {
     private static final Pattern SAFE_CODE = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
-
-    /**
-     * @param sent      Graph accepted the message (HTTP 202)
-     * @param errorCode the Graph {@code error.code}, or {@code HTTP_<status>} / {@code UNREACHABLE} /
-     *                  {@code TOKEN_FAILED}; null when sent
-     */
-    record Result(boolean sent, @Nullable String errorCode) {
-        static final Result SENT = new Result(true, null);
-    }
 
     private final GraphAppToken token;
     private final RestClient restClient;
@@ -66,7 +58,13 @@ class GraphMailSender {
         this.restClient = restClient;
     }
 
-    Result send(String sender, MailMessage message) {
+    @Override
+    public boolean configured() {
+        return token.configured();
+    }
+
+    @Override
+    public Result send(String sender, MailMessage message) {
         Map<String, Object> content = new LinkedHashMap<>();
         content.put("subject", message.subject());
         content.put("body", Map.of("contentType", "Text", "content", message.textBody()));

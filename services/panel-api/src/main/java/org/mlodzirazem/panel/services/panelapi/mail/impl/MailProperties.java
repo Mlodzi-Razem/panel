@@ -25,9 +25,12 @@ import java.util.Locale;
 
 /**
  * {@code panel.mail.*}: transactional mail through Microsoft Graph (needs {@code Mail.Send} on the app
- * registration, restricted to the sender mailbox by an application access policy).
+ * registration, restricted to the sender mailbox by an application access policy) or through the Gmail API (service
+ * account with domain-wide delegation, scope {@code gmail.send}, acting as the sender mailbox).
  *
  * <ul>
+ *     <li>{@code provider} - {@code graph} (default) or {@code gmail}; env {@code PANEL_MAIL_PROVIDER}. Any other
+ *     value stops the startup.</li>
  *     <li>{@code enabled} - off by default; env {@code PANEL_MAIL_ENABLED}.</li>
  *     <li>{@code sender} - the mailbox sending, e.g. {@code panel@mlodzirazem.org}; env
  *     {@code PANEL_MAIL_SENDER}.</li>
@@ -43,15 +46,30 @@ import java.util.Locale;
 @ConfigurationProperties("panel.mail")
 public record MailProperties(
     boolean enabled,
+    @Nullable String provider,
     @Nullable String sender,
     String allowedSenderDomain,
     List<String> internalDomains,
     Integer dailyExternalLimit
 ) {
+    public static final String PROVIDER_GRAPH = "graph";
+    public static final String PROVIDER_GMAIL = "gmail";
     public static final String DEFAULT_DOMAIN = "mlodzirazem.org";
     public static final int DEFAULT_DAILY_EXTERNAL_LIMIT = 300;
 
+    /**
+     * Provider-agnostic constructor kept for callers that do not choose a provider (Graph).
+     */
+    public MailProperties(boolean enabled, @Nullable String sender, String allowedSenderDomain,
+                          List<String> internalDomains, Integer dailyExternalLimit) {
+        this(enabled, null, sender, allowedSenderDomain, internalDomains, dailyExternalLimit);
+    }
+
     public MailProperties {
+        provider = blank(provider) ? PROVIDER_GRAPH : provider.strip().toLowerCase(Locale.ROOT);
+        if (!provider.equals(PROVIDER_GRAPH) && !provider.equals(PROVIDER_GMAIL)) {
+            throw new IllegalArgumentException("panel.mail.provider must be graph or gmail");
+        }
         sender = blank(sender) ? null : sender.strip();
         allowedSenderDomain = blank(allowedSenderDomain)
             ? DEFAULT_DOMAIN

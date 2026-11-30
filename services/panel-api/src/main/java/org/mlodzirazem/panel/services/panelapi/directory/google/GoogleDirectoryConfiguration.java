@@ -17,6 +17,7 @@
 
 package org.mlodzirazem.panel.services.panelapi.directory.google;
 
+import org.mlodzirazem.panel.services.panelapi.directory.api.GoogleDelegatedToken;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -44,5 +45,19 @@ public class GoogleDirectoryConfiguration {
             .build();
 
         return new GoogleDirectoryClient(properties, new GoogleAccessToken(properties, restClient, clock), restClient);
+    }
+
+    /**
+     * Always present (it holds no connection and contacts nothing until asked); {@code configured()} is false without a
+     * service account key. Used by the mail module for the Gmail sender.
+     */
+    @Bean
+    GoogleDelegatedToken googleDelegatedToken(GoogleDirectoryProperties properties, Clock clock) {
+        RestClient restClient = RestClient.builder()
+            .requestFactory(new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()))
+            .build();
+
+        return new GoogleDelegatedTokens(properties, restClient, clock);
     }
 }
