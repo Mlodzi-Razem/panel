@@ -81,7 +81,7 @@ public class CommunityController {
     }
 
     @GetMapping("/threads")
-    public CommunityFeed threads(@RequestParam(defaultValue = "ALL") String tab) {
+    public CommunityFeed threads(@RequestParam(name = "tab", defaultValue = "ALL") String tab) {
         return community.feed(parseTab(tab), actor(callers.require()));
     }
 
@@ -126,22 +126,22 @@ public class CommunityController {
     }
 
     @PostMapping("/bindings/{id}/reconnect")
-    public BindingView reconnect(@PathVariable long id, @RequestBody ReconnectRequest request) {
+    public BindingView reconnect(@PathVariable("id") long id, @RequestBody ReconnectRequest request) {
         return bindings.reconnect(actor(callers.requireBodiesManager()), id, request.spaceName());
     }
 
     @PostMapping("/bindings/{id}/archive")
-    public BindingView archive(@PathVariable long id) {
+    public BindingView archive(@PathVariable("id") long id) {
         return bindings.archive(actor(callers.requireBodiesManager()), id);
     }
 
     @PostMapping("/bindings/{id}/switch-native")
-    public BindingView switchNative(@PathVariable long id) {
+    public BindingView switchNative(@PathVariable("id") long id) {
         return bindings.switchToNative(actor(callers.requireBodiesManager()), id);
     }
 
     @PostMapping("/bindings/{id}/import-history")
-    public ImportResponse importHistory(@PathVariable long id) {
+    public ImportResponse importHistory(@PathVariable("id") long id) {
         return new ImportResponse(bindings.importHistory(actor(callers.requireBodiesManager()), id));
     }
 
@@ -157,7 +157,7 @@ public class CommunityController {
 
     @DeleteMapping("/best-answer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void clear(@RequestParam String threadId) {
+    public void clear(@RequestParam("threadId") String threadId) {
         community.clearBestAnswer(actor(callers.require()), threadId);
     }
 

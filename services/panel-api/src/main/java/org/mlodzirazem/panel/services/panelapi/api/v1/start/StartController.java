@@ -94,7 +94,7 @@ public class StartController {
     }
 
     @GetMapping("/announcements")
-    public AnnouncementsResponse list(@RequestParam(defaultValue = "10") int limit) {
+    public AnnouncementsResponse list(@RequestParam(name = "limit", defaultValue = "10") int limit) {
         Caller caller = callers.require();
         AnnouncementFeed feed = announcements.feed(limit);
 
@@ -114,13 +114,13 @@ public class StartController {
 
     @PostMapping("/announcements/{id}/withdraw")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void withdraw(@PathVariable long id) {
+    public void withdraw(@PathVariable("id") long id) {
         Caller caller = callers.require();
         announcements.withdraw(caller.id(), caller.canManageBodies(), id);
     }
 
     @GetMapping("/events")
-    public EventsResponse events(@RequestParam(defaultValue = "5") int limit) {
+    public EventsResponse events(@RequestParam(name = "limit", defaultValue = "5") int limit) {
         callers.require();
 
         try {
