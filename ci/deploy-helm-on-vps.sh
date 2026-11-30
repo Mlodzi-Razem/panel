@@ -16,8 +16,8 @@
 #
 # Usage:
 #   ci/deploy-helm-on-vps.sh --api-image <ref> --web-image <ref> [options]
-#     --api-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-api:sha-6a9b6ff
-#     --web-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-web:sha-6a9b6ff
+#     --api-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-api:sha-6a9b6ff
+#     --web-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-web:sha-6a9b6ff
 #     --stage-dir    default /opt/panel-stage (contains chart/, microk8s/)
 #     --release      default panel-stage
 #     --namespace    default stage

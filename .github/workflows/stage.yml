@@ -132,9 +132,11 @@ jobs:
       matrix:
         include:
           - service: panel-api
+            image: panel-gw-api
             context: services/panel-api
             file: services/panel-api/Dockerfile.prebuilt
           - service: panel-web
+            image: panel-gw-web
             context: services/panel-web
             file: services/panel-web/Dockerfile
     steps:
@@ -158,7 +160,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.GHCR_PREFIX }}/${{ matrix.service }}
+          images: ${{ env.GHCR_PREFIX }}/${{ matrix.image }}
           flavor: latest=false
           tags: |
             type=sha,prefix=sha-,format=short
@@ -227,8 +229,8 @@ jobs:
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
             "cd '${{ env.STAGE_DIR }}' && \
              ./ci/deploy-on-vps.sh \
-               --api-image '${{ env.GHCR_PREFIX_LC }}/panel-api:sha-${GITHUB_SHA::7}' \
-               --web-image '${{ env.GHCR_PREFIX_LC }}/panel-web:sha-${GITHUB_SHA::7}'"
+               --api-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-api:sha-${GITHUB_SHA::7}' \
+               --web-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-web:sha-${GITHUB_SHA::7}'"
 
   deploy-stage-helm:
     name: Deploy to the VPS (helm / microk8s)
@@ -274,8 +276,8 @@ jobs:
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
             "cd '${{ env.STAGE_DIR }}' && \
              ./ci/deploy-helm-on-vps.sh \
-               --api-image '${{ env.GHCR_PREFIX_LC }}/panel-api:sha-${GITHUB_SHA::7}' \
-               --web-image '${{ env.GHCR_PREFIX_LC }}/panel-web:sha-${GITHUB_SHA::7}'"
+               --api-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-api:sha-${GITHUB_SHA::7}' \
+               --web-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-web:sha-${GITHUB_SHA::7}'"
 
   # --------------------------------------------------------------------------
   # 4. Manual rollback: workflow_dispatch with the previously released tag.
@@ -319,5 +321,5 @@ jobs:
             -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
             "cd '${{ env.STAGE_DIR }}' && ./ci/deploy-helm-on-vps.sh \
-               --api-image '${{ env.GHCR_PREFIX_LC }}/panel-api:${{ inputs.rollback_to }}' \
-               --web-image '${{ env.GHCR_PREFIX_LC }}/panel-web:${{ inputs.rollback_to }}'"
+               --api-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-api:${{ inputs.rollback_to }}' \
+               --web-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-web:${{ inputs.rollback_to }}'"

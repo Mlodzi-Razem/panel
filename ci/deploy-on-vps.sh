@@ -8,8 +8,8 @@
 #
 # Usage:
 #   ci/deploy-on-vps.sh --api-image <ref> --web-image <ref> [options]
-#     --api-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-api:sha-6a9b6ff
-#     --web-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-web:sha-6a9b6ff
+#     --api-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-api:sha-6a9b6ff
+#     --web-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-web:sha-6a9b6ff
 #     --stage-dir    default /opt/panel-stage
 #     --skip-pull    reuse local images (manual/emergency path)
 #     --no-wait      do not `up --wait` (compose only; rarely needed)

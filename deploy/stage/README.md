@@ -77,7 +77,7 @@ CI buduje panel-api z jara po verify:
   (+443/udp), nie dotyka portów microk8s (16443, 19001, 10248, 10256,
   9100, 7472/7946) ani jego stanu — świadomie wybieramy izolację zamiast
   instalacji chartu `cloud/` (decyzja architektoniczna: patrz raport).
-- **Obrazy**: GHCR (private) — `ghcr.io/<owner>/panel-{api,web}:sha-<hash>`;
+- **Obrazy**: GHCR (private) — `ghcr.io/<owner>/panel-gw-{api,web}:sha-<hash>`;
   mutable `:stage` = podgląd ostatniego wydania. W ścieżce ręcznej te same
   serwisy jako obrazy lokalne `panel-{api,web}:stage`.
 - **SSO/Entra: domyślnie WYŁĄCZONE** (puste `PANEL_ENTRA_*`); włączenie —
