@@ -18,6 +18,7 @@
 package org.mlodzirazem.panel.services.panelapi.directory.google;
 
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.directory.google.GroupSyncReport.GroupDiff;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -27,6 +28,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -61,7 +63,20 @@ public class GoogleGroupSync {
 
     /** The differences between the register and Google, without changing anything. */
     public GroupSyncReport plan() {
-        Map<String, Set<String>> desired = source.desiredMembership(LocalDate.now(clock));
+        return plan(null);
+    }
+
+    /** The same for the named groups only (one organ), or for all when {@code only} is null. */
+    public GroupSyncReport plan(@Nullable Collection<String> only) {
+        Map<String, Set<String>> desired = new java.util.LinkedHashMap<>(source.desiredMembership(LocalDate.now(clock)));
+
+        if (only != null) {
+            Set<String> wanted = new TreeSet<>();
+            only.forEach(g -> wanted.add(g.strip().toLowerCase(java.util.Locale.ROOT)));
+            desired.keySet().retainAll(wanted);
+            wanted.forEach(g -> desired.putIfAbsent(g, new java.util.LinkedHashSet<>()));
+        }
+
         List<GroupDiff> diffs = new ArrayList<>();
 
         for (Map.Entry<String, Set<String>> entry : new TreeSet<>(desired.keySet()).stream()
@@ -99,7 +114,12 @@ public class GoogleGroupSync {
 
     /** Plans and, unless this is a dry run, applies additions (and removals when enabled). */
     public GroupSyncReport run() {
-        GroupSyncReport plan = plan();
+        return run(null);
+    }
+
+    /** The same for the named groups only (one organ), or for all when {@code only} is null. */
+    public GroupSyncReport run(@Nullable Collection<String> only) {
+        GroupSyncReport plan = plan(only);
 
         if (properties.dryRun()) {
             return plan;

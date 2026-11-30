@@ -20,6 +20,8 @@ import { getTranslations } from "next-intl/server";
 import { UsersThreeIcon } from "@phosphor-icons/react/ssr";
 import { updateBodyAction } from "@/app/actions/bodies";
 import AssignFunctionForm from "@/components/bodies/AssignFunctionForm";
+import LinkedResourcesPanel from "@/components/bodies/LinkedResourcesPanel";
+import SyncPanel from "@/components/bodies/SyncPanel";
 import { KindBadge } from "@/components/bodies/BodyViews";
 import DeleteBodyButton from "@/components/bodies/DeleteBodyButton";
 import EndMembershipForm from "@/components/bodies/EndMembershipForm";
@@ -33,6 +35,7 @@ import { FormattedDate } from "@/components/members/format";
 import { Badge, Card, DescriptionList, Notice, Page, TableWrap } from "@/components/page/Page";
 import { EmptyState, NameCell, RecordHeader } from "@/components/ui/Blocks";
 import { getBody } from "@/panel-api/members/bodies";
+import { getBodyResources, getSyncStatus } from "@/panel-api/members/bodyComposition";
 import { requireMe } from "@/panel-api/members/requireMe";
 
 export default async function BodyPage({params}: { params: Promise<{ id: string }> }) {
@@ -58,8 +61,16 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
         </Page>;
     }
 
-    const {body, composition, memberTypes, advisories} = result.data;
-    const canManage = me.canManageBodies;
+    const {body, composition, memberTypes, advisories, access} = result.data;
+    // details, deletion and the correction of a mistaken entry stay with BODIES_MANAGE; the composition itself
+    // is edited by everyone whose BODY_COMPOSITION_MANAGE reaches this organ
+    const canManage = access.canManageBodies;
+    const canEdit = access.canManageComposition;
+    const canSeeResources = canEdit || access.canManageLinkedResources;
+    const [resources, sync] = canSeeResources
+        ? await Promise.all([getBodyResources(id), canEdit ? getSyncStatus(id) : Promise.resolve(null)])
+        : [null, null];
+    const tc = await getTranslations('bodyComposition');
 
     const header = <RecordHeader name={body.name}
                                  badges={<KindBadge kind={body.kind}/>}
@@ -88,7 +99,7 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
             </EditCard>
             : null}
 
-        <Card id="composition" title={t('compositionTitle')}>
+        <Card id="composition" title={tc('title')} hint={canEdit ? tc('hint') : undefined}>
             {advisories.map(advisory => <Notice key={advisory.code} tone="warning">
                 {t.has(`advisories.${advisory.code}`)
                     ? t(`advisories.${advisory.code}`, {current: advisory.current, expected: advisory.expected ?? ''})
@@ -103,7 +114,7 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
                             <th scope="col">{t('role')}</th>
                             <th scope="col">{t('validFrom')}</th>
                             <th scope="col">{t('validTo')}</th>
-                            {canManage && <th scope="col">{t('membershipActions')}</th>}
+                            {canEdit && <th scope="col">{t('membershipActions')}</th>}
                         </tr>
                     </thead>
                     <tbody>
@@ -117,28 +128,41 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
                             </Badge></td>
                             <td><FormattedDate value={entry.validFrom}/></td>
                             <td>{entry.validTo ? <FormattedDate value={entry.validTo}/> : t('ongoing')}</td>
-                            {canManage && <td>
-                                <RowAction label={t('endMembership')}>
+                            {canEdit && <td>
+                                <RowAction label={t('endMembership')} lazy>
                                     <EndMembershipForm bodyId={id}
                                                        membershipId={entry.membershipId}
-                                                       memberName={entry.memberName}/>
+                                                       memberName={entry.memberName}
+                                                       memberTypeId={entry.memberTypeId}/>
                                 </RowAction>
-                                <RowAction label={t('voidMembership')}>
+                                {canManage && <RowAction label={t('voidMembership')}>
                                     <VoidMembershipForm bodyId={id}
                                                         membershipId={entry.membershipId}
                                                         memberName={entry.memberName}/>
-                                </RowAction>
+                                </RowAction>}
                             </td>}
                         </tr>)}
                     </tbody>
                 </TableWrap>}
         </Card>
 
-        {canManage && <Card id="assign" title={t('assignTitle')} hint={t('assignHint')}>
+        {canEdit && <Card id="assign" title={tc('addTitle')} hint={tc('addHint')}>
             {memberTypes.length === 0
-                ? <p>{t('noRoles')}</p>
+                ? <p>{tc('noRoles')}</p>
                 : <AssignFunctionForm bodyId={id} bodyKind={body.kind} memberTypes={memberTypes}/>}
         </Card>}
+
+        {resources && (resources.ok
+            ? <Card id="resources" title={tc('resources.title')} hint={tc('resources.hint')}>
+                <LinkedResourcesPanel bodyId={id} resources={resources.data} canManage={access.canManageLinkedResources}/>
+            </Card>
+            : <ApiErrorNotice error={resources.error}/>)}
+
+        {sync && (sync.ok
+            ? <Card id="sync" title={tc('sync.title')} hint={tc('sync.hint')}>
+                <SyncPanel bodyId={id} initial={sync.data}/>
+            </Card>
+            : <ApiErrorNotice error={sync.error}/>)}
 
         {/* A seeded organ never shows the action — the panel's catalogue is not editable here. */}
         {canManage && !body.seeded && <Card id="hazard"

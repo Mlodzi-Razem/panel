@@ -28,7 +28,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Reads the register: {@code bodies.email} is the Google group of the body; mandates that are VOIDED, not yet started or
+ * Reads the register: {@code bodies.email} is the main Google group of the body, {@code body_linked_resources} (groups and shared mailboxes) add
+ * further ones with the same members; mandates that are VOIDED, not yet started or
  * already ended do not count (history stays untouched, only the current picture is projected).
  */
 @Component
@@ -40,20 +41,29 @@ class JdbcGroupMembershipSource implements GroupMembershipSource {
     public Map<String, Set<String>> desiredMembership(LocalDate today) {
         Map<String, Set<String>> desired = new LinkedHashMap<>();
 
-        jdbc.sql("SELECT DISTINCT lower(btrim(email)) FROM bodies WHERE email IS NOT NULL AND btrim(email) <> ''")
+        jdbc.sql("""
+                SELECT lower(btrim(email)) FROM bodies WHERE email IS NOT NULL AND btrim(email) <> ''
+                UNION
+                SELECT lower(btrim(address)) FROM body_linked_resources WHERE kind IN ('GOOGLE_GROUP', 'SHARED_MAILBOX')
+                """)
             .query(String.class)
             .list()
             .forEach(group -> desired.put(group, new LinkedHashSet<>()));
 
         jdbc.sql("""
-                SELECT DISTINCT lower(btrim(b.email)) AS group_email, lower(btrim(m.domain_email)) AS member_email
+                SELECT DISTINCT g.group_email, lower(btrim(m.domain_email)) AS member_email
                 FROM body_memberships bm
-                         JOIN bodies b ON b.id = bm.body_id
+                         JOIN (SELECT id AS body_id, lower(btrim(email)) AS group_email
+                               FROM bodies
+                               WHERE email IS NOT NULL AND btrim(email) <> ''
+                               UNION
+                               SELECT body_id, lower(btrim(address))
+                               FROM body_linked_resources
+                               WHERE kind IN ('GOOGLE_GROUP', 'SHARED_MAILBOX')) g ON g.body_id = bm.body_id
                          JOIN members m ON m.id = bm.member_id
                 WHERE bm.status = 'ACTIVE'
                   AND bm.valid_from <= :today
                   AND (bm.valid_to IS NULL OR bm.valid_to > :today)
-                  AND b.email IS NOT NULL AND btrim(b.email) <> ''
                   AND m.domain_email IS NOT NULL AND btrim(m.domain_email) <> ''
                 """)
             .param("today", today)

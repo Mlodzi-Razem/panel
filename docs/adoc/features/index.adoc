@@ -5,3 +5,4 @@ include::members.adoc[]
 include::fees.adoc[]
 
 include::permissions.adoc[]
+include::organ-composition.adoc[]

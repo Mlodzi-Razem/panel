@@ -23,17 +23,23 @@ import Button, { ButtonVariant } from "@/components/button/Button";
 import styles from "./Bodies.module.scss";
 
 /** A form that stays folded under its button until asked for; it stays mounted, so nothing typed is lost. */
-export default function RowAction({label, variant = 'outline', children}: React.PropsWithChildren<{
+export default function RowAction({label, variant = 'outline', lazy = false, children}: React.PropsWithChildren<{
     label: string;
     variant?: ButtonVariant;
+    /** Render the content only once the button was pressed (for content that fetches on mount). */
+    lazy?: boolean;
 }>) {
     const tc = useTranslations('common');
     const [open, setOpen] = useState(false);
+    const [opened, setOpened] = useState(false);
     const id = useId();
     return <div className={styles.rowAction}>
-        <Button variant={open ? 'ghost' : variant} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <Button variant={open ? 'ghost' : variant} aria-expanded={open} aria-controls={id} onClick={() => {
+            setOpen(!open);
+            setOpened(true);
+        }}>
             {open ? tc('collapse') : label}
         </Button>
-        <div id={id} hidden={!open}>{children}</div>
+        <div id={id} hidden={!open}>{(!lazy || opened) && children}</div>
     </div>;
 }

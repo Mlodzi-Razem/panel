@@ -173,6 +173,12 @@ export const bodyDetailSchema = z.object({
         current: z.number(),
         expected: z.string().nullish(),
     })).default([]),
+    // what the caller may do with this organ; absent in an older API answer = nothing beyond reading
+    access: z.object({
+        canManageComposition: z.boolean(),
+        canManageLinkedResources: z.boolean(),
+        canManageBodies: z.boolean(),
+    }).default({canManageComposition: false, canManageLinkedResources: false, canManageBodies: false}),
 });
 
 export const templateSchema = z.object({

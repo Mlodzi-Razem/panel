@@ -20,14 +20,16 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { endMembershipAction } from "@/app/actions/bodies";
+import AccessPreviewNotice from "@/components/bodies/AccessPreviewNotice";
 import { useSelfRemoval } from "@/components/bodies/useSelfRemoval";
 import ActionForm from "@/components/form/ActionForm";
 import { TextField } from "@/components/form/Fields";
 
-export default function EndMembershipForm({bodyId, membershipId, memberName}: {
+export default function EndMembershipForm({bodyId, membershipId, memberName, memberTypeId}: {
     bodyId: number;
     membershipId: number;
     memberName: string;
+    memberTypeId?: number;
 }) {
     const t = useTranslations('bodies');
     const selfRemoval = useSelfRemoval();
@@ -43,6 +45,10 @@ export default function EndMembershipForm({bodyId, membershipId, memberName}: {
                         String(fd.get('decisionReference') ?? ''),
                         confirmations,
                     ))}>
+            {memberTypeId !== undefined && <AccessPreviewNotice bodyId={bodyId}
+                                                                memberTypeId={memberTypeId}
+                                                                memberName={memberName}
+                                                                mode="revoke"/>}
             <TextField name="endDate" label={t('endDate')} type="date" hint={t('endDateHint')}/>
             <TextField name="decisionReference"
                        label={t('endReference')}

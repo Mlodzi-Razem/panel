@@ -103,6 +103,7 @@ class DefaultPermissionService implements PermissionService {
                     }
                 }
             }
+
         }
 
         if (grants.isEmpty()) {

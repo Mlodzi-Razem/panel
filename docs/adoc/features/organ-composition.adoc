@@ -1,0 +1,38 @@
+== Composition of an organ and its synchronisation with Google
+
+A member who sits in an organ (the coordinator of a ZO, a member of the ZK) edits the composition of that organ on the
+organ's page ("Skład organu") without any technical knowledge: add a person, end a function. Before saving, the page says
+in plain words what will happen ("X will get: the group and mailbox ..., the Chat space ..., in the Panel: ...").
+All statute rules (incompatible pairs, limits, a resolution for a retroactive entry, confirmations when someone else's
+function is ended, no self-assignment) stay in `DefaultBodyMembershipService`; the page only shows them as messages.
+
+=== Who may edit the composition
+
+* `BODIES_MANAGE` (global) as before, and
+* `BODY_COMPOSITION_MANAGE` with a scope that reaches the organ: `BODY` (this organ), `LOCAL` (the organs of the
+  district), `GLOBAL` (all). Voiding a mistaken entry stays with `BODIES_MANAGE`.
+
+The permission of one function with its own scope lives in `body_function_grants` (migration `0.0.40`), added on top of
+the shared permission group by `DefaultPermissionService`. Seed: the ZO coordinator gets `BODY_COMPOSITION_MANAGE` on the
+own organ (`BODY`), every ZK function gets it `GLOBAL`.
+
+=== Linked resources
+
+`bodies.email` is the main Google group of the organ. `body_linked_resources` adds Google groups, shared mailboxes (also
+Google groups) and Drive folders; managed with `ORGANS_ADMIN` on the organ page. Google Chat spaces come from
+`chat_channel_bindings` (owner `BODY`) and are only displayed: people join a space through the group that was added to it.
+Groups and mailboxes (not folders) receive the active members of the organ, also in the existing hourly reconciliation.
+
+=== Synchronisation
+
+After a mandate changes (`BodyMembershipChanged`, after commit) the organ is marked `PENDING` and synchronised through
+`GroupSyncPort` (implemented over `GoogleGroupSync`) for the organ's groups only. The outcome is one row per organ in
+`body_sync_status`: `OK`, `PENDING`, `ERROR` (with a code, retried after 1, 2, 4, ... minutes up to an hour and five
+attempts), `DISABLED` (flags off), `DRY_RUN` (compared, nothing changed), `NO_GROUPS`. A nightly job (01:30 UTC,
+`panel.bodysync.reconcile-cron`) reconciles all organs, and a retry job runs every minute
+(`panel.bodysync.retry-delay-ms`).
+
+Everything follows the existing flags (`panel.google.directory.enabled`, `panel.google.group-sync.enabled`,
+`dry-run`, `removals-enabled`, `write-enabled`). With them off nothing of Google is contacted; the page shows who the
+Panel would keep in each group, and "Check what the synchronisation would change" compares with Google when the directory
+is enabled. Google Chat space managers are per person: `SpaceManagerPort` is the seam (disabled by default).

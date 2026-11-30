@@ -74,8 +74,13 @@ public final class BodyResponses {
         BodyResponse body,
         List<CompositionEntry> composition,
         List<MemberTypeResponse> memberTypes,
-        List<CompositionAdvisory> advisories
+        List<CompositionAdvisory> advisories,
+        BodyAccess access
     ) {
+    }
+
+    /** What the caller may do with this organ (the page shows only what will work). */
+    public record BodyAccess(boolean canManageComposition, boolean canManageLinkedResources, boolean canManageBodies) {
     }
 
     public record TemplateResponse(

@@ -42,6 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @PostgresTest
 class FunctionPermissionsMigrationTest extends DomainTestSupport {
+    private static final Set<String> ADDED = Set.of("ORGANS_ADMIN", "BODY_COMPOSITION_MANAGE");
+
     @Autowired
     PermissionService permissionService;
 
@@ -56,9 +58,10 @@ class FunctionPermissionsMigrationTest extends DomainTestSupport {
         assertThat(jdbc.queryForList("SELECT * FROM (" + legacy + ") a EXCEPT SELECT * FROM (" + current + ") b"))
             .as("a permission of the groups is missing from the matrix").isEmpty();
 
-        // the only addition of the migration: ORGANS_ADMIN for the ZK proxy for IT (owner's decision)
-        assertThat(jdbc.queryForList("SELECT b.fid, b.perm, b.scope FROM (" + current + ") b EXCEPT SELECT * FROM ("
-            + legacy + ") a"))
+        // the only addition of 0.0.39: ORGANS_ADMIN for the ZK proxy for IT (owner's decision);
+        // BODY_COMPOSITION_MANAGE is seeded later by 0.0.40 and checked in BodyCompositionApiTest
+        assertThat(jdbc.queryForList("SELECT b.fid, b.perm, b.scope FROM (" + current + ") b "
+            + "WHERE b.perm <> 'BODY_COMPOSITION_MANAGE' EXCEPT SELECT * FROM (" + legacy + ") a"))
             .hasSize(1)
             .allSatisfy(row -> {
                 assertThat(row.get("perm")).isEqualTo("ORGANS_ADMIN");
@@ -130,8 +133,8 @@ class FunctionPermissionsMigrationTest extends DomainTestSupport {
         Set<String> result = new HashSet<>();
 
         permissionService.of(memberId).grants().forEach(g -> {
-            // ORGANS_ADMIN of the IT proxy is the migration's one intended addition
-            if (g.permission().name().equals("ORGANS_ADMIN")) {
+            // intended additions: ORGANS_ADMIN of the IT proxy (0.0.39), BODY_COMPOSITION_MANAGE seed (0.0.40)
+            if (ADDED.contains(g.permission().name())) {
                 return;
             }
 

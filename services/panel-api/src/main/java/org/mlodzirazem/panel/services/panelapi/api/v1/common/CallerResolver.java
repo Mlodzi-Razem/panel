@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.members.CurrentMemberResolver;
 import org.mlodzirazem.panel.services.panelapi.members.PermissionService;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
 import org.springframework.stereotype.Component;
 
@@ -55,6 +56,16 @@ public class CallerResolver {
 
         if (!caller.canAdministerOrgans()) {
             throw new ForbiddenException("ORGANS_ADMIN is required");
+        }
+
+        return caller;
+    }
+
+    public Caller requireCompositionManager(TBody body) {
+        Caller caller = require();
+
+        if (!caller.canManageComposition(body)) {
+            throw new ForbiddenException("BODY_COMPOSITION_MANAGE (or BODIES_MANAGE) is required for this organ");
         }
 
         return caller;

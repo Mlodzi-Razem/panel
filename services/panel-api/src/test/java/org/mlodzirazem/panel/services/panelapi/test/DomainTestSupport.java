@@ -84,6 +84,8 @@ public abstract class DomainTestSupport {
         jdbc.execute("DELETE FROM finance_dashboards WHERE owner_id IS NOT NULL");
         jdbc.execute("UPDATE finance_dashboards SET created_by_user_id = NULL, updated_by_user_id = NULL");
         jdbc.execute("DELETE FROM audited_operations");
+        jdbc.execute("DELETE FROM body_linked_resources");
+        jdbc.execute("DELETE FROM body_sync_status");
         jdbc.execute("DELETE FROM member_change_requests");
         jdbc.execute("DELETE FROM member_district_affiliations");
         jdbc.execute("DELETE FROM body_membership_endings");

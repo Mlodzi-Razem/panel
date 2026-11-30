@@ -26,7 +26,9 @@ import org.mlodzirazem.panel.services.panelapi.api.v1.bodies.BodyResponses.Compo
 import org.mlodzirazem.panel.services.panelapi.api.v1.bodies.BodyResponses.MemberTypeResponse;
 import org.mlodzirazem.panel.services.panelapi.api.v1.bodies.BodyResponses.MembershipResponse;
 import org.mlodzirazem.panel.services.panelapi.api.v1.bodies.BodyResponses.TemplateResponse;
+import org.mlodzirazem.panel.services.panelapi.api.v1.bodies.BodyResponses.BodyAccess;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.ApiException;
+import org.mlodzirazem.panel.services.panelapi.api.v1.common.Caller;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.CallerResolver;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.Names;
 import org.mlodzirazem.panel.services.panelapi.bodies.AssignMembership;
@@ -120,7 +122,7 @@ public class BodiesController {
 
     @GetMapping("/{id}")
     public BodyDetailResponse get(@PathVariable("id") long id) {
-        callers.require();
+        Caller caller = callers.require();
         TBody body = bodies.get(id);
 
         List<CompositionEntry> composition = bodyMemberships.activeIn(id)
@@ -136,7 +138,8 @@ public class BodiesController {
                     .filter(t -> !t.isArchived())
                     .map(BodiesController::memberType).toList();
 
-        return new BodyDetailResponse(body(body), composition, memberTypes, bodyMemberships.advisories(id));
+        return new BodyDetailResponse(body(body), composition, memberTypes, bodyMemberships.advisories(id),
+            new BodyAccess(caller.canManageComposition(body), caller.canManageLinkedResources(), caller.canManageBodies()));
     }
 
     @PostMapping
@@ -161,8 +164,7 @@ public class BodiesController {
 
     @GetMapping("/{id}/memberships")
     public List<MembershipResponse> memberships(@PathVariable("id") long id) {
-        callers.requireBodiesManager();
-        bodies.get(id);
+        callers.requireCompositionManager(bodies.get(id));
 
         return bodyMemberships.activeIn(id).stream().map(BodiesController::membership).toList();
     }
@@ -170,7 +172,7 @@ public class BodiesController {
     @PostMapping("/{id}/memberships")
     @ResponseStatus(HttpStatus.CREATED)
     public AssignmentResponse assign(@PathVariable("id") long id, @RequestBody AssignRequest request) {
-        callers.requireBodiesManager();
+        callers.requireCompositionManager(bodies.get(id));
 
         AssignmentResult result = bodyMemberships.assign(assignment(id, request));
 
@@ -183,7 +185,7 @@ public class BodiesController {
 
     @PostMapping("/{id}/memberships/check")
     public AssignmentCheck check(@PathVariable("id") long id, @RequestBody AssignRequest request) {
-        callers.requireBodiesManager();
+        callers.requireCompositionManager(bodies.get(id));
 
         return bodyMemberships.check(assignment(id, request));
     }
@@ -196,7 +198,7 @@ public class BodiesController {
         @RequestParam(name = "decisionReference", required = false) @Nullable String decisionReference,
         @RequestParam(name = "selfRemovalConfirmations", required = false) @Nullable List<String> selfRemovalConfirmations
     ) {
-        callers.requireBodiesManager();
+        callers.requireCompositionManager(bodies.get(id));
 
         TBodyMembership existing = membershipRepository.findById(membershipId)
                                                        .filter(m -> m.getBody().getId() == id)
