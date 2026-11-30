@@ -321,4 +321,6 @@ export const PERMISSIONS = {
     feesManage: 'FEES_MANAGE',
     suspensionsRead: 'SUSPENSIONS_READ',
     suspensionsManage: 'SUSPENSIONS_MANAGE',
+    organsAdmin: 'ORGANS_ADMIN',
+    bodyCompositionManage: 'BODY_COMPOSITION_MANAGE',
 } as const;
