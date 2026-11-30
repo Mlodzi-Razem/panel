@@ -51,6 +51,8 @@ panel:
         enabled: ${PANEL_RECRUITMENT_INTAKE_ENABLED:false}
   mail:
     enabled: ${PANEL_MAIL_ENABLED:false}
+    # graph (default) | gmail; gmail needs the Google service account (panel.google.directory.*) with gmail.send delegated
+    provider: ${PANEL_MAIL_PROVIDER:graph}
     sender: ${PANEL_MAIL_SENDER:}
     daily-external-limit: ${PANEL_MAIL_DAILY_EXTERNAL_LIMIT:}
   fees:

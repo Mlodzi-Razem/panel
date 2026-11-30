@@ -19,7 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.mail.impl;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.mlodzirazem.panel.services.panelapi.directory.api.GraphAppToken;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailDispatch;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailMessage;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.mail.MailDeliveryStatus;
@@ -52,30 +51,17 @@ class DefaultTransactionalMailTest {
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final FakeDeliveries deliveries = new FakeDeliveries();
     private final GraphMailSender graph =
-        new GraphMailSender(new GraphMailSenderTest.FixedToken("tok"), builder.build());
+        new GraphMailSender(new GraphMailSenderTest.FixedToken("tok", true), builder.build());
 
     private DefaultTransactionalMail mail(MailProperties properties) {
         return mail(properties, true);
     }
 
     private DefaultTransactionalMail mail(MailProperties properties, boolean graphConfigured) {
-        GraphAppToken token = new GraphAppToken() {
-            @Override
-            public boolean configured() {
-                return graphConfigured;
-            }
-
-            @Override
-            public String graphUrl() {
-                return "https://graph.example";
-            }
-
-            @Override
-            public String bearer() {
-                return "tok";
-            }
-        };
-        return new DefaultTransactionalMail(properties, token, graph, deliveries, clock);
+        GraphMailSender transport = graphConfigured
+            ? graph
+            : new GraphMailSender(new GraphMailSenderTest.FixedToken("tok", false), builder.build());
+        return new DefaultTransactionalMail(properties, transport, deliveries, clock);
     }
 
     private static MailProperties enabled(String sender, int limit) {

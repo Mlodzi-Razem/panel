@@ -211,7 +211,7 @@ set by hand until a Chat reconciliation exists (it needs the delegated admin to 
 | 3 | Group reconciliation: dry-run reports, then apply additions, then removals | Skeleton done, flags off
 | 4 | Chat spaces: point spaces at groups; reconcile space managers via the Chat API | Designed only
 | 5 | Account provisioning on Google (replacement of B2): create user, org unit, aliases, license; disable on removal | Not started; B2 stays dormant
-| 6 | Transactional mail under Google (Gmail API `send` as a mailbox via delegation, or an SMTP relay) | Not started; `panel.mail.enabled=false` in the meantime
+| 6 | Transactional mail under Google (Gmail API `send` as a mailbox via delegation) | Done: `panel.mail.provider=gmail` (`GmailMailSender`, scope `gmail.send`, subject = sender mailbox, key from `panel.google.directory.*`; works with the Directory adapter off); `graph` stays the default; stubbed tests only
 | 7 | Cutover on a copy of the data: the owner flips `PANEL_IDENTITY_PROVIDER=google` in the fork's environment | After 1 to 3 are verified with real accounts
 |===
 
@@ -258,4 +258,4 @@ set by hand until a Chat reconciliation exists (it needs the delegated admin to 
   scopes to the three above; reads first.
 * An address typo in `domain_email` or an alias links nobody (safe) or, if it equals another member's address, is
   caught by the uniqueness of the match (more than one member means no link, with a log line).
-* In `google` mode the mail module has no working sender (see stage 6).
+* In `google` mode mail needs `panel.mail.provider=gmail` (the `graph` sender has no Microsoft credential then). There is no break-glass sign-in in `google` mode; the way back is a redeploy with `entra` (see cutover-stage.adoc).

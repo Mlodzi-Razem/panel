@@ -73,8 +73,11 @@ panel:
       #------------------------------
   # Transactional e-mail through Microsoft Graph (the Entra app sends as one mailbox via Exchange RBAC for Applications, see panel.secrets.entra).
   # Off by default; the sender must be a mailbox in the association's own domain, never *.onmicrosoft.com.
+  # provider graph (default) | gmail. gmail sends through the Gmail API as the sender mailbox with the Google service
+  # account (panel.secrets.googleDirectory; domain-wide delegation of the gmail.send scope). Needs no Graph credential.
   mail:
     enabled: false
+    provider: graph
     sender: ''
     dailyExternalLimit: 300
   # Identity provider of the sign-in. entra (default): Microsoft 365 + Teams (panel.secrets.entra).

@@ -150,6 +150,8 @@ const PanelApi = z.object({
 
 const PanelMail = z.object({
     enabled: z.boolean(),
+    // Outbound channel: Microsoft Graph (the default) or the Gmail API (Google service account, gmail.send).
+    provider: z.enum(["graph", "gmail"]).optional(),
     // Mailbox in the association's own domain; empty while mail is disabled.
     sender: z.string(),
     dailyExternalLimit: z.number().int().min(0),

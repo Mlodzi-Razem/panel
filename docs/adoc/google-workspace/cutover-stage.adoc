@@ -1,0 +1,223 @@
+= Przełączenie stage (dev.panel.mlodzirazem.org) na Google Workspace: lista kroków dla właściciela
+:toc:
+
+Dokument dla właściciela. Wszystkie wartości sekretne (klucz konta serwisowego, secret klienta OAuth) wpisujesz wyłącznie do
+`values.stage-secrets.yaml` na VPS; nigdy do repozytorium, czatu ani logów. Poniżej są *nazwy kluczy*, nie wartości.
+
+Zasada: przełączasz po kolei, każdy krok ma sprawdzenie i powrót. Pierwsza kolejność jest taka, że poczta i odczyt katalogu
+działają przed zmianą logowania, a logowanie przełączasz jako ostatnie, gdy wszystko inne jest zielone.
+
+== 0. Warunki wstępne (dane i konta)
+
+. Każdy członek, który ma się zalogować (w tym *wszyscy administratorzy*), ma konto w Google Workspace.
+. `members.domain_email` każdego z nich = *główny adres w Google* (albo adres z `domain_email_aliases`). Panel łączy konto
+  Google z członkiem wyłącznie po zweryfikowanym adresie e-mail, nigdy po imieniu i nazwisku; adres w formie `000205@...`
+  z M365 przestaje działać, jeśli w Google go nie ma. Bez dopasowania człowiek się nie zaloguje.
+. Obraz panel-api i panel-web pochodzi z forka (gałąź z `GmailMailSender`, migracje do `0.0.37` włącznie). Najpierw wdróż go
+  z *niezmienionym* `entra` i poczta `graph` (to są domyślne wartości); sprawdź, że stage działa jak dotąd.
+. Entra (certyfikat, `panel.secrets.entra`) *zostaje* w values do końca okna przełączenia: to jest droga powrotu.
+
+== 1. Google Cloud: projekt, API, ekran zgody, klient OAuth
+
+W konsoli Google Cloud, w projekcie należącym do organizacji Workspace (osobny projekt tylko dla Panelu):
+
+. *Włącz API* (APIs & Services > Library): Admin SDK API, Gmail API, Google Chat API, Google Calendar API.
+. *Ekran zgody OAuth*: typ *Internal* (tylko użytkownicy Workspace). Zakresy dla logowania: `openid`, `email`, `profile`
+  (nie są wrażliwe; Panel nie prosi o nic więcej).
+. *Klient OAuth* typu „Aplikacja internetowa”:
+** Authorised JavaScript origins: `https://dev.panel.mlodzirazem.org`
+** Authorised redirect URIs: `https://dev.panel.mlodzirazem.org/api/auth/callback/google`
+. Zapisz *Client ID* i *Client secret* do `values.stage-secrets.yaml`:
+** `panel.secrets.google.oauth.clientId` (to także `aud`, które sprawdza API),
+** `panel.secrets.google.oauth.clientSecret`.
++
+NOTE: w szablonie na stage stoją dziś tam placeholdery `stage-signin-disabled.example`; zastępujesz je prawdziwymi wartościami.
+Dla NextAuth Google provider (`next-auth/providers/google`) wystarczą te dwie wartości plus `NEXTAUTH_URL` i
+`NEXTAUTH_SECRET`, które stage już ma. Parametr `hd=mlodzirazem.org` Panel dokłada sam; wymusza go po stronie serwera
+(`hd`, `email_verified`, domena adresu).
+
+== 2. Konto serwisowe i delegacja domenowa
+
+. IAM & Admin > Service accounts: utwórz konto (np. `panel-stage`), nie nadawaj ról projektu. Utwórz klucz JSON.
+. Z klucza bierzesz dwa pola: `client_email` i `private_key` (PEM PKCS#8). Wpisz do `values.stage-secrets.yaml`:
+** `panel.secrets.googleDirectory.serviceAccountEmail`
+** `panel.secrets.googleDirectory.privateKey`
+** `panel.secrets.googleDirectory.delegatedAdmin` (adres dedykowanego administratora, patrz niżej)
+. Zapisz *numeryczny Client ID* konta serwisowego (pole „Unique ID”).
+. Admin console > Security > Access and data control > API controls > *Manage domain-wide delegation* > Add new: wklej ten
+  Client ID i wpisz *pełną listę zakresów* (jedna linia, po przecinku). Lista wynika z kodu:
+
+[cols="3,2,3"]
+|===
+| Zakres | Kto go używa | Podmiot (`sub`) tokenu
+
+| `https://www.googleapis.com/auth/admin.directory.user` | adapter katalogu (`directory/google`) | `delegatedAdmin`
+| `https://www.googleapis.com/auth/admin.directory.group` | adapter katalogu, synchronizacja grup | `delegatedAdmin`
+| `https://www.googleapis.com/auth/admin.directory.group.member` | adapter katalogu, synchronizacja grup | `delegatedAdmin`
+| `https://www.googleapis.com/auth/gmail.send` | wysyłka poczty (`GmailMailSender`) | skrzynka nadawcza (`panel.mail.sender`)
+| `https://www.googleapis.com/auth/chat.messages` | Kawiarnia Centralna, tryb „jako użytkownik” (tylko gdy ustawisz `delegated-user`) | `PANEL_COMMUNITY_DELEGATED_USER`
+| `https://www.googleapis.com/auth/calendar.readonly` | kalendarz strony startowej (tylko gdy `calendar-mode=google`) | brak lub `delegated-user`
+|===
+
+Uwagi do listy:
+
+* Chat w trybie „jako aplikacja Chat” (domyślnym, bez `delegated-user`) używa zakresu `chat.bot`, który *nie* wymaga delegacji:
+  wymaga skonfigurowanej aplikacji Chat (Chat API > Configuration) dodanej do przestrzeni. Wpisz `chat.messages` do delegacji
+  tylko jeśli wybierzesz tryb użytkownika. Dla samego odczytu `kawiarnia.adoc` podpowiada `chat.spaces.readonly`; do sprawdzenia
+  na tenancie.
+* Na start wpisz zakresy `...admin.directory.user` i `...group` w wersji `.readonly`, jeśli chcesz zacząć od samego odczytu;
+  kod żąda domyślnie wersji pełnych, więc przy `.readonly` w delegacji zapis (i tak za flagą `write-enabled`) zwróci 403
+  (`FORBIDDEN`). Pełne zakresy dopisz przed pierwszym włączeniem zapisu.
+* `delegatedAdmin`: dedykowany administrator z własną rolą (tylko użytkownicy i grupy), nie super admin, bez używania skrzynki.
+* Kawiarnia i kalendarz czytają dziś klucz z *pliku* (`panel.community.credentials-file`, env
+  `PANEL_COMMUNITY_CREDENTIALS_FILE`), a nie z `panel.secrets.googleDirectory`. Chart w tej gałęzi nie montuje takiego pliku;
+  to zakres pakietu START. Poczta i katalog używają kluczy z `panel.secrets.googleDirectory` (jeden zestaw sekretów).
+
+== 3. Konto nadawcze poczty
+
+. W Admin console utwórz zwykłego użytkownika (z licencją i skrzynką, nie grupę ani alias), np. `panel@mlodzirazem.org`.
+  Gmail API wysyła wyłącznie z prawdziwej skrzynki; delegacja dotyczy tej skrzynki, więc nie może to być `delegatedAdmin`.
+. Dla tego konta wyłącz niepotrzebne usługi, a ludzie nie powinni się do niego logować; odpowiedzi kandydatów trafią do niego
+  (albo ustaw alias/Reply-To okręgu, który Panel już obsługuje).
+. Domena nadawcy musi być równa `panel.mail.allowed-sender-domain` (domyślnie `mlodzirazem.org`).
+
+== 4. Wpisy w `values.stage-secrets.yaml` (klucze, nie wartości)
+
+[source,yaml]
+----
+panel:
+  secrets:
+    google:
+      oauth:
+        clientId:       # z kroku 1
+        clientSecret:   # z kroku 1
+    googleDirectory:
+      serviceAccountEmail:   # client_email z klucza JSON
+      privateKey:            # private_key (PEM PKCS#8), cały, z BEGIN/END
+      delegatedAdmin:        # dedykowany administrator (krok 2)
+----
+
+Wartości niesekretne (`values.stage-microk8s.yaml` albo ten sam plik, helm przyjmuje oba `-f`):
+
+[source,yaml]
+----
+panel:
+  identity:
+    provider: entra          # zmieniasz dopiero w kroku 5.D
+  mail:
+    enabled: false           # w kroku 5.A
+    provider: graph          # w kroku 5.A zmieniasz na gmail
+    sender: ''               # w kroku 5.A: panel@mlodzirazem.org
+  google:
+    directory:
+      enabled: false         # 5.B
+      writeEnabled: false
+    groupSync:
+      enabled: false
+      dryRun: true
+  web:
+    auth:
+      google:
+        workspaceDomain: mlodzirazem.org
+----
+
+Każdą zmianę wdrażasz tak jak dotąd: `helm upgrade` z oboma plikami wartości.
+
+== 5. Kolejność włączania flag
+
+=== A. Poczta (niezależna od logowania)
+
+. Ustaw `panel.mail.provider: gmail`, `panel.mail.sender: panel@mlodzirazem.org`, `panel.mail.enabled: true`.
+. Sprawdzenie:
+** log panel-api: brak ostrzeżenia `panel.mail is disabled or the mail provider (gmail) is not configured`;
+** wywołaj akcję wysyłającą list (np. link e-deklaracji dla testowej sprawy rekrutacyjnej, na adres w domenie
+   `mlodzirazem.org`); w tabeli `mail_deliveries` powstaje wiersz ze statusem `SENT`; w logu jest linia
+   `mail purpose=... status=SENT` (log zawiera tylko domenę odbiorcy);
+** kody błędów w kolumnie błędu: `PERMISSION_DENIED` lub `HTTP_403` = brak delegacji `gmail.send` albo zła skrzynka,
+   `TOKEN_FAILED` = zły klucz lub konto nie ma delegacji, `RESOURCE_EXHAUSTED` lub `HTTP_429` = limit Gmaila,
+   `UNREACHABLE` = brak połączenia.
+. Powrót: `provider: graph` (wymaga zachowanych sekretów Entra) albo `enabled: false`.
+
+=== B. Katalog Google: tylko odczyt
+
+. `panel.google.directory.enabled: true`, `writeEnabled: false`.
+. Sprawdzenie: log bez `TOKEN_FAILED`/`NOT_CONFIGURED` przy pierwszym odczycie; `403`/`FORBIDDEN` = brakuje zakresów
+  w delegacji albo `delegatedAdmin` nie ma uprawnień.
+. Powrót: `enabled: false`.
+
+=== C. Synchronizacja grup: tylko raport
+
+. `panel.google.groupSync.enabled: true`, `dryRun: true` (domyślnie), `removalsEnabled: false`.
+. Sprawdzenie: w logu liczby dodań i usunięć na grupę (adresy grup, bez adresów osób); nic nie jest zmieniane.
+. Zapis (dodawanie do grup) włączasz dopiero po przejrzeniu raportu: `dryRun: false` *i* `directory.writeEnabled: true`;
+  usuwanie osobno (`removalsEnabled`). To nie jest częścią przełączenia logowania.
+
+=== D. Logowanie Google (ostatni krok)
+
+. Przed zmianą: kroki 0 i 1 zrobione, adresy `domain_email` zgodne z Google, a osoba wykonująca przełączenie *zna drogę
+  powrotu* (sekcja 7) i ma otwarte okno na `helm rollback`.
+. Ustaw `panel.identity.provider: google` i wykonaj `helm upgrade`. Zmienia się jednocześnie panel-web i panel-api
+  (ta sama zmienna `PANEL_IDENTITY_PROVIDER`).
+. Skutki: aplikacja Teams/SSO Entra przestaje być rejestrowana; sesje założone pod `entra` nie są honorowane (wszyscy logują
+  się ponownie).
+. Sprawdzenie, w tej kolejności:
+.. `GET https://dev.panel.mlodzirazem.org/api/auth/providers` zwraca providera `google`;
+.. zaloguj się swoim kontem w oknie prywatnym: zalogowanie, strona Start, `/panel`;
+.. w bazie `member_identities` powstał wiersz `provider=GOOGLE` z `linked_via=DOMAIN_EMAIL` (lub `ALIAS`) i
+   `hosted_domain=mlodzirazem.org`;
+.. konto spoza domeny (zwykłe @gmail.com) jest odrzucone;
+.. drugi administrator loguje się niezależnie (jeden zalogowany to za mało, żeby uznać przełączenie za udane).
+. Znane ryzyka pierwszego logowania (z `plan.adoc`): rozmiar ciasteczka z tokenem ID, równość `sub` z `id` katalogu;
+  pierwsze żądanie po zalogowaniu wymaga jeszcze ważnego tokenu ID (ok. godziny).
+
+=== E. Chat i kalendarz (później, osobno)
+
+`PANEL_COMMUNITY_CHAT_MODE` i `PANEL_COMMUNITY_CALENDAR_MODE` (`disabled` | `demo` | `google`), wg `kawiarnia.adoc`.
+Wymaga pliku klucza (patrz uwaga w kroku 2) i skonfigurowanej aplikacji Chat.
+
+== 6. Szybka lista kontrolna po przełączeniu
+
+* [ ] Mail: wiersz `SENT` w `mail_deliveries`.
+* [ ] Logowanie: co najmniej dwóch administratorów zalogowanych kontem Google.
+* [ ] Odrzucenie konta spoza domeny.
+* [ ] Brak błędów `TOKEN_FAILED` w logu panel-api.
+* [ ] Sekrety Entra nadal w values (do czasu decyzji o definitywnym wygaszeniu M365).
+
+== 7. Powrót do Entra
+
+Entra jest tylko uśpiona, nie usunięta; migracja `0.0.36` niczego nie przepisała, a tożsamości `ENTRA` i `GOOGLE` mogą
+współistnieć, więc powrót nie wymaga zmian w danych.
+
+. W values: `panel.identity.provider: entra`, `panel.mail.provider: graph` (jeśli poczta była przełączona).
+. `helm upgrade` (albo `helm rollback` do ostatniej rewizji sprzed przełączenia).
+. Sesje założone pod `google` nie są honorowane pod `entra`; ludzie logują się ponownie.
+. Wymaga *działającego* tenanta M365 i nienaruszonych sekretów Entra w values. Jeśli subskrypcja M365 wygaśnie przed końcem
+  przełączenia, ta droga nie istnieje; dlatego nie kasuj sekretów Entra i nie wygaszaj tenanta w trakcie okna.
+
+== 8. Ścieżka awaryjna logowania administratora (break-glass): jej nie ma
+
+Sprawdzone w kodzie (`services/panel-web/auth/authOptions.ts`, `services/panel-web/auth/devLogin.ts`,
+`GroupSyncProperties`):
+
+* W trybie `google` zarejestrowany jest wyłącznie provider Google. Provider Entra i Teams SSO są uśpione (nie zarejestrowane),
+  więc nie służą jako zapasowe wejście. Jedynym innym providerem jest `dev-login`, ale istnieje tylko poza produkcją
+  (non-production); na stage z `NODE_ENV=production` go nie ma i nie wolno go włączać.
+* `panel.identity.google.allow-unverified-email-link` istnieje tylko dla developmentu; API nie wstaje z nim bez profilu `dev`.
+* „break-glass” w kodzie to wyłącznie `ignored-members` synchronizacji grup (adresy, których sync nigdy nie dodaje ani nie
+  usuwa). To nie jest wejście do Panelu.
+
+Ryzyko: jeśli logowanie Google jest źle skonfigurowane (zły redirect URI, zły `clientSecret`, zła `workspaceDomain`) albo
+administrator ma `domain_email` niezgodny z adresem Google, *nikt nie wejdzie do Panelu*, także administrator potrzebny do
+naprawy w samym Panelu. Podobnie utrata dostępu administratora do własnego konta Google (passkey) blokuje go w Panelu; Panel
+nie zna innej metody.
+
+Co to oznacza w praktyce i jak ograniczyć:
+
+. Naprawa idzie przez wdrożenie (`helm upgrade`/`rollback` z VPS), nie przez Panel. To jest właściwa droga awaryjna, więc
+  *właściciel musi mieć dostęp SSH i helm do stage*, a sekrety Entra w values muszą zostać.
+. Przed krokiem 5.D sprawdź dopasowanie `domain_email` administratorów zapytaniem do bazy (bez wypisywania danych osobowych
+  poza liczbą), a pierwsze logowanie wykonaj przy gotowym `helm rollback`.
+. Zalecenie (nie zaimplementowane w tej paczce, decyzja właściciela): osobny administrator z kontem Google poza
+  codziennym użyciem (konto „szklanej szyby”) przypisany do członka z uprawnieniami administratora w Panelu i wpisany jako
+  `domain_email`; hasło lub klucz w sejfie, wyłączone z polityk wymuszających passkey tam, gdzie to dopuszczalne.
+  Alternatywa wymagająca kodu: awaryjny provider jednorazowego linku wydawanego z wiersza w bazie; poza zakresem tej paczki.

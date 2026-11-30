@@ -41,7 +41,7 @@ class GraphMailSenderTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-    private final GraphMailSender sender = new GraphMailSender(new FixedToken("tok"), builder.build());
+    private final GraphMailSender sender = new GraphMailSender(new FixedToken("tok", true), builder.build());
 
     private static final MailMessage MESSAGE = new MailMessage(
         "candidate@example.org", "Your declaration", "Open https://example.org/x/secret-token", "test-purpose", "case:1");
@@ -60,7 +60,7 @@ class GraphMailSenderTest {
               .andExpect(jsonPath("$.saveToSentItems").value(false))
               .andRespond(withStatus(HttpStatus.ACCEPTED));
 
-        GraphMailSender.Result result = sender.send("panel@mlodzirazem.org", MESSAGE);
+        MailTransport.Result result = sender.send("panel@mlodzirazem.org", MESSAGE);
 
         assertThat(result.sent()).isTrue();
         assertThat(result.errorCode()).isNull();
@@ -94,7 +94,7 @@ class GraphMailSenderTest {
               .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
                   .body("{\"error\":{\"code\":\"ErrorAccessDenied\",\"message\":\"Access is denied.\"}}"));
 
-        GraphMailSender.Result result = sender.send("panel@mlodzirazem.org", MESSAGE);
+        MailTransport.Result result = sender.send("panel@mlodzirazem.org", MESSAGE);
 
         assertThat(result.sent()).isFalse();
         assertThat(result.errorCode()).isEqualTo("ErrorAccessDenied");
@@ -105,9 +105,9 @@ class GraphMailSenderTest {
         server.expect(requestTo(SEND_URL))
               .andRespond(withStatus(HttpStatus.BAD_GATEWAY).contentType(MediaType.TEXT_PLAIN).body("upstream down"));
 
-        GraphMailSender.Result result = sender.send("panel@mlodzirazem.org", MESSAGE);
+        MailTransport.Result result = sender.send("panel@mlodzirazem.org", MESSAGE);
 
-        assertThat(result).isEqualTo(new GraphMailSender.Result(false, "HTTP_502"));
+        assertThat(result).isEqualTo(new MailTransport.Result(false, "HTTP_502"));
     }
 
     @Test
@@ -121,9 +121,9 @@ class GraphMailSenderTest {
 
     @Test
     void reportsTokenFailureWithoutThrowing() {
-        GraphMailSender failing = new GraphMailSender(new FixedToken(null), builder.build());
+        GraphMailSender failing = new GraphMailSender(new FixedToken(null, true), builder.build());
 
-        assertThat(failing.send("panel@mlodzirazem.org", MESSAGE)).isEqualTo(new GraphMailSender.Result(false, "TOKEN_FAILED"));
+        assertThat(failing.send("panel@mlodzirazem.org", MESSAGE)).isEqualTo(new MailTransport.Result(false, "TOKEN_FAILED"));
         server.verify();
     }
 
@@ -136,10 +136,10 @@ class GraphMailSenderTest {
             .doesNotContain("example.org");
     }
 
-    record FixedToken(String value) implements GraphAppToken {
+    record FixedToken(String value, boolean ready) implements GraphAppToken {
         @Override
         public boolean configured() {
-            return true;
+            return ready;
         }
 
         @Override
