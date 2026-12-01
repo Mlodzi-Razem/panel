@@ -20,7 +20,7 @@ jobs:
           architecture: x64
           cache: maven
       - name: Run the Maven verify phase
-        run: mvn --batch-mode --update-snapshots --also-make --also-make-dependents clean install
+        run: mvn --batch-mode --no-transfer-progress -Dmaven.test.redirectTestOutputToFile=true --update-snapshots --also-make --also-make-dependents clean install
 ---
 name: Build and test panel-api
 on:

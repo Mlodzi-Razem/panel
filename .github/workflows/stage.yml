@@ -93,10 +93,23 @@ jobs:
           diff -u <(runtime services/panel-api/Dockerfile) <(runtime services/panel-api/Dockerfile.prebuilt)
       - name: Maven verify (panel-api with upstream modules)
         run: >-
-          mvn --batch-mode --update-snapshots
+          mvn --batch-mode --no-transfer-progress --update-snapshots
           -Daether.connector.http.retryHandler.count=6
           -Daether.connector.http.retryHandler.interval=10000
+          -Dmaven.test.redirectTestOutputToFile=true
           -pl services/panel-api -am verify
+      # Test output goes to files (redirectTestOutputToFile) so the job log keeps only the Maven summary; on a failure
+      # the reports with each test's output are kept here for a week.
+      - name: Keep the test reports of a failed verify
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: panel-api-test-reports
+          path: |
+            services/*/target/surefire-reports/
+            services/*/target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Digest of the verified jar
         if: github.event_name == 'push'
         run: sha256sum services/panel-api/target/panel-api-*.jar
