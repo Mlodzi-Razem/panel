@@ -1,0 +1,20 @@
+{{- $b := .Values.panel.belenios | default dict -}}
+{{- if $b.enabled -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: panel-belenios-data
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "belenios.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with $b.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $b.sizeGigabytes | default 5 }}Gi
+{{- end -}}

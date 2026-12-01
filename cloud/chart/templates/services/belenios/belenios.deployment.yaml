@@ -1,0 +1,167 @@
+{{- $b := .Values.panel.belenios | default dict -}}
+{{- if $b.enabled -}}
+{{- $dataPath := "/var/belenios" -}}
+{{- $server := $b.server | default dict -}}
+{{- $admin := $b.admin | default dict -}}
+{{- $res := $b.replicaResources | default dict -}}
+{{- $host := required "panel.belenios.host is required when panel.belenios.enabled" $b.host -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: panel-belenios
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "belenios.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{ include "belenios.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ include "belenios.labels" . | nindent 8 }}
+      namespace: {{ .Release.Namespace }}
+      name: panel-belenios
+    spec:
+      hostname: {{ .Release.Namespace }}-panel-belenios
+      {{- with $b.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ tpl . $ | quote }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+        runAsGroup: 10002
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: panel-belenios-data
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+      initContainers:
+        - name: data-permissions
+          image: {{ tpl $b.image . }}
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "chown 10002:10002 {{ $dataPath }} && chmod 700 {{ $dataPath }}"]
+          volumeMounts:
+            - mountPath: {{ $dataPath }}
+              name: data
+          resources:
+            limits:
+              memory: 64Mi
+            requests:
+              cpu: 10m
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "FOWNER"]
+      containers:
+        - name: belenios
+          image: {{ tpl $b.image . }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+              name: http
+              protocol: TCP
+          volumeMounts:
+            - mountPath: {{ $dataPath }}
+              name: data
+            - mountPath: /run/belenios
+              name: run
+            - mountPath: /tmp
+              name: tmp
+          resources:
+            limits:
+              memory: {{ $res.maximumMemoryMb | default 768 }}Mi
+            requests:
+              cpu: {{ $res.requestedCpuCores | default 0.25 }}
+          env:
+            - name: BELENIOS_PUBLIC_URL
+              value: {{ print "https://" $host | quote }}
+            - name: BELENIOS_HOST
+              value: {{ $host | quote }}
+            - name: BELENIOS_ADMIN_USERNAME
+              value: {{ $admin.username | default "panel" | quote }}
+            - name: BELENIOS_ADMIN_EMAIL
+              value: {{ required "panel.belenios.admin.email is required when panel.belenios.enabled" $admin.email | quote }}
+            - name: BELENIOS_SERVER_MAIL
+              value: {{ required "panel.belenios.server.mail is required when panel.belenios.enabled" $server.mail | quote }}
+            {{- if $server.returnPath }}
+            - name: BELENIOS_RETURN_PATH
+              value: {{ $server.returnPath | quote }}
+            {{- end }}
+            {{- if $server.name }}
+            - name: BELENIOS_SERVER_NAME
+              value: {{ $server.name | quote }}
+            {{- end }}
+            - name: BELENIOS_ENCODE_RECIPIENT
+              value: {{ $server.encodeRecipient | default false | quote }}
+            {{- if $b.tosUri }}
+            - name: BELENIOS_TOS_URI
+              value: {{ $b.tosUri | quote }}
+            {{- end }}
+            - name: BELENIOS_SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: panel-belenios
+                  key: smtp-host
+            - name: BELENIOS_SMTP_PORT
+              value: {{ .Values.panel.secrets.smtp.port | default 587 | quote }}
+            - name: BELENIOS_SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: panel-belenios
+                  key: smtp-user
+            - name: BELENIOS_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: panel-belenios
+                  key: smtp-password
+            - name: BELENIOS_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: panel-belenios
+                  key: admin-password
+            - name: BELENIOS_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: panel-belenios
+                  key: oidc-client-id
+            - name: BELENIOS_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: panel-belenios
+                  key: oidc-client-secret
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8001
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8001
+            periodSeconds: 20
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8001
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+{{- end -}}

@@ -1,0 +1,54 @@
+{{- $b := .Values.panel.belenios | default dict -}}
+{{- if and .Values.panel.gateway.install $b.enabled -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: panel-belenios-httproute
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "gateway.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: panel-gateway
+      namespace: {{ .Release.Namespace }}
+      sectionName: panel-web
+  hostnames:
+    - {{ required "panel.belenios.host is required when panel.belenios.enabled" $b.host | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/login
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /
+            statusCode: 302
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Strict-Transport-Security
+                value: max-age=31536000; includeSubDomains
+              - name: Content-Security-Policy
+                value: "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data:;"
+              - name: X-Frame-Options
+                value: DENY
+              - name: X-Content-Type-Options
+                value: nosniff
+              - name: Referrer-Policy
+                value: no-referrer
+      backendRefs:
+        - name: panel-belenios
+          port: 8001
+          group: ""
+          kind: Service
+          namespace: {{ .Release.Namespace }}
+{{- end -}}

@@ -1,5 +1,10 @@
 {{- if .Values.panel.gateway.install -}}
 {{- $issuer := default "origin-ca" (dig "tls" "issuer" "" .Values.panel.gateway) -}}
+{{- $belenios := .Values.panel.belenios | default dict -}}
+{{- $dnsNames := tpl (.Values.panel.gateway.domains | toJson) . | fromJsonArray -}}
+{{- if $belenios.enabled -}}
+{{- $dnsNames = append $dnsNames (required "panel.belenios.host is required when panel.belenios.enabled" $belenios.host) -}}
+{{- end -}}
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -23,5 +28,5 @@ spec:
   renewBefore: 24h
   {{- end }}
   secretName: panel-ssl-cert
-  dnsNames: {{ tpl (.Values.panel.gateway.domains | toJson) . }}
+  dnsNames: {{ $dnsNames | toJson }}
 {{- end -}}

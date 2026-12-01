@@ -30,6 +30,21 @@ panel:
   chatEvents:
     enabled: true
     audience: '59865501255'
+  belenios:
+    enabled: false
+    image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
+    imagePullSecret: ghcr-pull
+    host: wybory.dev.panel.mlodzirazem.org
+    storageClassName: microk8s-hostpath
+    sizeGigabytes: 5
+    admin:
+      username: panel
+      email: panel-belenios@mlodzirazem.org
+    server:
+      mail: wybory@mlodzirazem.org
+      returnPath: wybory@mlodzirazem.org
+      name: Młodzi Razem - wybory
+      encodeRecipient: false
   jaeger:
     enabled: false
     gateway:
