@@ -184,7 +184,42 @@ const PanelGoogle = z.object({
         // //iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
         audience: z.string().regex(/^(\/\/iam\.googleapis\.com\/projects\/[0-9]+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+)?$/),
     }).optional(),
+    // Mirror of the member's business card in Google (organizations.title, department, district building). Off by
+    // default; dryRun logs the differences only. Writes also need directory.writeEnabled.
+    profileSync: z.object({
+        enabled: z.boolean(),
+        dryRun: z.boolean(),
+    }).optional(),
 });
+
+const HourMinute = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
+
+// Activity notifications (docs/adoc/google-workspace/notifications.adoc). The Panel bell is always on; Chat and
+// e-mail are off until the Google side is configured. dryRun logs what would be sent and sends nothing.
+const PanelNotifications = z.object({
+    dryRun: z.boolean(),
+    retentionDays: z.number().int().min(1),
+    chat: z.object({
+        enabled: z.boolean(),
+        quietFrom: HourMinute,
+        quietTo: HourMinute,
+    }),
+    mail: z.object({
+        enabled: z.boolean(),
+        digestAt: HourMinute,
+    }),
+    // The weekly fee summary of a district for the ZO.
+    summary: z.object({
+        enabled: z.boolean(),
+    }),
+});
+
+// The HTTP endpoint of the Panel MR Chat app (POST /chat/events). When enabled the gateway routes exactly that path to
+// panel-api and audience (the "Authentication audience" of the Chat app) is required.
+const PanelChatEvents = z.object({
+    enabled: z.boolean(),
+    audience: z.string(),
+}).refine(v => !v.enabled || v.audience.trim() !== "", {message: "panel.chatEvents.audience is required when enabled"});
 
 const PanelFees = z.object({
     // The association's account shown to members; empty until it is filled in for the installation.
@@ -312,6 +347,8 @@ const PanelValues = z.object({
         mail: PanelMail.optional(),
         identity: PanelIdentity.optional(),
         google: PanelGoogle.optional(),
+        notifications: PanelNotifications.optional(),
+        chatEvents: PanelChatEvents.optional(),
         fees: PanelFees.optional(),
         web: PanelWeb,
         gateway: Gateway,

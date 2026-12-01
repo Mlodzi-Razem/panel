@@ -174,6 +174,39 @@ spec:
               value: {{ .groupSync.dryRun | quote }}
             - name: PANEL_GOOGLE_GROUP_SYNC_REMOVALS_ENABLED
               value: {{ .groupSync.removalsEnabled | quote }}
+            {{- with .profileSync }}
+            - name: PANEL_GOOGLE_PROFILE_SYNC_ENABLED
+              value: {{ .enabled | quote }}
+            - name: PANEL_GOOGLE_PROFILE_SYNC_DRY_RUN
+              value: {{ .dryRun | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.panel.notifications }}
+            # activity notifications: the Panel bell is always on; Chat and e-mail only when enabled here
+            - name: PANEL_NOTIFICATIONS_DRY_RUN
+              value: {{ .dryRun | quote }}
+            - name: PANEL_NOTIFICATIONS_RETENTION_DAYS
+              value: {{ .retentionDays | toString | quote }}
+            - name: PANEL_NOTIFICATIONS_CHAT_ENABLED
+              value: {{ .chat.enabled | quote }}
+            - name: PANEL_NOTIFICATIONS_CHAT_QUIET_FROM
+              value: {{ .chat.quietFrom | quote }}
+            - name: PANEL_NOTIFICATIONS_CHAT_QUIET_TO
+              value: {{ .chat.quietTo | quote }}
+            - name: PANEL_NOTIFICATIONS_MAIL_ENABLED
+              value: {{ .mail.enabled | quote }}
+            - name: PANEL_NOTIFICATIONS_MAIL_DIGEST_AT
+              value: {{ .mail.digestAt | quote }}
+            - name: PANEL_NOTIFICATIONS_SUMMARY_ENABLED
+              value: {{ .summary.enabled | quote }}
+            {{- end }}
+            {{- with .Values.panel.chatEvents }}
+            - name: PANEL_CHAT_EVENTS_ENABLED
+              value: {{ .enabled | quote }}
+            {{- if .enabled }}
+            - name: PANEL_CHAT_EVENTS_AUDIENCE
+              value: {{ required "panel.chatEvents.audience is required when the Chat app endpoint is enabled" .audience | quote }}
+            {{- end }}
             {{- end }}
             {{- if $wifEnabled }}
             - name: PANEL_GOOGLE_WORKLOAD_IDENTITY_ENABLED

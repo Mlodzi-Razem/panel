@@ -45,6 +45,10 @@ panel:
       enabled: ${PANEL_GOOGLE_GROUP_SYNC_ENABLED:false}
       dry-run: ${PANEL_GOOGLE_GROUP_SYNC_DRY_RUN:true}
       removals-enabled: ${PANEL_GOOGLE_GROUP_SYNC_REMOVALS_ENABLED:false}
+    # Business card mirror (docs/adoc/google-workspace/profile-sync.adoc): off, and dry-run first when switched on
+    profile-sync:
+      enabled: ${PANEL_GOOGLE_PROFILE_SYNC_ENABLED:false}
+      dry-run: ${PANEL_GOOGLE_PROFILE_SYNC_DRY_RUN:true}
   api:
     recruitment:
       declaration:
