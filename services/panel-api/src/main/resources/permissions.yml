@@ -6,6 +6,7 @@ groups:
   - { code: ORGANS,        pl: "Organy",        en: "Organs" }
   - { code: DIRECTORY,     pl: "Katalog Google", en: "Google directory" }
   - { code: ADMINISTRATION, pl: "Administracja", en: "Administration" }
+  - { code: ELECTIONS,     pl: "Wybory",        en: "Elections" }
 
 permissions:
   - code: CONTACT_PERSONAL_DATA_READ
@@ -151,4 +152,31 @@ permissions:
       pl: "Tworzy rodzaje organów i funkcje oraz ustawia w matrycy, kto co może. Dla zespołu IT."
       en: "Creates organ kinds and functions and sets in the matrix who can do what. For the IT team."
     scopes: [GLOBAL]
+    sensitive: true
+  - code: ELECTIONS_READ
+    short: elections.read
+    group: ELECTIONS
+    name: { pl: "Wybory - podgląd", en: "Elections - view" }
+    description:
+      pl: "Widzi wybory, ich harmonogram, pytania, zgłoszenia kandydatów i przebieg."
+      en: "Can see elections, their schedule, questions, candidacies and course."
+    scopes: [BODY, GLOBAL]
+    sensitive: false
+  - code: ELECTIONS_MANAGE
+    short: elections.manage
+    group: ELECTIONS
+    name: { pl: "Wybory - prowadzenie", en: "Elections - run" }
+    description:
+      pl: "Przygotowuje wybory, ustawia harmonogram, pytania i skład komisji oraz weryfikuje zgłoszenia kandydatów."
+      en: "Prepares elections, sets the schedule, questions and commission members and verifies candidacies."
+    scopes: [BODY, GLOBAL]
+    sensitive: true
+  - code: ELECTIONS_TRUSTEE
+    short: elections.trustee
+    group: ELECTIONS
+    name: { pl: "Wybory - zaufana osoba komisji", en: "Elections - commission trustee" }
+    description:
+      pl: "Wykonuje czynności powiernika kluczy i wydawcy poświadczeń w wyborach swojej komisji."
+      en: "Performs the actions of a key trustee and credential authority in the elections of the own commission."
+    scopes: [BODY, GLOBAL]
     sensitive: true

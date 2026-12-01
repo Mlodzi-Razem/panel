@@ -207,6 +207,35 @@ const PanelChatEvents = z.object({
     .refine(v => !v.enabled || v.audience.trim() !== "", {message: "panel.chatEvents.audience is required when enabled"})
     .refine(v => !(v.enabled && v.mode === "ADDON") || v.endpointUrl.trim() !== "", {message: "panel.chatEvents.endpointUrl is required when enabled in ADDON mode"});
 
+const PanelBelenios = z.object({
+    enabled: z.boolean(),
+    image: z.string(),
+    imagePullSecret: z.string(),
+    host: z.string(),
+    storageClassName: z.string(),
+    sizeGigabytes: z.number().int().min(1),
+    tosUri: z.string(),
+    admin: z.object({
+        username: z.string().regex(/^[A-Za-z0-9._@+-]+$/),
+        email: z.string(),
+    }),
+    server: z.object({
+        mail: z.string(),
+        returnPath: z.string(),
+        name: z.string(),
+        encodeRecipient: z.boolean(),
+    }),
+    replicaResources: z.object({
+        maximumMemoryMb: z.number().int().min(256),
+        requestedCpuCores: z.number().min(0.01),
+    }),
+    networkPolicy: z.object({
+        enabled: z.boolean(),
+    }),
+}).refine(v => !v.enabled || (v.host.trim() !== "" && v.admin.email.trim() !== "" && v.server.mail.trim() !== ""), {
+    message: "panel.belenios.host, panel.belenios.admin.email and panel.belenios.server.mail are required when enabled",
+});
+
 const PanelFees = z.object({
     bankAccount: z.string(),
     recipientName: z.string(),
@@ -303,6 +332,11 @@ const Secrets = z.object({
         clientCertificate: z.string(),
         clientCertificateKey: z.string(),
     }).optional(),
+    belenios: z.object({
+        adminPassword: z.string(),
+        oidcClientId: z.string(),
+        oidcClientSecret: z.string(),
+    }).optional(),
     googleDirectory: z.object({
         serviceAccountEmail: z.string(),
         privateKey: z.string(),
@@ -329,6 +363,7 @@ const PanelValues = z.object({
         notifications: PanelNotifications.optional(),
         chatEvents: PanelChatEvents.optional(),
         fees: PanelFees.optional(),
+        belenios: PanelBelenios.optional(),
         web: PanelWeb,
         gateway: Gateway,
         secrets: Secrets,

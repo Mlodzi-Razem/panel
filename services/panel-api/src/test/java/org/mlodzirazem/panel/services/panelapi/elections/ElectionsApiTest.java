@@ -1,0 +1,259 @@
+/*
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package org.mlodzirazem.panel.services.panelapi.elections;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mlodzirazem.panel.services.panelapi.api.v1.ApiTestSupport;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ElectionsApiTest extends ApiTestSupport {
+    @Autowired
+    ElectionService elections;
+
+    TBody kkw;
+    TMember chair;
+    TMember vice;
+    TMember secretary;
+    TMember plain;
+    TMember kandydat;
+
+    @BeforeEach
+    void setUp() {
+        kkw = body("electoral-commission");
+        chair = linked(newMember("Cezary", "Przewodniczacy", "mazowieckie"));
+        grant(chair, kkw, "CHAIR");
+        vice = linked(newMember("Wiktor", "Zastepca", "mazowieckie"));
+        grant(vice, kkw, "VICE_CHAIR");
+        secretary = linked(newMember("Sylwia", "Sekretarz", "mazowieckie"));
+        grant(secretary, kkw, "SECRETARY");
+        plain = linked(newMember("Pat", "Plain", "slaskie"));
+        kandydat = linked(newMember("Kamil", "Kandydat", "mazowieckie"));
+
+        long chairType = memberType(BodyKind.ELECTORAL_COMMISSION, "CHAIR").getId();
+        long viceType = memberType(BodyKind.ELECTORAL_COMMISSION, "VICE_CHAIR").getId();
+        jdbc.update("INSERT INTO body_function_grants (member_type_id, permission_type, scope)"
+            + " VALUES (?, 'ELECTIONS_MANAGE', 'BODY'), (?, 'ELECTIONS_READ', 'BODY'), (?, 'ELECTIONS_READ', 'BODY')",
+            chairType, chairType, viceType);
+    }
+
+    @AfterEach
+    void cleanElections() {
+        jdbc.execute("TRUNCATE TABLE elections CASCADE");
+        jdbc.execute("DELETE FROM body_function_grants WHERE permission_type::text LIKE 'ELECTIONS%'");
+    }
+
+    private Map<String, Object> creation() {
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("title", "Wybory do ZO Mazowieckiego");
+        request.put("kind", "BODY");
+        request.put("kkwBodyId", kkw.getId());
+        request.put("decisionReference", "KKW/1/2026");
+
+        return request;
+    }
+
+    private long create() {
+        Res created = post(chair, "/elections", creation());
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+
+        return created.body().path("id").asLong();
+    }
+
+    private Map<String, Object> schedule() {
+        Instant now = Instant.now();
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("nominationsOpenAt", now.minus(1, ChronoUnit.DAYS).toString());
+        request.put("nominationsCloseAt", now.plus(5, ChronoUnit.DAYS).toString());
+        request.put("verificationDeadlineAt", now.plus(10, ChronoUnit.DAYS).toString());
+        request.put("votingOpenAt", now.plus(11, ChronoUnit.DAYS).toString());
+        request.put("votingCloseAt", now.plus(18, ChronoUnit.DAYS).toString());
+        request.put("resultsAnnouncementAt", now.plus(19, ChronoUnit.DAYS).toString());
+
+        return request;
+    }
+
+    private Map<String, Object> questions() {
+        Map<String, Object> question = new LinkedHashMap<>();
+        question.put("title", "Zarzad Okregu Mazowieckiego");
+        question.put("bodyId", board("mazowieckie").getId());
+        question.put("memberTypeId", memberType(BodyKind.DISTRICT_BOARD, "MEMBER").getId());
+        question.put("seats", 3);
+        question.put("minChoices", 0);
+        question.put("maxChoices", 3);
+
+        return Map.of("questions", List.of(question));
+    }
+
+    private long prepared() {
+        long id = create();
+
+        assertThat(put(chair, "/elections/" + id + "/schedule", schedule()).status()).isEqualTo(200);
+        assertThat(put(chair, "/elections/" + id + "/questions", questions()).status()).isEqualTo(200);
+        assertThat(put(chair, "/elections/" + id + "/trustees",
+            Map.of("memberIds", List.of(chair.getId(), vice.getId(), secretary.getId()))).status()).isEqualTo(200);
+
+        return id;
+    }
+
+    private Res put(TMember as, String path, Object body) {
+        return call(org.springframework.http.HttpMethod.PUT, path, token(sub(as), as.getDomainEmail()), body);
+    }
+
+    private Res transition(TMember as, long id, String target) {
+        return post(as, "/elections/" + id + "/transitions", Map.of("target", target));
+    }
+
+    @Test
+    void theCatalogueDeclaresTheThreePermissions() {
+        assertThat(jdbc.queryForList("SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid"
+            + " WHERE t.typname = 'permission_type' AND e.enumlabel LIKE 'ELECTIONS%'", String.class))
+            .containsExactlyInAnyOrder("ELECTIONS_READ", "ELECTIONS_MANAGE", "ELECTIONS_TRUSTEE");
+    }
+
+    @Test
+    void withoutThePermissionNothingIsVisibleOrAllowed() {
+        assertThat(post(plain, "/elections", creation()).status()).isEqualTo(403);
+        assertThat(post(vice, "/elections", creation()).status()).isEqualTo(403);
+        assertThat(get(plain, "/elections").status()).isEqualTo(200);
+        assertThat(get(plain, "/elections").body()).isEmpty();
+
+        long id = create();
+
+        assertThat(get(plain, "/elections").body()).isEmpty();
+        assertThat(get(plain, "/elections/" + id).status()).isEqualTo(403);
+        assertThat(get(plain, "/elections/" + id + "/events").status()).isEqualTo(403);
+        assertThat(get(plain, "/elections/" + id + "/candidacies").status()).isEqualTo(403);
+    }
+
+    @Test
+    void theCommissionIsAScopeNotAGlobalRight() {
+        Map<String, Object> request = creation();
+        request.put("kkwBodyId", body("national-board").getId());
+
+        assertThat(post(chair, "/elections", request).status()).isEqualTo(403);
+    }
+
+    @Test
+    void aReaderSeesButCannotChange() {
+        long id = create();
+
+        assertThat(get(vice, "/elections").body()).hasSize(1);
+        Res detail = get(vice, "/elections/" + id);
+        assertThat(detail.status()).isEqualTo(200);
+        assertThat(detail.body().path("access").path("canManage").asBoolean()).isFalse();
+        assertThat(get(chair, "/elections/" + id).body().path("access").path("canManage").asBoolean()).isTrue();
+        assertThat(get(vice, "/elections/" + id + "/events").status()).isEqualTo(200);
+
+        assertThat(patch(vice, "/elections/" + id, Map.of("title", "Inny")).status()).isEqualTo(403);
+        assertThat(put(vice, "/elections/" + id + "/schedule", schedule()).status()).isEqualTo(403);
+        assertThat(put(vice, "/elections/" + id + "/questions", questions()).status()).isEqualTo(403);
+        assertThat(put(vice, "/elections/" + id + "/trustees", Map.of("memberIds", List.of(1, 2, 3))).status())
+            .isEqualTo(403);
+        assertThat(transition(vice, id, "NOMINATIONS_OPEN").status()).isEqualTo(403);
+    }
+
+    @Test
+    void theManagerPreparesTheElectionAndErrorsHaveStableCodes() {
+        long id = create();
+
+        Res patched = patch(chair, "/elections/" + id, Map.of("title", "Wybory uzupelniajace"));
+        assertThat(patched.status()).isEqualTo(200);
+        assertThat(patched.body().path("title").asString()).isEqualTo("Wybory uzupelniajace");
+
+        Res early = transition(chair, id, "NOMINATIONS_OPEN");
+        assertThat(early.status()).isEqualTo(422);
+        assertThat(early.code()).isEqualTo("SCHEDULE_INCOMPLETE");
+
+        Map<String, Object> reversed = schedule();
+        reversed.put("votingCloseAt", Instant.now().minus(3, ChronoUnit.DAYS).toString());
+        Res badSchedule = put(chair, "/elections/" + id + "/schedule", reversed);
+        assertThat(badSchedule.status()).isEqualTo(422);
+        assertThat(badSchedule.code()).isEqualTo("SCHEDULE_ORDER_INVALID");
+
+        Res twoTrustees = put(chair, "/elections/" + id + "/trustees",
+            Map.of("memberIds", List.of(chair.getId(), vice.getId())));
+        assertThat(twoTrustees.status()).isEqualTo(422);
+        assertThat(twoTrustees.code()).isEqualTo("TRUSTEES_COUNT_INVALID");
+
+        Res notAMember = put(chair, "/elections/" + id + "/trustees",
+            Map.of("memberIds", List.of(chair.getId(), vice.getId(), plain.getId())));
+        assertThat(notAMember.status()).isEqualTo(422);
+        assertThat(notAMember.code()).isEqualTo("TRUSTEE_NOT_COMMISSION_MEMBER");
+
+        Res missingKind = post(chair, "/elections", Map.of("kkwBodyId", kkw.getId()));
+        assertThat(missingKind.status()).isEqualTo(400);
+
+        assertThat(get(chair, "/elections/999999").status()).isEqualTo(404);
+    }
+
+    @Test
+    void theFullFlowRunsThroughTheApi() {
+        long id = prepared();
+
+        Res opened = transition(chair, id, "NOMINATIONS_OPEN");
+        assertThat(opened.status()).isEqualTo(200);
+        assertThat(opened.body().path("state").asString()).isEqualTo("NOMINATIONS_OPEN");
+
+        long question = elections.questions(id).getFirst().id();
+        Res submitted = post(plain, "/elections/" + id + "/candidacies",
+            Map.of("questionId", question, "candidateMemberId", kandydat.getId()));
+        assertThat(submitted.status()).as(submitted.body().toString()).isEqualTo(201);
+        long candidacy = submitted.body().path("id").asLong();
+
+        Res commissionCandidate = post(plain, "/elections/" + id + "/candidacies",
+            Map.of("questionId", question, "candidateMemberId", chair.getId()));
+        assertThat(commissionCandidate.status()).isEqualTo(422);
+        assertThat(commissionCandidate.code()).isEqualTo("CANDIDATE_IS_COMMISSION_MEMBER");
+
+        assertThat(post(plain, "/elections/" + id + "/candidacies/" + candidacy + "/consent", Map.of()).status())
+            .isEqualTo(403);
+        assertThat(post(kandydat, "/elections/" + id + "/candidacies/" + candidacy + "/consent", Map.of()).status())
+            .isEqualTo(200);
+
+        assertThat(transition(chair, id, "VERIFICATION").status()).isEqualTo(200);
+
+        Map<String, Object> decision = Map.of("decision", "ACCEPTED", "decisionReference", "KKW/2/2026");
+        assertThat(post(vice, "/elections/" + id + "/candidacies/" + candidacy + "/verification", decision).status())
+            .isEqualTo(403);
+        Res verified = post(chair, "/elections/" + id + "/candidacies/" + candidacy + "/verification", decision);
+        assertThat(verified.status()).isEqualTo(200);
+        assertThat(verified.body().path("decision").asString()).isEqualTo("ACCEPTED");
+        assertThat(post(chair, "/elections/" + id + "/candidacies/" + candidacy + "/verification", decision).status())
+            .isEqualTo(409);
+
+        assertThat(transition(chair, id, "READY").status()).isEqualTo(200);
+        assertThat(transition(chair, id, "VOTING").status()).isEqualTo(422);
+
+        Res events = get(vice, "/elections/" + id + "/events");
+        assertThat(events.body()).hasSizeGreaterThan(8);
+        assertThat(events.body().toString()).doesNotContain("Kamil").doesNotContain("example.org");
+        assertThat(get(vice, "/elections/" + id + "/candidacies").body()).hasSize(1);
+    }
+}

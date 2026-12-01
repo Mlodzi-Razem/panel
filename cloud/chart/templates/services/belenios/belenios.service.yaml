@@ -1,0 +1,17 @@
+{{- $b := .Values.panel.belenios | default dict -}}
+{{- if $b.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: panel-belenios
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "belenios.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8001
+      name: http
+      protocol: TCP
+  selector:
+    {{- include "belenios.labels" . | nindent 4 }}
+{{- end -}}

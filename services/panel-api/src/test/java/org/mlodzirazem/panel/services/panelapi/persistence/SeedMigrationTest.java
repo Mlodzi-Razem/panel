@@ -170,7 +170,7 @@ class SeedMigrationTest extends DomainTestSupport {
 
     @Test
     void seedsIncompatibilitiesOfArticle21() {
-        assertThat(count("SELECT COUNT(*) FROM body_template_incompatibilities")).isEqualTo(10);
+        assertThat(count("SELECT COUNT(*) FROM body_template_incompatibilities")).isEqualTo(11);
         assertThat(count("SELECT COUNT(*) FROM body_template_incompatibilities i JOIN body_templates a "
             + "ON a.id IN (i.body_template_id, i.other_body_template_id) WHERE a.kind = 'NATIONAL_COUNCIL'")).isZero();
         assertThat(count("SELECT COUNT(*) FROM body_template_incompatibilities i JOIN body_templates a "

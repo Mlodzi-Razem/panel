@@ -91,6 +91,27 @@ panel:
     audience: ''
     mode: CLASSIC
     endpointUrl: ''
+  belenios:
+    enabled: false
+    image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
+    imagePullSecret: ''
+    host: ''
+    storageClassName: ''
+    sizeGigabytes: 5
+    tosUri: ''
+    admin:
+      username: panel
+      email: ''
+    server:
+      mail: ''
+      returnPath: ''
+      name: Belenios
+      encodeRecipient: false
+    replicaResources:
+      maximumMemoryMb: 768
+      requestedCpuCores: 0.25
+    networkPolicy:
+      enabled: true
   fees:
     bankAccount: ''
     recipientName: ''
@@ -161,6 +182,10 @@ panel:
       password: '{{ fail "Missing panel.secrets.smtp.password" }}'
     cloudflare:
       apiKey: '{{ fail "Missing panel.secrets.cloudflare.apiKey" }}'
+    belenios:
+      adminPassword: ''
+      oidcClientId: ''
+      oidcClientSecret: ''
     entra:
       tenantId: ''
       clientId: ''

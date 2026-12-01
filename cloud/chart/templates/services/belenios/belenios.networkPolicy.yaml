@@ -1,0 +1,30 @@
+{{- $b := .Values.panel.belenios | default dict -}}
+{{- if and $b.enabled (dig "networkPolicy" "enabled" true $b) -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: panel-belenios
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "belenios.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      "org.mlodzirazem.panel.component": "panel-belenios"
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              "org.mlodzirazem.panel.component": "panel-api"
+      ports:
+        - protocol: TCP
+          port: 8001
+    - from:
+        - podSelector:
+            matchLabels:
+              "org.mlodzirazem.panel.component": "gateway"
+      ports:
+        - protocol: TCP
+          port: 8001
+{{- end -}}
