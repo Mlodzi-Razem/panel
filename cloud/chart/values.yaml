@@ -89,6 +89,8 @@ panel:
   chatEvents:
     enabled: false
     audience: ''
+    mode: CLASSIC
+    endpointUrl: ''
   fees:
     bankAccount: ''
     recipientName: ''

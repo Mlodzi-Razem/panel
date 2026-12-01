@@ -197,6 +197,12 @@ spec:
             {{- if .enabled }}
             - name: PANEL_CHAT_EVENTS_AUDIENCE
               value: {{ required "panel.chatEvents.audience is required when the Chat app endpoint is enabled" .audience | quote }}
+            - name: PANEL_CHAT_EVENTS_MODE
+              value: {{ .mode | default "CLASSIC" | quote }}
+            {{- if eq (.mode | default "CLASSIC") "ADDON" }}
+            - name: PANEL_CHAT_EVENTS_ENDPOINT_URL
+              value: {{ required "panel.chatEvents.endpointUrl is required in ADDON mode" .endpointUrl | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if $wifEnabled }}

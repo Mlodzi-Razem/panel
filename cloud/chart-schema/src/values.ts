@@ -201,7 +201,11 @@ const PanelNotifications = z.object({
 const PanelChatEvents = z.object({
     enabled: z.boolean(),
     audience: z.string(),
-}).refine(v => !v.enabled || v.audience.trim() !== "", {message: "panel.chatEvents.audience is required when enabled"});
+    mode: z.enum(["CLASSIC", "ADDON"]).default("CLASSIC"),
+    endpointUrl: z.string().default(""),
+})
+    .refine(v => !v.enabled || v.audience.trim() !== "", {message: "panel.chatEvents.audience is required when enabled"})
+    .refine(v => !(v.enabled && v.mode === "ADDON") || v.endpointUrl.trim() !== "", {message: "panel.chatEvents.endpointUrl is required when enabled in ADDON mode"});
 
 const PanelFees = z.object({
     bankAccount: z.string(),

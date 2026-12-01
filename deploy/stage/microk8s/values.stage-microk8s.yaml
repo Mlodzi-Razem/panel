@@ -30,6 +30,8 @@ panel:
   chatEvents:
     enabled: true
     audience: '59865501255'
+    mode: ADDON
+    endpointUrl: 'https://dev.panel.mlodzirazem.org/chat/events'
   jaeger:
     enabled: false
     gateway:
