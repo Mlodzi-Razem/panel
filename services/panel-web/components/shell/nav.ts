@@ -15,13 +15,14 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-export type NavIcon = 'start' | 'community' | 'dashboard' | 'profile' | 'members' | 'requests' | 'ending' | 'bodies' | 'fees' | 'recruitment' | 'settings';
+export type NavIcon = 'start' | 'community' | 'dashboard' | 'profile' | 'members' | 'requests' | 'ending' | 'bodies' | 'fees' | 'recruitment' | 'settings' | 'mail';
 
 export type NavItem = {
     href: string;
     labelKey: string;
     icon: NavIcon;
     badge?: number;
+    live?: 'mail';
 };
 
 export type NavGroup = {
