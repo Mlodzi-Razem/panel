@@ -380,7 +380,7 @@ class CockpitApiTest extends ApiTestSupport {
 
     @Test
     void theCatalogListsWidgetsRangesAndCategories() {
-        Res res = get(coordinator, "/finance/cockpit/catalog");
+        Res res = get(treasurer, "/finance/cockpit/catalog");
 
         assertThat(res.status()).isEqualTo(200);
         assertThat(texts(res.body().path("widgets"), "type")).containsExactly("stat", "timeseries", "byCategory",
@@ -388,6 +388,25 @@ class CockpitApiTest extends ApiTestSupport {
         assertThat(res.body().path("gridColumns").asInt()).isEqualTo(12);
         assertThat(texts(res.body().path("categories"), "code")).contains("SKLADKA", "BIURO");
         assertThat(res.body().path("ranges").size()).isEqualTo(7);
+    }
+
+    @Test
+    void aDistrictReaderGetsTheFeeWidgetsOnlyAndNoLedgerCategories() {
+        Res res = get(coordinator, "/finance/cockpit/catalog");
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(texts(res.body().path("widgets"), "type")).containsExactly("stat", "collection",
+            "arrearsByDistrict");
+        assertThat(res.body().path("categories").size()).isZero();
+        assertThat(res.body().path("ranges").size()).isEqualTo(7);
+
+        List<String> metrics = new ArrayList<>();
+        for (JsonNode param : res.body().path("widgets").get(0).path("params")) {
+            if (param.path("name").asString().equals("metric")) {
+                param.path("values").forEach(v -> metrics.add(v.asString()));
+            }
+        }
+        assertThat(metrics).containsExactly("COLLECTION_RATE", "ARREARS_AMOUNT");
     }
 
     // ---------------------------------------------------------------- dashboards
@@ -410,9 +429,31 @@ class CockpitApiTest extends ApiTestSupport {
         return res.body().path("id").asLong();
     }
 
+    private long idOf(TMember reader, String name) {
+        for (JsonNode d : get(reader, "/finance/cockpit/dashboards").body()) {
+            if (d.path("name").asString().equals(name)) {
+                return d.path("id").asLong();
+            }
+        }
+
+        throw new AssertionError("No dashboard '" + name + "' for " + reader.getDomainEmail());
+    }
+
+    /** Requests the data of every tile of a layout as the given reader. */
+    private void answersEveryTile(TMember reader, JsonNode tiles) {
+        for (JsonNode tile : tiles) {
+            StringBuilder query = new StringBuilder();
+            tile.path("params").properties().forEach(e -> query.append(query.isEmpty() ? '?' : '&')
+                                                               .append(e.getKey()).append('=')
+                                                               .append(e.getValue().asString()));
+            Res res = get(reader, "/finance/cockpit/data/" + tile.path("widget").asString() + query);
+            assertThat(res.status()).as(tile.path("id").asString() + " " + res.body()).isEqualTo(200);
+        }
+    }
+
     @Test
-    void theDefaultSharedDashboardExistsForEveryReader() {
-        for (TMember reader : List.of(treasurer, secretary, coordinator)) {
+    void theDefaultSharedDashboardExistsForEveryGlobalReader() {
+        for (TMember reader : List.of(treasurer, secretary)) {
             Res res = get(reader, "/finance/cockpit/dashboards");
             assertThat(res.status()).isEqualTo(200);
             JsonNode first = res.body().get(0);
@@ -422,11 +463,46 @@ class CockpitApiTest extends ApiTestSupport {
             assertThat(first.path("layout").size()).isZero();
         }
 
-        long id = get(coordinator, "/finance/cockpit/dashboards").body().get(0).path("id").asLong();
-        Res full = get(coordinator, "/finance/cockpit/dashboards/" + id);
+        long id = idOf(secretary, "Skarbnik ZK");
+        Res full = get(secretary, "/finance/cockpit/dashboards/" + id);
         assertThat(full.body().path("layout").size()).isEqualTo(10);
         assertThat(full.body().path("editable").asBoolean()).isFalse();
         assertThat(get(treasurer, "/finance/cockpit/dashboards/" + id).body().path("editable").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aDistrictReaderGetsTheDistrictDashboardAndNoLedgerDashboard() {
+        ledger();
+        fees();
+
+        Res list = get(coordinator, "/finance/cockpit/dashboards");
+        assertThat(texts(list.body(), "name")).containsExactly("Okręg — składki");
+        assertThat(list.body().get(0).path("shared").asBoolean()).isTrue();
+        assertThat(list.body().get(0).path("defaultDashboard").asBoolean()).isTrue();
+
+        long id = idOf(coordinator, "Okręg — składki");
+        Res full = get(coordinator, "/finance/cockpit/dashboards/" + id);
+        assertThat(full.status()).isEqualTo(200);
+        assertThat(full.body().path("defaultDashboard").asBoolean()).isTrue();
+        assertThat(full.body().path("layout").size()).isEqualTo(4);
+        answersEveryTile(coordinator, full.body().path("layout"));
+
+        assertThat(get(coordinator, "/finance/cockpit/dashboards/" + idOf(treasurer, "Skarbnik ZK")).status())
+            .isEqualTo(404);
+        assertThat(get(treasurer, "/finance/cockpit/dashboards").body().get(0).path("name").asString())
+            .isEqualTo("Skarbnik ZK");
+        assertThat(texts(get(treasurer, "/finance/cockpit/dashboards").body(), "name"))
+            .containsExactly("Skarbnik ZK", "Okręg — składki");
+    }
+
+    @Test
+    void aDistrictReaderCannotOpenOrChangeTheLedgerDashboard() {
+        long skarbnik = idOf(treasurer, "Skarbnik ZK");
+
+        assertThat(get(coordinator, "/finance/cockpit/dashboards/" + skarbnik).status()).isEqualTo(404);
+        assertThat(delete(coordinator, "/finance/cockpit/dashboards/" + skarbnik).status()).isEqualTo(404);
+        assertThat(post(coordinator, "/finance/cockpit/dashboards/" + skarbnik + "/duplicate",
+            Map.of("name", "Kopia")).status()).isEqualTo(404);
     }
 
     @Test
@@ -448,6 +524,40 @@ class CockpitApiTest extends ApiTestSupport {
         Res copy = post(treasurer, "/finance/cockpit/dashboards/" + id + "/duplicate", Map.of("name", "Kopia"));
         assertThat(copy.status()).isEqualTo(201);
         assertThat(copy.body().path("layout").size()).isEqualTo(10);
+    }
+
+    @Test
+    void aDistrictReaderSavesOnlyFeeTilesOfTheirOwnDistrict() {
+        long slaskie = district("slaskie").getId();
+        long mazowieckie = district("mazowieckie").getId();
+
+        for (Map<String, Object> ledgerTile : List.of(
+            tile("a", "stat", Map.of("metric", "BALANCE"), 0, 0, 3, 2),
+            tile("b", "stat", Map.of("metric", "NET"), 0, 0, 3, 2),
+            tile("c", "table", Map.of("dataset", "LARGEST_EXPENSES"), 0, 0, 6, 4),
+            tile("d", "documentsMissing", Map.of(), 0, 0, 6, 4),
+            tile("e", "collection", Map.of("districtId", slaskie), 0, 0, 6, 4))) {
+            Res res = post(coordinator, "/finance/cockpit/dashboards", Map.of("name", "Ksiega",
+                "layout", List.of(ledgerTile)));
+            assertThat(res.status()).isEqualTo(400);
+            assertThat(res.code()).isEqualTo("TILE_NOT_IN_SCOPE");
+        }
+
+        Res own = post(coordinator, "/finance/cockpit/dashboards", Map.of("name", "Okregowy", "layout", List.of(
+            tile("a", "stat", Map.of("metric", "COLLECTION_RATE"), 0, 0, 3, 2),
+            tile("b", "collection", Map.of("districtId", mazowieckie), 0, 2, 6, 4))));
+        assertThat(own.status()).isEqualTo(201);
+
+        long id = own.body().path("id").asLong();
+        Res changed = call(org.springframework.http.HttpMethod.PATCH, "/finance/cockpit/dashboards/" + id,
+            token(sub(coordinator), coordinator.getDomainEmail()), Map.of("layout", List.of(
+                tile("a", "stat", Map.of("metric", "BALANCE"), 0, 0, 3, 2))));
+        assertThat(changed.status()).isEqualTo(400);
+        assertThat(changed.code()).isEqualTo("TILE_NOT_IN_SCOPE");
+        assertThat(get(coordinator, "/finance/cockpit/dashboards/" + id).body().path("layout").size()).isEqualTo(2);
+
+        assertThat(post(treasurer, "/finance/cockpit/dashboards", Map.of("name", "Ksiega", "layout", List.of(
+            tile("a", "stat", Map.of("metric", "BALANCE"), 0, 0, 3, 2)))).status()).isEqualTo(201);
     }
 
     @Test
@@ -518,19 +628,19 @@ class CockpitApiTest extends ApiTestSupport {
         Res res = delete(treasurer, "/finance/cockpit/dashboards/" + id);
         assertThat(res.status()).isEqualTo(422);
         assertThat(res.code()).isEqualTo("DASHBOARD_DEFAULT_PROTECTED");
-        assertThat(delete(coordinator, "/finance/cockpit/dashboards/" + id).status()).isEqualTo(403);
+        assertThat(delete(coordinator, "/finance/cockpit/dashboards/" + id).status()).isEqualTo(404);
     }
 
     @Test
     void duplicatingGivesTheViewerAPrivateCopy() {
-        long id = get(coordinator, "/finance/cockpit/dashboards").body().get(0).path("id").asLong();
+        long id = idOf(coordinator, "Okręg — składki");
 
         Res copy = post(coordinator, "/finance/cockpit/dashboards/" + id + "/duplicate", Map.of("name", "Moja kopia"));
         assertThat(copy.status()).isEqualTo(201);
         assertThat(copy.body().path("shared").asBoolean()).isFalse();
         assertThat(copy.body().path("defaultDashboard").asBoolean()).isFalse();
         assertThat(copy.body().path("editable").asBoolean()).isTrue();
-        assertThat(copy.body().path("layout").size()).isEqualTo(10);
+        assertThat(copy.body().path("layout").size()).isEqualTo(4);
         assertThat(post(coordinator, "/finance/cockpit/dashboards/" + id + "/duplicate", Map.of("name", "moja KOPIA"))
             .code()).isEqualTo("DASHBOARD_NAME_TAKEN");
         assertThat(post(coordinator, "/finance/cockpit/dashboards/" + id + "/duplicate",
@@ -556,7 +666,24 @@ class CockpitApiTest extends ApiTestSupport {
             .isEqualTo("DASHBOARD_NAME_INVALID");
         assertThat(post(secretary, "/finance/cockpit/dashboards", Map.of("name", "Brak", "layout",
             List.of(Map.of("id", "a", "widget", "stat")))).code()).isEqualTo("TILE_INVALID");
-        assertThat(get(secretary, "/finance/cockpit/dashboards").body().size()).isOne();
+        assertThat(get(secretary, "/finance/cockpit/dashboards").body().toString())
+            .doesNotContain("Zly").doesNotContain("Brak");
+    }
+
+    @Test
+    void aDistrictReaderDefaultIsTheFirstSharedDashboardTheyCanDraw() {
+        assertThat(post(treasurer, "/finance/cockpit/dashboards", Map.of("name", "Ajent", "shared", true,
+            "layout", List.of(tile("a", "stat", Map.of("metric", "BALANCE"), 0, 0, 3, 2)))).status()).isEqualTo(201);
+        assertThat(post(treasurer, "/finance/cockpit/dashboards", Map.of("name", "Zebra", "shared", true,
+            "layout", List.of(tile("a", "stat", Map.of("metric", "ARREARS_AMOUNT"), 0, 0, 3, 2)))).status())
+            .isEqualTo(201);
+
+        Res list = get(coordinator, "/finance/cockpit/dashboards");
+        assertThat(texts(list.body(), "name")).containsExactly("Okręg — składki", "Zebra");
+        assertThat(list.body().get(0).path("defaultDashboard").asBoolean()).isTrue();
+        assertThat(list.body().get(1).path("defaultDashboard").asBoolean()).isFalse();
+        assertThat(get(coordinator, "/finance/cockpit/dashboards/" + idOf(treasurer, "Ajent")).status())
+            .isEqualTo(404);
     }
 
     @Test

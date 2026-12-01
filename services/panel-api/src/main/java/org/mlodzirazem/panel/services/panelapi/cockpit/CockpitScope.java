@@ -20,6 +20,7 @@ package org.mlodzirazem.panel.services.panelapi.cockpit;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -29,6 +30,29 @@ import java.util.Set;
 public record CockpitScope(boolean global, Set<Long> districtIds) {
     public CockpitScope {
         districtIds = Set.copyOf(districtIds);
+    }
+
+    /** No limit at all: global FEES_READ. */
+    public static CockpitScope all() {
+        return new CockpitScope(true, Set.of());
+    }
+
+    /**
+     * Whether a tile with these (validated, canonical) parameters may be drawn: ledger tiles need global FEES_READ, a
+     * fee tile of a district reader must name one of their districts or name none (all of them).
+     */
+    public boolean covers(WidgetSpec spec, Map<String, String> params) {
+        if (global) {
+            return true;
+        }
+
+        if (WidgetCatalog.needsGlobal(spec, params) || districtIds.isEmpty()) {
+            return false;
+        }
+
+        String district = params.get("districtId");
+
+        return district == null || districtIds.contains(Long.parseLong(district));
     }
 
     public void requireGlobal() {

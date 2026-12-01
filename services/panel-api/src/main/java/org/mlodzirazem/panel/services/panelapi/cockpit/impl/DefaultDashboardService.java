@@ -26,6 +26,7 @@ import org.mlodzirazem.panel.services.panelapi.cockpit.DashboardService;
 import org.mlodzirazem.panel.services.panelapi.cockpit.DashboardView;
 import org.mlodzirazem.panel.services.panelapi.cockpit.Tile;
 import org.mlodzirazem.panel.services.panelapi.cockpit.WidgetCatalog;
+import org.mlodzirazem.panel.services.panelapi.cockpit.WidgetSpec;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.core.error.InvalidInputException;
@@ -58,20 +59,20 @@ class DefaultDashboardService implements DashboardService {
                        Instant changedAt) {
     }
 
+    /** A dashboard with its tiles read from the stored layout. */
+    private record Entry(Row row, List<Tile> tiles) {
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<DashboardView> list(CockpitViewer viewer) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM finance_dashboards WHERE shared OR owner_id = :me "
-                + "ORDER BY is_default DESC, shared DESC, LOWER(name), id")
-                   .param("me", viewer.memberId())
-                   .query((rs, n) -> row(rs))
-                   .list().stream().map(r -> view(r, viewer, false)).toList();
+        return listed(viewer);
     }
 
     @Override
     @Transactional(readOnly = true)
     public DashboardView get(CockpitViewer viewer, long id) {
-        return view(visible(viewer, id), viewer, true);
+        return detail(viewer, id);
     }
 
     @Override
@@ -83,7 +84,7 @@ class DefaultDashboardService implements DashboardService {
             throw new ForbiddenException("FEES_MANAGE is required to create a shared dashboard");
         }
 
-        List<Tile> tiles = WidgetCatalog.validateLayout(layout);
+        List<Tile> tiles = WidgetCatalog.validateLayout(layout, viewer.scope());
 
         return insert(viewer, clean, shared, tiles, "finance :: dashboard-create");
     }
@@ -91,10 +92,11 @@ class DefaultDashboardService implements DashboardService {
     @Override
     @Transactional
     public DashboardView update(CockpitViewer viewer, long id, @Nullable String name, @Nullable List<Tile> layout) {
-        Row row = visible(viewer, id);
+        Entry entry = visible(viewer, id);
+        Row row = entry.row();
         requireEditable(row, viewer);
         String clean = name == null ? row.name() : cleanName(name);
-        List<Tile> tiles = layout == null ? read(row.layout()) : WidgetCatalog.validateLayout(layout);
+        List<Tile> tiles = layout == null ? entry.tiles() : WidgetCatalog.validateLayout(layout, viewer.scope());
 
         if (!clean.equalsIgnoreCase(row.name())) {
             requireFreeName(clean, row.shared(), row.ownerId(), id);
@@ -117,13 +119,13 @@ class DefaultDashboardService implements DashboardService {
 
         auditLog.record("finance :: dashboard-update", AuditPayload.of("dashboardId", id).withFields(fields));
 
-        return view(visible(viewer, id), viewer, true);
+        return detail(viewer, id);
     }
 
     @Override
     @Transactional
     public void delete(CockpitViewer viewer, long id) {
-        Row row = visible(viewer, id);
+        Row row = visible(viewer, id).row();
         requireEditable(row, viewer);
 
         if (row.isDefault()) {
@@ -137,14 +139,15 @@ class DefaultDashboardService implements DashboardService {
     @Override
     @Transactional
     public DashboardView duplicate(CockpitViewer viewer, long id, String name, boolean shared) {
-        Row source = visible(viewer, id);
+        Entry source = visible(viewer, id);
         String clean = cleanName(name);
 
         if (shared && !viewer.manager()) {
             throw new ForbiddenException("FEES_MANAGE is required to create a shared dashboard");
         }
 
-        return insert(viewer, clean, shared, read(source.layout()), "finance :: dashboard-duplicate");
+        return insert(viewer, clean, shared, WidgetCatalog.validateLayout(source.tiles(), viewer.scope()),
+            "finance :: dashboard-duplicate");
     }
 
     private DashboardView insert(CockpitViewer viewer, String name, boolean shared, List<Tile> tiles,
@@ -169,14 +172,81 @@ class DefaultDashboardService implements DashboardService {
 
         auditLog.record(operation, AuditPayload.of("dashboardId", id).withFields(List.of("name", "layout", "shared")));
 
-        return view(visible(viewer, id), viewer, true);
+        return detail(viewer, id);
     }
 
-    private Row visible(CockpitViewer viewer, long id) {
+    /**
+     * The list the viewer sees, layouts left out. A district reader does not see a shared dashboard they cannot draw
+     * in full, and their default is the first shared dashboard that they can (the stored default is for global
+     * readers only).
+     */
+    private List<DashboardView> listed(CockpitViewer viewer) {
+        List<DashboardView> result = new ArrayList<>();
+        boolean localDefault = false;
+
+        for (Entry entry : entries(viewer)) {
+            if (!visibleTo(entry, viewer)) {
+                continue;
+            }
+
+            boolean isDefault;
+
+            if (viewer.scope().global()) {
+                isDefault = entry.row().isDefault();
+            } else {
+                isDefault = !localDefault && entry.row().shared();
+                localDefault |= isDefault;
+            }
+
+            result.add(view(entry.row(), viewer, isDefault, List.of()));
+        }
+
+        return result;
+    }
+
+    private List<Entry> entries(CockpitViewer viewer) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM finance_dashboards WHERE shared OR owner_id = :me "
+                + "ORDER BY is_default DESC, shared DESC, LOWER(name), id")
+                   .param("me", viewer.memberId())
+                   .query((rs, n) -> row(rs))
+                   .list().stream().map(this::entry).toList();
+    }
+
+    /** A dashboard the viewer may open; anything else is reported as missing. */
+    private Entry visible(CockpitViewer viewer, long id) {
         return jdbc.sql("SELECT " + COLUMNS + " FROM finance_dashboards WHERE id = :id AND (shared OR owner_id = :me)")
                    .param("id", id).param("me", viewer.memberId())
                    .query((rs, n) -> row(rs)).optional()
+                   .map(this::entry)
+                   .filter(e -> visibleTo(e, viewer))
                    .orElseThrow(() -> new NotFoundException("Dashboard", id));
+    }
+
+    private DashboardView detail(CockpitViewer viewer, long id) {
+        Entry entry = visible(viewer, id);
+
+        return view(entry.row(), viewer, defaultDashboard(viewer, entry), entry.tiles());
+    }
+
+    private boolean defaultDashboard(CockpitViewer viewer, Entry entry) {
+        if (viewer.scope().global()) {
+            return entry.row().isDefault();
+        }
+
+        return listed(viewer).stream().anyMatch(d -> d.id() == entry.row().id() && d.defaultDashboard());
+    }
+
+    /** Global readers see everything; a district reader does not see shared dashboards they cannot draw in full. */
+    private static boolean visibleTo(Entry entry, CockpitViewer viewer) {
+        return viewer.scope().global() || !entry.row().shared() || drawable(entry.tiles(), viewer);
+    }
+
+    private static boolean drawable(List<Tile> tiles, CockpitViewer viewer) {
+        return tiles.stream().allMatch(t -> {
+            WidgetSpec spec = WidgetCatalog.find(t.widget());
+
+            return spec != null && viewer.scope().covers(spec, t.params());
+        });
     }
 
     private static void requireEditable(Row row, CockpitViewer viewer) {
@@ -223,10 +293,14 @@ class DefaultDashboardService implements DashboardService {
             rs.getTimestamp("changed_at").toInstant());
     }
 
-    private DashboardView view(Row row, CockpitViewer viewer, boolean withLayout) {
-        return new DashboardView(row.id(), row.name(), row.shared(), row.isDefault(),
+    private Entry entry(Row row) {
+        return new Entry(row, read(row.layout()));
+    }
+
+    private static DashboardView view(Row row, CockpitViewer viewer, boolean defaultDashboard, List<Tile> layout) {
+        return new DashboardView(row.id(), row.name(), row.shared(), defaultDashboard,
             row.ownerId() != null && row.ownerId() == viewer.memberId(), editable(row, viewer), row.changedAt(),
-            withLayout ? read(row.layout()) : List.of());
+            layout);
     }
 
     private List<Tile> read(String layout) {

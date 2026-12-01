@@ -17,6 +17,9 @@
 
 package org.mlodzirazem.panel.services.panelapi.cockpit;
 
-/** Who works with dashboards: a member and whether they hold global FEES_MANAGE (may edit shared dashboards). */
-public record CockpitViewer(long memberId, boolean manager) {
+/**
+ * Who works with dashboards: a member, whether they hold global FEES_MANAGE (may edit shared dashboards) and what
+ * fee and ledger figures they may see (which tiles they may draw).
+ */
+public record CockpitViewer(long memberId, boolean manager, CockpitScope scope) {
 }

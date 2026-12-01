@@ -54,8 +54,8 @@ import java.util.Map;
 
 /**
  * The treasurer's finance cockpit: widget data and dashboards. Everything needs FEES_READ; the ledger widgets need it
- * globally, the fee widgets are limited to the districts of the reader. Shared dashboards are edited by global
- * FEES_MANAGE.
+ * globally, the fee widgets are limited to the districts of the reader. A district reader is served only the widgets
+ * and dashboards they can draw in full. Shared dashboards are edited by global FEES_MANAGE.
  */
 @RestController
 @RequestMapping("/finance/cockpit")
@@ -91,13 +91,17 @@ public class CockpitController {
                           List<CockpitData.Category> categories) {
     }
 
+    /**
+     * The widgets the reader may draw. Without global FEES_READ there are no ledger widgets, the stat widget offers
+     * only the fee metrics and no ledger categories are listed.
+     */
     @GetMapping("/catalog")
     public Catalog catalog() {
-        reader();
+        CockpitScope scope = scope(reader());
 
-        return new Catalog(WidgetCatalog.widgets(), WidgetCatalog.RANGES, WidgetCatalog.GRANULARITIES,
+        return new Catalog(WidgetCatalog.widgetsFor(scope), WidgetCatalog.RANGES, WidgetCatalog.GRANULARITIES,
             WidgetCatalog.GRID_COLUMNS, WidgetCatalog.MAX_TILES, WidgetCatalog.MAX_TILE_HEIGHT,
-            WidgetCatalog.MAX_TITLE_LENGTH, data.categories());
+            WidgetCatalog.MAX_TITLE_LENGTH, scope.global() ? data.categories() : List.of());
     }
 
     /**
@@ -168,7 +172,8 @@ public class CockpitController {
     }
 
     private static CockpitViewer viewer(Caller caller) {
-        return new CockpitViewer(caller.id(), caller.permissions().canGlobally(PermissionType.FEES_MANAGE));
+        return new CockpitViewer(caller.id(), caller.permissions().canGlobally(PermissionType.FEES_MANAGE),
+            scope(caller));
     }
 
     private static @Nullable LocalDate date(String field, @Nullable String raw) {

@@ -19,8 +19,13 @@ package org.mlodzirazem.panel.services.panelapi.cockpit;
 
 import java.util.List;
 
-/** A widget type of the catalog: its parameters and the size a new tile of it starts with (12-column grid). */
-public record WidgetSpec(String type, List<ParamSpec> params, int defaultWidth, int defaultHeight) {
+/**
+ * A widget type of the catalog: its parameters, the size a new tile of it starts with (12-column grid) and whether it
+ * shows ledger figures ({@code globalOnly}, so it needs global FEES_READ). A stat tile is ledger-only by its metric,
+ * see {@link WidgetCatalog#needsGlobal}.
+ */
+public record WidgetSpec(String type, List<ParamSpec> params, int defaultWidth, int defaultHeight,
+                         boolean globalOnly) {
     public WidgetSpec {
         params = List.copyOf(params);
     }

@@ -26,9 +26,13 @@ import java.util.List;
  * global FEES_MANAGE. The default shared dashboard cannot be deleted. Callers check FEES_READ before using this.
  */
 public interface DashboardService {
-    /** Own and shared dashboards, the default first; layouts are left out. */
+    /**
+     * Own and shared dashboards, the default first; layouts are left out. A reader without global FEES_READ does not
+     * see shared dashboards they cannot draw in full, and their default is the first shared one they can.
+     */
     List<DashboardView> list(CockpitViewer viewer);
 
+    /** A dashboard the viewer may see (a shared one only if they can draw it in full), with its layout. */
     DashboardView get(CockpitViewer viewer, long id);
 
     /** Creates a dashboard; {@code shared} needs manager rights. The layout is validated against the catalog. */

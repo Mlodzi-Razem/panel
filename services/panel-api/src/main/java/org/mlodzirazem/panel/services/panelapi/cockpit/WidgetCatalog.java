@@ -46,6 +46,10 @@ public final class WidgetCatalog {
     public static final List<String> METRICS = List.of("BALANCE", "INCOME", "EXPENSE", "NET", "COLLECTION_RATE",
         "ARREARS_AMOUNT", "MISSING_DOCUMENTS", "KSEF_DOCUMENTS");
 
+    /** The stat metrics that show the ledger (bank, cash, documents) and so need global FEES_READ. */
+    static final List<String> LEDGER_METRICS = List.of("BALANCE", "INCOME", "EXPENSE", "NET", "MISSING_DOCUMENTS",
+        "KSEF_DOCUMENTS");
+
     private static final String[] RANGE_VALUES = RANGES.toArray(String[]::new);
     private static final String[] GRANULARITY_VALUES = GRANULARITIES.toArray(String[]::new);
 
@@ -53,40 +57,73 @@ public final class WidgetCatalog {
         new WidgetSpec("stat", List.of(
             ParamSpec.enumOf("metric", true, null, METRICS.toArray(String[]::new)),
             ParamSpec.enumOf("range", false, "LAST_12_MONTHS", RANGE_VALUES),
-            ParamSpec.id("districtId")), 3, 2),
+            ParamSpec.id("districtId")), 3, 2, false),
         new WidgetSpec("timeseries", List.of(
             ParamSpec.enumOf("series", true, null, "BALANCE", "BANK_BALANCE", "INCOME", "EXPENSE", "NET"),
             ParamSpec.enumOf("style", false, "LINE", "LINE", "BARS"),
             ParamSpec.enumOf("granularity", false, "MONTH", GRANULARITY_VALUES),
             ParamSpec.enumOf("range", false, "LAST_12_MONTHS", RANGE_VALUES),
-            ParamSpec.ids("categoryIds")), 6, 4),
+            ParamSpec.ids("categoryIds")), 6, 4, true),
         new WidgetSpec("byCategory", List.of(
             ParamSpec.enumOf("direction", false, "EXPENSE", "EXPENSE", "INCOME"),
             ParamSpec.enumOf("range", false, "LAST_12_MONTHS", RANGE_VALUES),
             ParamSpec.intOf("limit", 8, 3, 20),
-            ParamSpec.ids("categoryIds")), 6, 4),
+            ParamSpec.ids("categoryIds")), 6, 4, true),
         new WidgetSpec("table", List.of(
             ParamSpec.enumOf("dataset", true, null, "LARGEST_EXPENSES", "DOCUMENTS"),
             ParamSpec.enumOf("range", false, "LAST_12_MONTHS", RANGE_VALUES),
             ParamSpec.intOf("limit", 10, 3, 25),
             ParamSpec.ids("categoryIds"),
-            ParamSpec.enumOf("source", false, null, "MANUAL", "IMPORT", "KSEF")), 6, 4),
+            ParamSpec.enumOf("source", false, null, "MANUAL", "IMPORT", "KSEF")), 6, 4, true),
         new WidgetSpec("collection", List.of(
             ParamSpec.enumOf("range", false, "LAST_12_MONTHS", RANGE_VALUES),
             ParamSpec.enumOf("granularity", false, "MONTH", GRANULARITY_VALUES),
-            ParamSpec.id("districtId")), 6, 4),
+            ParamSpec.id("districtId")), 6, 4, false),
         new WidgetSpec("arrearsByDistrict", List.of(
-            ParamSpec.intOf("limit", 10, 3, 30)), 6, 4),
+            ParamSpec.intOf("limit", 10, 3, 30)), 6, 4, false),
         new WidgetSpec("documentsMissing", List.of(
             ParamSpec.enumOf("range", false, "LAST_12_MONTHS", RANGE_VALUES),
             ParamSpec.intOf("limit", 10, 3, 25),
-            ParamSpec.ids("categoryIds")), 6, 4));
+            ParamSpec.ids("categoryIds")), 6, 4, true));
 
     private WidgetCatalog() {
     }
 
     public static List<WidgetSpec> widgets() {
         return SPECS;
+    }
+
+    /**
+     * The catalog as the given reader may use it: a reader without global FEES_READ gets no ledger widgets and, in
+     * the stat widget, only the fee metrics.
+     */
+    public static List<WidgetSpec> widgetsFor(CockpitScope scope) {
+        if (scope.global()) {
+            return SPECS;
+        }
+
+        return SPECS.stream().filter(s -> !s.globalOnly()).map(WidgetCatalog::districtView).toList();
+    }
+
+    private static WidgetSpec districtView(WidgetSpec spec) {
+        if (!spec.type().equals("stat")) {
+            return spec;
+        }
+
+        List<ParamSpec> params = spec.params().stream().map(p -> p.name().equals("metric")
+            ? new ParamSpec(p.name(), p.type(), p.required(),
+            p.values().stream().filter(v -> !LEDGER_METRICS.contains(v)).toList(), p.defaultValue(), p.min(), p.max())
+            : p).toList();
+
+        return new WidgetSpec(spec.type(), params, spec.defaultWidth(), spec.defaultHeight(), false);
+    }
+
+    /**
+     * Whether a tile with these (validated) parameters shows ledger figures and so needs global FEES_READ: a widget
+     * marked {@code globalOnly}, or a stat tile with a ledger metric.
+     */
+    public static boolean needsGlobal(WidgetSpec spec, Map<String, String> params) {
+        return spec.globalOnly() || spec.type().equals("stat") && LEDGER_METRICS.contains(params.get("metric"));
     }
 
     public static @Nullable WidgetSpec find(String type) {
@@ -147,8 +184,16 @@ public final class WidgetCatalog {
         return result;
     }
 
-    /** Validates a layout and returns its tiles with canonical parameters. */
+    /** Validates a layout against the whole catalog and returns its tiles with canonical parameters. */
     public static List<Tile> validateLayout(@Nullable List<Tile> layout) {
+        return validateLayout(layout, CockpitScope.all());
+    }
+
+    /**
+     * Validates a layout and returns its tiles with canonical parameters. A tile the reader may not draw (ledger
+     * figures for a district reader, a district outside their own) is refused with {@code TILE_NOT_IN_SCOPE}.
+     */
+    public static List<Tile> validateLayout(@Nullable List<Tile> layout, CockpitScope scope) {
         if (layout == null) {
             throw invalid("LAYOUT_REQUIRED", "The layout is required");
         }
@@ -179,6 +224,10 @@ public final class WidgetCatalog {
             geometry(tile);
             Tile valid = new Tile(tile.id(), tile.widget(), title, validateParams(spec, tile.params()), tile.x(),
                 tile.y(), tile.w(), tile.h());
+
+            if (!scope.covers(spec, valid.params())) {
+                throw invalid("TILE_NOT_IN_SCOPE", "Tile '" + valid.id() + "' shows figures the reader may not see");
+            }
 
             for (Tile other : result) {
                 if (overlap(valid, other)) {
