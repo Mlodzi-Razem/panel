@@ -17,10 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.admin;
 
-/**
- * One problem of one line of the ban file. The row label is the line number only — the values
- * of the row (the PESEL above all) never enter the report (§0.5: zero PII in logs and reports).
- */
 public record BanImportProblem(String rowLabel, String column, String code, boolean error) {
     public String render() {
         return rowLabel + ": " + column + " → " + code;

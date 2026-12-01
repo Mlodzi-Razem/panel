@@ -35,12 +35,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
-/**
- * Signs assertions without a service account key: projected pod token → STS token exchange (RFC 8693) → federated
- * access token → IAM Credentials {@code signJwt} on the service account. The federated token is cached until two
- * minutes before it expires. Nothing of the tokens or of Google's error bodies is logged; failures carry
- * {@link GoogleDirectoryException.Code#FEDERATION_FAILED} only.
- */
 @Slf4j
 public class WorkloadIdentityJwtSigner implements GoogleJwtSigner {
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() {
@@ -145,7 +139,6 @@ public class WorkloadIdentityJwtSigner implements GoogleJwtSigner {
 
             return response;
         } catch (RestClientException e) {
-            // No cause and no body: Google's error text may quote the request.
             String status = e instanceof RestClientResponseException rejection
                 ? String.valueOf(rejection.getStatusCode())
                 : "no response";

@@ -17,7 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence;
 
-
 public record SchemaMigratedEvent()  {
-
 }

@@ -24,14 +24,8 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface PermissionService {
-    /**
-     * Union of the permissions of the member's active body memberships; empty for removed members.
-     */
     EffectivePermissions of(long memberId);
 
-    /**
-     * Linked member of the signed-in user (links by e-mail when needed), or empty when there is none.
-     */
     Optional<EffectivePermissions> of(UserAuthInfo userAuthInfo);
 
     boolean can(long actorMemberId, PermissionType permission, long targetMemberId);

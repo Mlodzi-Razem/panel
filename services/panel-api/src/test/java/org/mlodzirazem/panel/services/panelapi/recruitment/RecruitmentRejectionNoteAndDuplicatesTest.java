@@ -37,7 +37,6 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** REK package: the OTHER rejection reason with its note, and the soft duplicate e-mail hints. */
 @SpringBootTest
 @PostgresTest
 class RecruitmentRejectionNoteAndDuplicatesTest extends DomainTestSupport {
@@ -60,8 +59,6 @@ class RecruitmentRejectionNoteAndDuplicatesTest extends DomainTestSupport {
         return recruitmentCases.create(new NewRecruitmentCase(district(districtSlug).getId(),
             RecruitmentSource.MANUAL, values), operator().getId());
     }
-
-    // ---- OTHER + note ------------------------------------------------------------------------------------------
 
     @Test
     void otherRequiresANoteAndTheNoteStaysOnTheCaseWithNamesOnlyInTheTrail() {
@@ -119,7 +116,6 @@ class RecruitmentRejectionNoteAndDuplicatesTest extends DomainTestSupport {
         TRecruitmentCase candidateCase = open("czeka@example.org", "mazowieckie");
         advance(candidateCase.getId(), RecruitmentCaseStatus.AWAITING_DECLARATION, actor);
 
-        // the timeline names the stage each status change moved to (a code, never a value)
         assertThat(jdbc.queryForList("SELECT payload ->> 'to' FROM recruitment_case_events WHERE case_id = ? "
             + "AND event_type = 'STATUS_CHANGED' ORDER BY id", String.class, candidateCase.getId()))
             .containsExactly("IN_PROGRESS", "AWAITING_DECLARATION");
@@ -168,8 +164,6 @@ class RecruitmentRejectionNoteAndDuplicatesTest extends DomainTestSupport {
         }
     }
 
-    // ---- duplicate hints ---------------------------------------------------------------------------------------
-
     @Test
     void membersAreFoundByDomainEmailAliasAndPrivateEmailInAnyDistrictCaseInsensitively() {
         TMember inSilesia = newMember("Ala", "Slaska", "slaskie");
@@ -209,7 +203,6 @@ class RecruitmentRejectionNoteAndDuplicatesTest extends DomainTestSupport {
         assertThat(warnings.getFirst().kind()).isEqualTo(Kind.OPEN_CASE_OTHER_DISTRICT);
         assertThat(warnings.getFirst().districtName()).isEqualTo(district("slaskie").getName());
 
-        // the same district is the existing block, not a hint; the case never warns about itself
         assertThat(duplicates.forEmail("wspolny@example.org", district("slaskie").getId(), null, null, true))
             .isEmpty();
         assertThat(duplicates.forEmail("wspolny@example.org", mazovia, inSilesia.getId(), null, true)).isEmpty();

@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
-/** The last synchronisation of one organ; `state`: OK, PENDING, ERROR, DISABLED, DRY_RUN or NO_GROUPS. */
 public record SyncStatus(
     String state,
     @Nullable String errorCode,

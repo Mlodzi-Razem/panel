@@ -22,12 +22,10 @@ public enum SuspensionScope {
     PASSIVE_ELECTORAL,
     PARTIAL_OTHER;
 
-    /** Art. 10 ust. 3: suspending the competences in all organs and positions. */
     public boolean suspendsCompetences() {
         return this == FULL || this == PASSIVE_ELECTORAL;
     }
 
-    /** Art. 10 ust. 1: the electoral right to vote is suspended. */
     public boolean suspendsVoting() {
         return this == FULL;
     }

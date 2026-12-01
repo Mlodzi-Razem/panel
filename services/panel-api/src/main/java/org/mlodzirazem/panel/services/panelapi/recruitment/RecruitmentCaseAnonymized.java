@@ -19,11 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.recruitment;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * Published (inside the case's transaction, so listeners see it only after commit) when the retention job
- * anonymized a rejected recruitment case. Carries ids only. The provisional trial account of the candidate, if
- * there was one, is to be deleted by whoever owns the directory side; the case row keeps
- * {@code trial_account_number} so that an unprocessed account can always be reconciled.
- */
 public record RecruitmentCaseAnonymized(long caseId, @Nullable Long trialAccountNumber) {
 }

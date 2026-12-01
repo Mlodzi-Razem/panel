@@ -44,11 +44,9 @@ class SuspensionRulesTest {
     void stateFollowsTheDates() {
         assertThat(full(TODAY.plusDays(1), null, null, null).state(TODAY)).isEqualTo(SuspensionState.SCHEDULED);
         assertThat(full(TODAY, null, null, null).state(TODAY)).isEqualTo(SuspensionState.ACTIVE);
-        // the end is exclusive: a suspension ending today is already over
         assertThat(full(TODAY.minusDays(10), TODAY, null, null).state(TODAY)).isEqualTo(SuspensionState.EXPIRED);
         assertThat(full(TODAY.minusDays(10), TODAY.plusDays(1), null, null).state(TODAY)).isEqualTo(SuspensionState.ACTIVE);
         assertThat(full(TODAY.minusDays(10), null, TODAY, null).state(TODAY)).isEqualTo(SuspensionState.LIFTED);
-        // a lift dated in the future does not end the suspension yet
         assertThat(full(TODAY.minusDays(10), null, TODAY.plusDays(2), null).state(TODAY)).isEqualTo(SuspensionState.ACTIVE);
         assertThat(s(SuspensionKind.ARREARS, SuspensionScope.FULL, TODAY, null, null, null, true).state(TODAY))
             .isEqualTo(SuspensionState.VOIDED);

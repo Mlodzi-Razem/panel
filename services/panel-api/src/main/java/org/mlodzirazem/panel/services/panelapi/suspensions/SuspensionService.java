@@ -22,12 +22,7 @@ import org.mlodzirazem.panel.services.panelapi.fees.DistrictScope;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Register of suspensions. Nothing is ever deleted, and nothing closes a mandate by itself: the positions are lost
- * as a proposal, and they end only through {@link #endMandates}, with a resolution.
- */
 public interface SuspensionService {
-    /** Dry run of the rules; writes nothing. */
     SuspensionCheck check(SuspendMember request);
 
     SuspensionResult suspend(SuspendMember request);
@@ -42,7 +37,6 @@ public interface SuspensionService {
 
     PositionLoss endMandates(long suspensionId, EndSuspendedMandates request);
 
-    /** Every entry of the member, scheduled and voided ones included, latest start first. */
     List<Suspension> historyOf(long memberId);
 
     Suspension get(long suspensionId);

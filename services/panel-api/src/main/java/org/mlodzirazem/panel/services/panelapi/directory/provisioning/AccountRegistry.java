@@ -32,20 +32,9 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The registry of the accounts the Panel manages ({@code directory_accounts}): created by the Panel or explicitly
- * adopted. Only these are ever written to in Entra, and the Entra object id is read from here, never from a request, a
- * user principal name or a search result (SEC-3, SEC-4).
- */
 @Component
 @RequiredArgsConstructor
 class AccountRegistry {
-    /**
-     * @param memberId set for member accounts
-     * @param caseId   set for trial accounts
-     * @param number   the six digits of the user principal name
-     * @param status   ACTIVE, DISABLED or DELETED
-     */
     record Account(long id, @Nullable Long memberId, @Nullable Long caseId, AccountKind kind, AccountOrigin origin,
                    String number, String objectId, String status, Instant createdAt, Instant updatedAt) {
         boolean deleted() {
@@ -96,19 +85,11 @@ class AccountRegistry {
         return byId(id).orElseThrow();
     }
 
-    /**
-     * D4: {@code updated_at} moves only when the status really changes (SEC-24 counts the days from it, so a replay must
-     * not restart the seven days).
-     */
     void setStatus(long id, String status) {
         jdbc.sql("UPDATE directory_accounts SET status = :status, updated_at = :now WHERE id = :id AND status <> :status")
             .param("status", status).param("now", java.sql.Timestamp.from(clock.instant())).param("id", id).update();
     }
 
-    /**
-     * The trial account becomes the member's account: the same Entra object, now of kind MEMBER, bound to the member and
-     * no longer to the recruitment case.
-     */
     void convertToMember(long id, long memberId, String number) {
         jdbc.sql("UPDATE directory_accounts SET kind = 'MEMBER', member_id = :member, case_id = NULL, account_number = :number, "
                 + "updated_at = :now WHERE id = :id")

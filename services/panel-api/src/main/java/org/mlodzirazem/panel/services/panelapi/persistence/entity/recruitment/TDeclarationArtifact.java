@@ -39,11 +39,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 
 import java.time.ZonedDateTime;
 
-/**
- * A stored declaration artifact: the rendered template (TEMPLATE_PDF), the signed PAdES file
- * (SIGNED_PDF) or the paper-scan fallback (SCAN). The memory of the signature validation keeps
- * the names of the performed checks only, never raw payloads.
- */
 @Getter
 @Setter
 @Entity
@@ -74,11 +69,9 @@ public class TDeclarationArtifact extends TBaseEntity {
     @Column(name = "content_sha256", nullable = false)
     private String contentSha256;
 
-    /** Null once the artifact was purged by the retention job (see {@link #purgedAt}). */
     @Column(name = "storage_ref")
     private @Nullable String storageRef;
 
-    /** SHA-256 of the rendered template the candidate signed; null for scans. */
     @Column(name = "document_sha256")
     private @Nullable String documentSha256;
 
@@ -96,11 +89,9 @@ public class TDeclarationArtifact extends TBaseEntity {
     @Column(name = "validated_at")
     private @Nullable ZonedDateTime validatedAt;
 
-    /** Retention (M8): the stored file and the signer's name are gone; hashes and check names remain. */
     @Column(name = "purged_at")
     private @Nullable ZonedDateTime purgedAt;
 
-    /** Names of the performed validation checks; no values, no certificate dumps. */
     @ColumnTransformer(write = "?::jsonb")
     @Column(name = "validation_result", columnDefinition = "jsonb")
     private @Nullable String validationResult;

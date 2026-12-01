@@ -19,7 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.recruitment;
 
 import java.util.List;
 
-/** The verdict of {@link AdmissionBanService#check(NewAdmissionBan)}: empty means recordable. */
 public record AdmissionBanCheck(List<AdmissionBanRule> violations) {
     public AdmissionBanCheck {
         violations = List.copyOf(violations);

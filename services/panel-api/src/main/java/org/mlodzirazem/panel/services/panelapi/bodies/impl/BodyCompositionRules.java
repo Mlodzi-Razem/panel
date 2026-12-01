@@ -46,30 +46,10 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Statutory limits on who can hold which function in an organ (statute of 3.10.2026), kept in one
- * place so that every way of assigning a function — REST and the mandate importer through
- * {@code BodyMembershipService#check} — inherits them without copying.
- *
- * <ul>
- *   <li><b>Hard</b> (violations, nothing is written): the fixed size of an organ and the fixed number
- *       of people per function (art. 22 ust. 1, 26 ust. 1, 32 ust. 1, 35 ust. 1, 44 ust. 2–4).</li>
- *   <li><b>Confirmable</b> (warnings the caller has to confirm explicitly): full legal capacity
- *       (art. 17 ust. 3, 29 ust. 3) and a district board larger than art. 43 ust. 1 allows.</li>
- *   <li><b>Report</b> (advisories, never blocking): vacancies, board sizes below art. 43, circles
- *       with fewer than 6 members (art. 45 ust. 3).</li>
- * </ul>
- *
- * <p>Limits are keyed by the body kind and the member type code. A code the table does not know has
- * no per-function limit, but still counts towards the organ's size. Mandates that were voided or
- * ended before the assigned period never count.
- */
 @Component
 @RequiredArgsConstructor
 class BodyCompositionRules {
-    /** Art. 44 ust. 3: a commissioner board exists for at most 186 days, once. */
     static final int COMMISSIONER_BOARD_MAX_DAYS = 186;
-    /** Art. 45 ust. 3: a local circle has at least 6 members. */
     static final int LOCAL_CIRCLE_MIN_MEMBERS = 6;
 
     private static final Map<BodyKind, Integer> ORGAN_SIZE = new EnumMap<>(Map.of(
@@ -90,7 +70,6 @@ class BodyCompositionRules {
         BodyKind.ELECTORAL_COMMISSION, PRESIDIUM_SLOTS
     ));
 
-    /** Art. 17 ust. 3 (ZK, KKR, KSK) and art. 29 ust. 3 (the whole KSK presidium). */
     private static final Map<BodyKind, Set<String>> FULL_LEGAL_CAPACITY = new EnumMap<>(Map.of(
         BodyKind.NATIONAL_BOARD, Set.of("CO_CHAIR", "SECRETARY", "TREASURER"),
         BodyKind.AUDIT_COMMISSION, Set.of("CHAIR"),
@@ -101,7 +80,6 @@ class BodyCompositionRules {
     private final TMemberDistrictAffiliationRepository affiliations;
     private final Clock clock;
 
-    /** Everything that is about the body, not the member: sizes, slots, commissioner boards, art. 43. */
     void evaluate(
         AssignMembership request,
         TBody body,
@@ -112,8 +90,6 @@ class BodyCompositionRules {
         List<FunctionViolation> violations,
         List<FunctionWarning> warnings
     ) {
-        // ended mandates count too: a backdated assignment is measured against the people of its own period,
-        // and a commissioner board's 186 days run from its first mandate even after that one has ended
         List<TBodyMembership> history = memberships.findAllByBodyId(body.getId());
         List<TBodyMembership> others = overlapping(history, span);
         String typeCode = memberType.getCode();
@@ -204,7 +180,6 @@ class BodyCompositionRules {
             violations.add(new FunctionViolation(FunctionViolation.Code.COMMISSIONER_VALID_TO_REQUIRED,
                 "valid_to is required for this function"));
         } else {
-            // a backdated mandate moves the board's start back, so the mandates already recorded have to fit too
             LocalDate end = latestEnd(history, span.to());
 
             if (end.isAfter(start.plusDays(COMMISSIONER_BOARD_MAX_DAYS))) {
@@ -228,11 +203,6 @@ class BodyCompositionRules {
                           other.getId(), other.getBody().getId(), other.getBody().getName())));
     }
 
-    /**
-     * The district's other commissioner boards, backdated entries included: their periods never overlap this
-     * one, and between the two starts a ZO mandate starts, before the later board does. Without it the second
-     * board would be the first one extended under a new name.
-     */
     private void otherCommissionerBoards(TBody body, FunctionRules.Span period, List<FunctionViolation> violations) {
         if (body.getParentBody() == null) {
             return;
@@ -280,7 +250,6 @@ class BodyCompositionRules {
         }
     }
 
-    /** The latest end date among the mandates that have one, and {@code floor}. */
     private static LocalDate latestEnd(List<TBodyMembership> mandates, LocalDate floor) {
         return Stream.concat(mandates.stream().map(TBodyMembership::getValidTo).filter(Objects::nonNull),
                          Stream.of(floor))
@@ -314,7 +283,6 @@ class BodyCompositionRules {
             Set.of(MemberStatus.REMOVED, MemberStatus.FORM_REQUEST));
     }
 
-    /** Art. 43 ust. 1: 1–19 members → 1 person, 20–59 → 3, 60–89 → 3 or 5, above 89 → 5 or 7. */
     static Set<Integer> allowedBoardSizes(long districtMembers) {
         if (districtMembers < 20) {
             return Set.of(1);
@@ -340,11 +308,6 @@ class BodyCompositionRules {
     private record Peak(int persons, int sameType) {
     }
 
-    /**
-     * The most people (and the most holders of the same function) the organ has on any day of the
-     * period once the assignment is added: occupancy only changes when a mandate starts, so the
-     * period's first day and every start inside it are the only days that have to be looked at.
-     */
     private static Peak peak(List<TBodyMembership> others, FunctionRules.Span span, long memberId, String typeCode) {
         TreeSet<LocalDate> days = new TreeSet<>();
         days.add(span.from());

@@ -21,18 +21,7 @@ import org.mlodzirazem.panel.services.panelapi.directory.sync.GroupSyncPort;
 
 import java.util.List;
 
-/**
- * What the synchronisation would do for one organ, in words a person can read. Members are named (the organ page
- * lists them anyway); addresses are shown only for people Google has and the Panel does not know.
- *
- * @param mode    DISABLED (nothing is compared), DRY_RUN or LIVE
- * @param compared the groups were compared with Google
- */
 public record SyncReport(GroupSyncPort.Mode mode, boolean compared, List<GroupLine> groups) {
-    /**
-     * @param toAdd    names of Panel members that are missing in the group (or all desired members when not compared)
-     * @param toRemove addresses in the group that no active mandate justifies
-     */
     public record GroupLine(String group, boolean missing, int desiredCount, List<String> toAdd, List<String> toRemove) {
     }
 }

@@ -12,7 +12,6 @@ spec:
     name: panel-le-issuer
     kind: ClusterIssuer
     group: cert-manager.io
-  # Let's Encrypt profile: 90-day certificates.
   duration: 2160h
   renewBefore: 720h
   {{- else }}
@@ -20,7 +19,6 @@ spec:
     name: panel-cert-issuer
     kind: OriginIssuer
     group: cert-manager.k8s.cloudflare.com
-  # Cloudflare Origin CA profile: short-lived certificates.
   duration: 168h
   renewBefore: 24h
   {{- end }}

@@ -29,11 +29,6 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * In-process stand-in for the directory's business cards and buildings (dev and tests; selected with
- * {@code panel.google.profile-sync.provider=memory}). It counts its writes, so a test can prove that an unchanged card
- * is not written again. An unknown address reads as an empty card and is created on its first write.
- */
 @Component
 @ConditionalOnProperty(name = "panel.google.profile-sync.provider", havingValue = "memory")
 @EnableConfigurationProperties(ProfileSyncProperties.class)
@@ -59,7 +54,6 @@ public class InMemoryProfileSyncPort implements ProfileSyncPort {
 
     @Override
     public Optional<RemoteProfile> read(String email) {
-        // Every address "exists" in the stand-in, with an empty card until the first write.
         return Optional.of(users.getOrDefault(email.toLowerCase(java.util.Locale.ROOT), new RemoteProfile("", "", null, null)));
     }
 
@@ -97,7 +91,6 @@ public class InMemoryProfileSyncPort implements ProfileSyncPort {
         return true;
     }
 
-    /** Test helper: puts a user as Google would hold it. */
     public void seed(String email, RemoteProfile profile) {
         users.put(email.toLowerCase(java.util.Locale.ROOT), profile);
     }

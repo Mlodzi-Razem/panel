@@ -21,11 +21,6 @@ import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException
 
 import java.util.Set;
 
-/**
- * Nobody decides on their own fees: another FEES_MANAGE holder has to grant the adjustment, record the cash, assign
- * the tier, confirm the IBAN or match the transfer. Bank transfers identified automatically by an import are not
- * decisions and stay allowed.
- */
 final class OwnFeesGuard {
     private OwnFeesGuard() {
     }

@@ -17,9 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.notifications;
 
-/**
- * Published inside the transaction that wrote a notification which has an outward delivery; handled after commit
- * through the Modulith event registry, so it survives a restart. Carries the id only.
- */
 public record NotificationCreated(long notificationId) {
 }

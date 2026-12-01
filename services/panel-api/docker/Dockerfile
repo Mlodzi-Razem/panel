@@ -23,7 +23,6 @@ RUN java -Djarmode=tools \
          --launcher \
          --destination extracted
 
-# --------------------------------------------
 FROM eclipse-temurin:25-alpine
 LABEL vendor="Stowarzyszenie Młodzi Razem"
 LABEL org.mlodzirazem.panel.service.id="panel-api"
@@ -36,7 +35,6 @@ RUN apk --no-cache add curl jq; \
 
 WORKDIR /application
 
-# Default JAR layers
 COPY --from=builder /mrpanel-out/extracted/dependencies .
 COPY --from=builder /mrpanel-out/extracted/snapshot-dependencies .
 COPY --from=builder /mrpanel-out/extracted/spring-boot-loader .
@@ -50,10 +48,8 @@ COPY --chmod=544 \
 
 ENV JAVA_OPTS=""
 
-# API
 EXPOSE 8080
 
-# Actuator
 EXPOSE 9080
 
 ENTRYPOINT ["/bin/sh", "/application/launch.sh"]

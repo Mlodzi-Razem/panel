@@ -21,22 +21,14 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * Categories of bank and cash movements. Authorisation is the caller's (FEES_MANAGE globally); every write is audited
- * with ids and field names only.
- */
 public interface FinanceCategoryService {
     List<FinanceCategory> categories(boolean includeInactive);
 
-    /** @param direction INCOME or EXPENSE */
     FinanceCategory add(long actorMemberId, String code, String name, String direction, @Nullable Integer sortOrder);
 
-    /** Existing assignments stay; an inactive category only cannot be picked for new ones. */
     FinanceCategory setActive(long actorMemberId, long categoryId, boolean active);
 
-    /** @param categoryCode null clears the category */
     void categorizeBankTransaction(long actorMemberId, long bankTransactionId, @Nullable String categoryCode);
 
-    /** @param categoryCode null clears the category */
     void categorizeCashOperation(long actorMemberId, long cashOperationId, @Nullable String categoryCode);
 }

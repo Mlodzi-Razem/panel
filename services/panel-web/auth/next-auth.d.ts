@@ -21,17 +21,12 @@ import "next-auth/jwt";
 declare module "next-auth" {
     interface User {
         idp?: 'google' | 'entra';
-        /**
-         * The Google ID token of the sign-in, attached only by getPanelServerSession on the server and forwarded to
-         * panel-api, which verifies it; never part of the session the browser can read.
-         */
         googleIdToken?: string;
     }
 
     interface Session {
         user: {
             id: string;
-            /** The identity provider that issued `id`: the Google `sub` or the Entra object ID. */
             idp: 'google' | 'entra';
             googleIdToken?: string;
             name?: string | null;

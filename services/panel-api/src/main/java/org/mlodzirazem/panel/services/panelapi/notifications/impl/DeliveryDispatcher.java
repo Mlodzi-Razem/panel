@@ -48,14 +48,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/**
- * Sends the outward deliveries (Google Chat direct messages, e-mail, digests, organ space posts). Every attempt is
- * recorded on its row: SENT, SKIPPED (a reason code: dry-run, switched off, no address) or, after the allowed attempts,
- * FAILED; a transient failure keeps the row PENDING with the next attempt after a growing delay and the error as a code.
- * Chat respects the quiet hours (the message waits) and a minimum interval between two messages; e-mail ignores the
- * quiet hours. Nothing is thrown to the caller (the Modulith listener), so an event never stays incomplete for a failure
- * that is already on the row. Logs carry the kind and the recipient number only.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -81,16 +73,12 @@ class DeliveryDispatcher {
 
     private Instant lastChat = Instant.EPOCH;
 
-    // --- entry points -----------------------------------------------------------------------------------------------
-
-    /** First attempt after the notification committed (Modulith event). */
     void dispatchNotification(long notificationId) {
         for (Delivery delivery : pending("notification_id = :id AND mode = 'INSTANT'", "id", notificationId)) {
             attempt(delivery);
         }
     }
 
-    /** The retry sweep: every instant delivery whose time has come. */
     int dispatchDue() {
         List<Delivery> due = pending("mode = 'INSTANT' AND next_attempt_at <= now()", null, null);
         due.forEach(this::attempt);
@@ -98,12 +86,10 @@ class DeliveryDispatcher {
         return due.size();
     }
 
-    /** Organ posts: the first attempt for one post. */
     void dispatchOrganPost(long postId) {
         attemptOrganPost(postId);
     }
 
-    /** The retry sweep of organ posts. */
     int dispatchDueOrganPosts() {
         List<Long> due = jdbc.sql("SELECT id FROM notification_organ_posts WHERE status = 'PENDING'"
             + " AND next_attempt_at <= now() ORDER BY id LIMIT " + BATCH).query(Long.class).list();
@@ -111,8 +97,6 @@ class DeliveryDispatcher {
 
         return due.size();
     }
-
-    // --- one delivery -----------------------------------------------------------------------------------------------
 
     private List<Delivery> pending(String where, @Nullable String param, @Nullable Object value) {
         var statement = jdbc.sql("SELECT id, notification_id, channel, mode, attempts FROM notification_deliveries"
@@ -129,7 +113,6 @@ class DeliveryDispatcher {
     private void attempt(Delivery delivery) {
         try {
             tx.executeWithoutResult(status -> {
-                // claim: another run holding the row means it is being sent
                 if (jdbc.sql("SELECT id FROM notification_deliveries WHERE id = :id AND status = 'PENDING'"
                         + " FOR UPDATE SKIP LOCKED").param("id", delivery.id()).query(Long.class).optional().isEmpty()) {
                     return;
@@ -181,7 +164,6 @@ class DeliveryDispatcher {
         ZonedDateTime now = ZonedDateTime.now(clock.withZone(WARSAW));
 
         if (inQuietHours(now.toLocalTime())) {
-            // the message waits for the end of the quiet hours; this is not an attempt
             jdbc.sql("UPDATE notification_deliveries SET next_attempt_at = :next WHERE id = :id")
                 .param("next", Timestamp.from(endOfQuietHours(now).toInstant())).param("id", delivery.id()).update();
             return;
@@ -207,7 +189,6 @@ class DeliveryDispatcher {
                     absolute(subject.link())));
             } catch (CommunityBackendException e) {
                 if (e.isGone()) {
-                    // the cached direct space is gone (or the app lost access): find it again next time
                     jdbc.sql("DELETE FROM notification_chat_spaces WHERE member_id = :member")
                         .param("member", subject.memberId()).update();
                 }
@@ -235,12 +216,6 @@ class DeliveryDispatcher {
         }
     }
 
-    // --- digest -----------------------------------------------------------------------------------------------------
-
-    /**
-     * The daily digest: from the digest time on, every member with pending digest deliveries created before that moment
-     * gets one mail listing them. Called every minute; once a row is SENT it is never picked up again.
-     */
     int sendDigests() {
         ZonedDateTime now = ZonedDateTime.now(clock.withZone(WARSAW));
         ZonedDateTime cutoff = now.toLocalDate().atTime(properties.mail().digestAt()).atZone(WARSAW);
@@ -312,7 +287,6 @@ class DeliveryDispatcher {
             case INVALID_RECIPIENT -> markAll(ids, "SKIPPED", "NO_ADDRESS");
             case REFUSED_SENDER -> markAll(ids, "FAILED", "MAIL_REFUSED_SENDER");
             case REFUSED_LIMIT -> {
-                // try again after a while, not at once (the whole batch of the member waits together)
                 jdbc.sql("UPDATE notification_deliveries SET attempts = attempts + 1, error_code = 'MAIL_LIMIT',"
                         + " next_attempt_at = :next WHERE id IN (:ids)")
                     .param("next", Timestamp.from(clock.instant().plus(NotificationProperties.backoff(rows.size()))))
@@ -329,8 +303,6 @@ class DeliveryDispatcher {
                 + " sent_at = CASE WHEN :status = 'SENT' THEN now() END WHERE id IN (:ids)")
             .param("status", status).param("code", code).param("ids", ids).update();
     }
-
-    // --- organ posts ------------------------------------------------------------------------------------------------
 
     private void attemptOrganPost(long postId) {
         try {
@@ -423,8 +395,6 @@ class DeliveryDispatcher {
             .param("id", postId).update();
     }
 
-    // --- shared -----------------------------------------------------------------------------------------------------
-
     private Optional<Subject> subject(long notificationId) {
         return jdbc.sql("SELECT n.recipient_member_id, n.kind, n.params::text AS params, n.link_path, m.domain_email"
                 + " FROM notifications n JOIN members m ON m.id = n.recipient_member_id"
@@ -459,7 +429,6 @@ class DeliveryDispatcher {
             .param("id", delivery.id()).update();
     }
 
-    /** Chat is silent from {@code quietFrom} to {@code quietTo}; the window crosses midnight when from > to. */
     boolean inQuietHours(LocalTime time) {
         LocalTime from = properties.chat().quietFrom();
         LocalTime to = properties.chat().quietTo();
@@ -477,7 +446,6 @@ class DeliveryDispatcher {
         return end.isAfter(now) ? end : end.plusDays(1);
     }
 
-    /** At least {@code chat.minInterval} between two Chat messages (the API limit per space is about one per second). */
     private synchronized void throttle() {
         Duration wait = Duration.between(clock.instant(), lastChat.plus(properties.chat().minInterval()));
 

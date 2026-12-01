@@ -34,7 +34,6 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/** Fake service account and a stubbed HTTP layer: no test ever reaches Google. */
 final class GoogleDirectoryTestSupport {
     static final String API = "https://admin.example";
     static final String TOKEN_URL = "https://token.example/token";
@@ -54,7 +53,6 @@ final class GoogleDirectoryTestSupport {
         client = new GoogleDirectoryClient(properties, new GoogleAccessToken(properties, restClient, clock), restClient);
     }
 
-    /** Expects the one token exchange (the token is cached afterwards). */
     void expectTokenExchange() {
         server.expect(requestTo(TOKEN_URL))
               .andExpect(method(POST))

@@ -17,6 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.announcements;
 
-/** Published inside the transaction that stores a new announcement; ids only (the notification centre listens). */
 public record AnnouncementPublished(long announcementId, long bodyId) {
 }

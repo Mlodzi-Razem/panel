@@ -23,16 +23,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember
 import java.util.List;
 import java.util.Map;
 
-/**
- * All mutating operations are audited with the ids and the names of the affected fields.
- */
 public interface ChangeRequestService {
-    /**
-     * Only FORMAL fields are allowed; at most one PENDING request per member
-     * ({@code ConflictException} code {@code PENDING_EXISTS}); the snapshot holds the current values of the
-     * proposed fields. Fields equal to the current value are dropped; nothing left is a
-     * {@code RuleViolationException} with code {@code NO_CHANGES}.
-     */
     TMemberChangeRequest create(
         long memberId,
         long requestedById,
@@ -40,16 +31,8 @@ public interface ChangeRequestService {
         @Nullable String reason
     );
 
-    /**
-     * Only the requester ({@code ForbiddenException} otherwise) and only while PENDING.
-     */
     TMemberChangeRequest cancel(long requestId, long actorMemberId);
 
-    /**
-     * The decider needs FORMAL_PERSONAL_DATA_MANAGE for the member. Applies the values in the same transaction;
-     * fails with {@code ConflictException} code {@code STALE_SNAPSHOT} (listing the field names) when a proposed
-     * field changed since the snapshot.
-     */
     TMemberChangeRequest approve(long requestId, long deciderMemberId, @Nullable String note);
 
     TMemberChangeRequest reject(long requestId, long deciderMemberId, @Nullable String note);
@@ -58,8 +41,5 @@ public interface ChangeRequestService {
 
     List<TMemberChangeRequest> forMember(long memberId);
 
-    /**
-     * PENDING requests of members the actor may decide about (FORMAL_PERSONAL_DATA_MANAGE for the member).
-     */
     List<TMemberChangeRequest> pendingFor(long actorMemberId);
 }

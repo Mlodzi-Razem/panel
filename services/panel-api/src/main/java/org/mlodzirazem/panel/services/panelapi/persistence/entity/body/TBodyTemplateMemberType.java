@@ -62,7 +62,6 @@ public class TBodyTemplateMemberType extends TBaseEntity {
     @JoinColumn(name = "body_template_id", nullable = false)
     private TBodyTemplate bodyTemplate;
 
-    /** Legacy starting template (0.0.39): effective permissions live in {@code body_function_grants}. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "permission_group_id")
     private @Nullable TPermissionGroup permissionGroup;

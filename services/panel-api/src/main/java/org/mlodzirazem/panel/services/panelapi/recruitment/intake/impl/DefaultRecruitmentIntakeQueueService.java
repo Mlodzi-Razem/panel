@@ -90,7 +90,6 @@ class DefaultRecruitmentIntakeQueueService implements RecruitmentIntakeQueueServ
             throw new RuleViolationException("DISTRICT_REQUIRED", "Assign a district before accepting");
         }
 
-        // checked up front: the unique index would also refuse it, but the database error names the address
         if (hasOpenCase(district.getId(), intake.getEmail())) {
             throw new ConflictException("OPEN_CASE_EXISTS",
                 "An open case for this e-mail already exists in this district");
@@ -108,7 +107,6 @@ class DefaultRecruitmentIntakeQueueService implements RecruitmentIntakeQueueServ
 
         intake.setCaseId(caseId);
         close(intake, RecruitmentIntakeStatus.ACCEPTED, actorMemberId);
-        // erased before the first flush: the schema never holds an accepted submission with data
         intake.erasePersonalData(now());
         intakes.saveAndFlush(intake);
         journal.record("ACCEPTED", intakeId, "intake-accept", List.of("caseId", "status"),
@@ -147,10 +145,6 @@ class DefaultRecruitmentIntakeQueueService implements RecruitmentIntakeQueueServ
         eraseNow(intake, actorMemberId);
     }
 
-    /**
-     * One transaction for the whole run: the volumes are bounded by the intake limits. Every row is locked and
-     * checked again, so a decision taken meanwhile in the back office wins.
-     */
     @Override
     @Transactional
     public void applyRetention() {
@@ -177,7 +171,6 @@ class DefaultRecruitmentIntakeQueueService implements RecruitmentIntakeQueueServ
             }
         }
 
-        // slots older than every limit window carry no further meaning
         int keepDays = Math.max(1, properties.getPendingRetentionDays());
         jdbc.update("DELETE FROM recruitment_intake_slots WHERE created_at < ?",
             Timestamp.from(now.toInstant().minus(Duration.ofDays(keepDays + 1L))));

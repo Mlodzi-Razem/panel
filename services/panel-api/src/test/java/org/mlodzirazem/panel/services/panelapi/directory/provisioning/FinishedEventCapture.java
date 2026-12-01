@@ -26,10 +26,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * Test listener of {@link AccountProvisioningFinished}: {@code @EventListener} that records the event after the commit of
- * the publishing transaction (the registry table of {@code @ApplicationModuleListener} is not on this branch).
- */
 @Component
 class FinishedEventCapture {
     final List<AccountProvisioningFinished> committed = new CopyOnWriteArrayList<>();

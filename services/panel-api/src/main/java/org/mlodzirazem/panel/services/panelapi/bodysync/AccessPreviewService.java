@@ -26,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Builds the "what will happen" preview from the function's permissions and the resources linked to the organ. */
 @Service
 @RequiredArgsConstructor
 public class AccessPreviewService {

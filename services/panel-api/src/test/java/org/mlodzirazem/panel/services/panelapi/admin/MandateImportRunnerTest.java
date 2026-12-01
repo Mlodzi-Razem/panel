@@ -40,7 +40,6 @@ class MandateImportRunnerTest extends DomainTestSupport {
 
     @Test
     void printsDryRunReportAndExitsCleanWithoutWriting() {
-        // the fixture member 9007 of the checked-in CSV — invented data, no real PESEL numbers
         var member = newMember("Robot", "Importowy", "mazowieckie");
         jdbc.update("UPDATE members SET member_id = '9007' WHERE id = ?", member.getId());
 

@@ -31,9 +31,6 @@ final class ReferenceCode {
     private ReferenceCode() {
     }
 
-    /**
-     * ISO 7064 mod 11-10 check digit.
-     */
     static int checkDigit(String digits) {
         int product = 10;
 

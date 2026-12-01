@@ -259,7 +259,6 @@ class CurrentMemberResolverTest extends DomainTestSupport {
                     try {
                         return resolver.resolve(entra(oid)).map(TMember::getId).orElse(null);
                     } catch (ConflictException lost) {
-                        // the losing request of a race gets a conflict, never a 500 (SEC-23)
                         return null;
                     }
                 };

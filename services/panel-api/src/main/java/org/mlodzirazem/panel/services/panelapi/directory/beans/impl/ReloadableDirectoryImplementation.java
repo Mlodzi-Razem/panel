@@ -43,10 +43,6 @@ public class ReloadableDirectoryImplementation implements DirectoryImplementatio
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private final Map<Class<? extends DirectoryInjectableComponent>, DirectoryInjectableComponent> cachedServices = new ConcurrentHashMap<>();
 
-    /**
-     * Returns a <b>cached proxy</b> which always calls <code>current().method()</code>. The proxy is cached for the
-     * lifetime of current <code>delegate</code>.
-     */
     @Override
     @SuppressWarnings("unchecked")
     public <T extends DirectoryInjectableComponent> T injectService(Class<T> serviceClass) {

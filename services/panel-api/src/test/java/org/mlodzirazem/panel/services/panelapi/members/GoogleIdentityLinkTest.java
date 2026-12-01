@@ -32,7 +32,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The first Google Workspace sign-in in {@code google} identity mode (fork GW): only a verified e-mail links. */
 @SpringBootTest(properties = {
     "panel.identity.provider=google",
     "panel.identity.google.client-id=panel-client.example"

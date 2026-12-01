@@ -66,11 +66,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Suspensions of membership rights (art. 10 statutu). Reading needs SUSPENSIONS_READ, recording and lifting need
- * SUSPENSIONS_MANAGE, both per the member's primary district (global for the ZK). Ending the mandates also needs
- * BODIES_MANAGE, because it closes functions.
- */
 @RestController
 @RequiredArgsConstructor
 @Transactional
@@ -358,8 +353,6 @@ public class SuspensionsController {
                           .toList();
     }
 
-    // ---- access ----
-
     private void requireRead(Caller caller, long memberId) {
         if (!caller.permissions().canForMember(PermissionType.SUSPENSIONS_READ, affiliations.districtsOf(memberId))) {
             throw new ForbiddenException("SUSPENSIONS_READ does not cover this member");
@@ -404,7 +397,6 @@ public class SuspensionsController {
         return DistrictScope.of(scope.districtIds().stream().filter(fees::contains).collect(Collectors.toSet()));
     }
 
-    /** The suspension must belong to the member named in the path; anything else is not found. */
     private void owned(long memberId, long suspensionId) {
         Suspension suspension = suspensions.get(suspensionId);
 
@@ -424,8 +416,6 @@ public class SuspensionsController {
 
         return members.get(memberId).getPreferredName();
     }
-
-    // ---- views ----
 
     private SuspensionResponse response(Caller caller, Suspension s, LocalDate today) {
         return response(caller, s, today, suspensions.positionLoss(s.id()));
@@ -474,8 +464,6 @@ public class SuspensionsController {
     private @Nullable String bodyName(long bodyId) {
         return bodies.findById(bodyId).map(b -> b.getName()).orElse(null);
     }
-
-    // ---- parsing ----
 
     private SuspendMember toCommand(long memberId, CreateSuspensionRequest request) {
         return new SuspendMember(

@@ -21,12 +21,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.Map;
 
-/**
- * {@code panel.start.links.<key>}: addresses of the quick links of the start page. Keys: {@code mail}, {@code chat},
- * {@code calendar}, {@code drive}, {@code wiki}, {@code help}; an empty or missing address hides the link
- * ({@code kawiarnia} and {@code panel} are pages of the Panel itself and need no address). Plain properties, set per
- * environment ({@code PANEL_START_LINK_MAIL} ...): the addresses change rarely and need no editor or migration.
- */
 @ConfigurationProperties("panel.start")
 public record StartProperties(Map<String, String> links) {
     public StartProperties {

@@ -20,24 +20,11 @@ package org.mlodzirazem.panel.services.panelapi.mail.impl;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailMessage;
 
-/**
- * The outbound channel of {@link DefaultTransactionalMail}: Microsoft Graph or Gmail, chosen by
- * {@code panel.mail.provider}. An implementation never throws for a delivery problem; it answers with a short error
- * code that carries no address, subject or body.
- */
 interface MailTransport {
-    /**
-     * @param sent      the provider accepted the message
-     * @param errorCode a provider error code, or {@code HTTP_<status>} / {@code UNREACHABLE} / {@code TOKEN_FAILED};
-     *                  null when sent
-     */
     record Result(boolean sent, @Nullable String errorCode) {
         static final Result SENT = new Result(true, null);
     }
 
-    /**
-     * The provider credentials are present; false makes the mail service report the mail as disabled.
-     */
     boolean configured();
 
     Result send(String sender, MailMessage message);

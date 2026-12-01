@@ -19,11 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.bodies;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * A non-blocking finding about a body's current composition (a report, not a rule): the statute
- * says how many people an organ has, but the panel records outcomes of elections held elsewhere,
- * so a gap is information, never a reason to refuse a legitimate record.
- */
 public record CompositionAdvisory(
     Code code,
     String message,
@@ -31,11 +26,8 @@ public record CompositionAdvisory(
     @Nullable String expected
 ) {
     public enum Code {
-        /** Art. 43 ust. 1: the board's size is not one of the sizes allowed for the district's membership. */
         DISTRICT_BOARD_SIZE_MISMATCH,
-        /** Art. 45 ust. 3: a local circle has at least 6 members. */
         LOCAL_CIRCLE_BELOW_MINIMUM,
-        /** Art. 22 ust. 1, 26 ust. 1, 32 ust. 1, 35 ust. 1: fewer people than the statute's fixed size (a vacancy). */
         BODY_COMPOSITION_INCOMPLETE
     }
 }

@@ -41,12 +41,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Package A1 — the mandate CSV importer. Acceptance: a fresh database (migrations + seed) takes a
- * 3–5 row file of invented data through dry run and apply; a rerun changes nothing; a forbidden
- * art. 18 pair and a missing uchwała are row errors, never silent closures; the audit carries
- * field names and counts only.
- */
 @SpringBootTest(properties = {
     "spring.main.web-application-type=none",
     "panel.mandates.file=unused.csv",
@@ -70,8 +64,6 @@ class MandateImporterTest extends DomainTestSupport {
     void clearEvents() {
         events.events.clear();
     }
-
-    // ------------------------------------------------------------------ happy path + idempotency
 
     @Test
     void dryRunThenApplyThenRerunOfAFreshRegisterFile() throws IOException {
@@ -107,7 +99,6 @@ class MandateImporterTest extends DomainTestSupport {
         assertThat(events.events).hasSize(3);
         assertThat(events.events).allMatch(e -> e.change() == BodyMembershipChanged.Change.CREATED);
 
-        // the ZK mandate of member 206 — read by jdbc: the entity graph stays detached outside the tx
         Map<String, Object> zk = jdbc.queryForMap("""
             SELECT b.code AS body_code, mt.code AS type_code, bm.valid_from, bm.valid_to,
                    bm.decision_reference, m.member_id
@@ -124,13 +115,11 @@ class MandateImporterTest extends DomainTestSupport {
         assertThat(zk.get("valid_to")).isNull();
         assertThat(zk.get("decision_reference")).isEqualTo("Uchwała ZK 1/2026");
 
-        // audit: one row per created mandate (field names only) + the summary with counts
         String payloads = auditPayloads(MandateImporter.AUDIT_OPERATION);
         assertThat(payloads).contains("decisionReference", "validFrom", "\"created\": 3", "\"rows\": 3");
         assertThat(payloads).doesNotContain("Uchwała ZK 1/2026", "Aga", "Testowa", "example.org");
         assertThat(auditCount(MandateImporter.AUDIT_OPERATION)).isEqualTo(4);
 
-        // rerun: nothing changes, nothing new is audited per mandate
         int perMandateAuditsBefore = auditRowsMentioning("membershipId");
         int membershipsBefore = membershipCount();
 
@@ -164,18 +153,14 @@ class MandateImporterTest extends DomainTestSupport {
         assertThat(membershipCount()).isEqualTo(2);
     }
 
-    // ------------------------------------------------------------------ statutory rejections
-
     @Test
     void forbiddenPairWithAnExistingMandateAbortsApplyAndEndsNothing() throws IOException {
         TMember coordinator = memberWithNumber("205");
 
-        // an open Zarząd Okręgu mandate — art. 18 ust. 1 pkt 6 group
         grant(coordinator, body("district-mazowieckie-board"), "COORDINATOR", today.minusMonths(6), null);
         memberWithNumber("206");
 
         Path file = MandateFile.file()
-                               // a clean row first: proving all-or-nothing means it is rolled back too
                                .row("206", "audit-commission", "CHAIR", "2026-01-01", "Uchwała KKR 1/2026")
                                .row("205", "national-board", "CO_CHAIR", "2026-01-02", "Uchwała ZK 1/2026")
                                .write(dir);
@@ -193,8 +178,8 @@ class MandateImporterTest extends DomainTestSupport {
         assertThat(applied.aborted()).isTrue();
         assertThat(applied.skipped()).isEqualTo(1);
         assertThat(applied.render()).contains("ABORTED, errors found, nothing was written");
-        assertThat(membershipCount()).isEqualTo(1); // only the pre-existing ZO grant
-        assertThat(auditCount(MandateImporter.AUDIT_OPERATION)).isZero(); // rolled back with the transaction
+        assertThat(membershipCount()).isEqualTo(1);
+        assertThat(auditCount(MandateImporter.AUDIT_OPERATION)).isZero();
         assertThat(events.events).isEmpty();
     }
 
@@ -208,7 +193,6 @@ class MandateImporterTest extends DomainTestSupport {
                                .row("205", "national-board", "CO_CHAIR", "2026-01-15", "Uchwała ZK 1/2026")
                                .write(dir);
 
-        // dry run looks at the register row by row, so the intra-file pair only surfaces at apply
         MandateImportReport dry = importer.run(file, false, false);
 
         assertThat(dry.created()).isEqualTo(2);
@@ -331,14 +315,10 @@ class MandateImporterTest extends DomainTestSupport {
             });
     }
 
-    // ------------------------------------------------------------------ warnings, unknowns, PII
-
     @Test
     void statutoryWarningsDoNotBlockTheImport() throws IOException {
         memberWithNumber("205");
 
-        // two consecutive terms in the body leave the candidate past the term limit (art. 43);
-        // the seeded ZK template has no plain MEMBER function — SECRETARY does
         grant(memberByNumber("205"), body("national-board"), "SECRETARY", today.minusMonths(26),
             today.minusDays(10));
         grant(memberByNumber("205"), body("national-board"), "SECRETARY", today.minusMonths(50),
@@ -394,7 +374,7 @@ class MandateImporterTest extends DomainTestSupport {
         assertThat(report.errors())
             .extracting(MandateImportProblem::code)
             .containsExactly("DUPLICATE_IN_FILE");
-        assertThat(report.created()).isEqualTo(1); // would-be, rolled back — nothing was written
+        assertThat(report.created()).isEqualTo(1);
         assertThat(membershipCount()).isZero();
     }
 
@@ -417,7 +397,7 @@ class MandateImporterTest extends DomainTestSupport {
 
         TBodyMembership stored = bodyMembershipRepository.findAll().getFirst();
 
-        assertThat(stored.getValidTo()).isEqualTo(LocalDate.of(2026, 12, 31)); // never reopened
+        assertThat(stored.getValidTo()).isEqualTo(LocalDate.of(2026, 12, 31));
     }
 
     @Test
@@ -435,8 +415,6 @@ class MandateImporterTest extends DomainTestSupport {
         assertThat(rendered).contains("Mandate import:", "Mode: dry run", "Rows: 1", "Created: 1");
         assertThat(rendered).doesNotContain("Aga", "Testowa", "example.org", "Uchwała ZK 1/2026");
     }
-
-    // ------------------------------------------------------------------ helpers
 
     private TMember memberWithNumber(String number) {
         TMember member = newMember("Aga", "Testowa", "mazowieckie");

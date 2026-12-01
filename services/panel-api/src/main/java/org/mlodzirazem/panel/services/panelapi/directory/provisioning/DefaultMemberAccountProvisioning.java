@@ -50,12 +50,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Implementation of {@link MemberAccountProvisioning}. {@link #enqueue} only writes an outbox row in the caller's
- * transaction (also with the switch off, SEC-35): no business operation ever waits for Graph, and a rollback takes the
- * task with it. The methods that do call Graph refuse with {@code PROVISIONING_DISABLED} unless {@link ProvisioningGate}
- * says provisioning is on.
- */
 @Service
 @RequiredArgsConstructor
 class DefaultMemberAccountProvisioning implements MemberAccountProvisioning {
@@ -99,7 +93,6 @@ class DefaultMemberAccountProvisioning implements MemberAccountProvisioning {
             return new ProvisioningTicket(ProvisioningTicket.Dispatch.DEDUPLICATED, existing.id(), existing.state());
         }
 
-        // W4: the person who asked is audited here, at the request; the worker only sees the system
         if (request instanceof ProvisioningRequest.AdoptMemberAccount || request instanceof ProvisioningRequest.EnableAccount) {
             String name = request instanceof ProvisioningRequest.AdoptMemberAccount ? "account-adopt-request" : "account-enable-request";
             auditLog.record("directory :: " + name,
@@ -111,7 +104,6 @@ class DefaultMemberAccountProvisioning implements MemberAccountProvisioning {
         if (opposite != null) {
             int superseded = tasks.supersede(opposite, request.subject(), request.mappingIdOrNull(), inserted.get(), clock.instant());
 
-            // a pending opposite intent that gave way to this one (e.g. an enable that cancels a waiting disable) is audited too
             if (superseded > 0 && actor.isPresent()) {
                 auditLog.record("directory :: job-supersede", AuditPayload.of("taskId", inserted.get())
                     .withId("supersededCount", superseded).withOutcome("SUPERSEDED"));
@@ -235,8 +227,6 @@ class DefaultMemberAccountProvisioning implements MemberAccountProvisioning {
         return graph.addressAvailability(address);
     }
 
-    // ------------------------------------------------------------------------------------------------- helpers
-
     private void requireEnabled() {
         if (!gate.enabled()) {
             throw new ProvisioningException(ProvisioningErrorCode.PROVISIONING_DISABLED);
@@ -248,10 +238,6 @@ class DefaultMemberAccountProvisioning implements MemberAccountProvisioning {
         return source == null ? Optional.empty() : source.current();
     }
 
-    /**
-     * The task a person wants to retry or release: the permission matching its kind (accounts or groups) and never on
-     * the person's own account. Without a permission nothing is revealed about whether the task exists.
-     */
     private Task managedTask(long taskId) {
         ProvisioningActorSource.Actor caller = actor().filter(a -> a.manageUsers() || a.manageGroups())
             .orElseThrow(() -> new ProvisioningException(ProvisioningErrorCode.ACTION_NOT_PERMITTED));

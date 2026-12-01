@@ -20,11 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.cockpit;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * @param ownedByViewer the viewer made it (owner of a private one, creator of a shared one is not tracked here)
- * @param editable      the viewer may change or delete it
- * @param layout        empty in listings
- */
 public record DashboardView(
     long id,
     String name,

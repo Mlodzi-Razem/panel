@@ -17,20 +17,10 @@
 
 package org.mlodzirazem.panel.services.panelapi.api.v1.recruitment;
 
-/**
- * The predefined list views of the recruitment procedure ("widoki filtrów"): each is a fixed filter over the
- * cases the caller may read. The names are the API contract of {@code ?view=}; the front end keeps no copy of the
- * criteria.
- */
 public enum RecruitmentCaseView {
-    /** "Rekrutacje, które trzeba przeprowadzić": every open case. */
     TO_CONDUCT,
-    /** "Osoby, które prawdopodobnie nie wysłały deklaracji": waiting for the declaration for more than N days. */
     PROBABLY_NO_DECLARATION,
-    /** "Osoby rekomendowane przez ZO". */
     RECOMMENDED,
-    /** "Osoby, co do których trwa głosowanie w ZK". */
     ZK_VOTING,
-    /** "Wpisy, które ZK powinno usunąć": rejected, not anonymised yet, past the waiting period. */
     TO_DELETE
 }

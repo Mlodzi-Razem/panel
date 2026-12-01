@@ -41,10 +41,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 
-/**
- * A fake Microsoft Graph (WireMock) in place of the tenant: the Entra properties of the test context point both the
- * authority and Graph at it, with dummy tenant, client and secret. Nothing here reaches a real tenant.
- */
 abstract class ProvisioningTestSupport extends DomainTestSupport {
     static final String SKU_MEMBER = "11111111-1111-1111-1111-111111111111";
     static final String SKU_TRIAL = "22222222-2222-2222-2222-222222222222";
@@ -79,7 +75,6 @@ abstract class ProvisioningTestSupport extends DomainTestSupport {
         jdbc.execute("DELETE FROM directory_accounts");
     }
 
-    /** The app-only token: an unsigned JWT whose {@code roles} claim carries the given application roles. */
     static String jwt(String... roles) {
         Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
         String header = encoder.encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
@@ -105,7 +100,6 @@ abstract class ProvisioningTestSupport extends DomainTestSupport {
             + "\"assignedLicenses\":[" + licenses + "]}";
     }
 
-    /** What the Panel sent to Graph, token requests excluded, oldest first. */
     static List<LoggedRequest> graphRequests() {
         return GRAPH.getAllServeEvents().stream().map(e -> e.getRequest())
             .filter(r -> !r.getUrl().contains("/oauth2/")).sorted(java.util.Comparator.comparing(LoggedRequest::getLoggedDate)).toList();
@@ -136,7 +130,6 @@ abstract class ProvisioningTestSupport extends DomainTestSupport {
         return jdbc.queryForObject("SELECT attempts FROM directory_provisioning_tasks WHERE id = ?", Integer.class, taskId);
     }
 
-    /** Registers an account directly, as if an earlier task had created it. */
     protected long registerAccount(AccountSubject subject, String kind, String origin, String number, String objectId, String status) {
         Long memberId = subject instanceof AccountSubject.Member m ? m.id() : null;
         Long caseId = subject instanceof AccountSubject.Candidate c ? c.id() : null;
@@ -145,7 +138,6 @@ abstract class ProvisioningTestSupport extends DomainTestSupport {
             + "VALUES (?, ?, ?, ?, ?, ?::uuid, ?) RETURNING id", Long.class, memberId, caseId, kind, origin, number, objectId, status);
     }
 
-    /** The profile the stubbed source gives: member n is 100000+n, a trial case n is 990000+n. */
     static AccountProfile profileOf(AccountSubject subject) {
         boolean member = subject instanceof AccountSubject.Member;
         String number = String.format("%06d", (member ? 100_000 : 990_000) + subject.id());

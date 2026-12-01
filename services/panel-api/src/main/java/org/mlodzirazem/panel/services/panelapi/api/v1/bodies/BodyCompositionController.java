@@ -45,11 +45,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * The simple composition editor's side of an organ: what a function brings ("what will happen"), the resources linked
- * to the organ and their synchronisation with Google. Reading and syncing needs the right to edit the composition of
- * this organ; linking resources is organ administration (ORGANS_ADMIN).
- */
 @RestController
 @RequestMapping("/bodies/{id}")
 @RequiredArgsConstructor
@@ -123,7 +118,6 @@ public class BodyCompositionController {
         return new SyncResponse(sync.mode().name(), sync.status(id));
     }
 
-    /** The differences with Google, computed now (contacts Google only when the directory is enabled). */
     @PostMapping("/sync/report")
     public SyncReport report(@PathVariable("id") long id) {
         callers.requireCompositionManager(bodies.get(id));

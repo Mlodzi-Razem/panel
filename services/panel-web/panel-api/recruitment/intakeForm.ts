@@ -15,21 +15,12 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/**
- * Client of the PUBLIC "I want to join" form (route /dolacz). The endpoints are anonymous, so no service token is
- * minted. Submitted values are never logged and never put in a URL.
- */
 import * as z from "zod";
 import env from "@/config/env";
 
 const PATH = "/public/recruitment-intake";
 const CLIENT_ADDRESS_HEADER = "X-Panel-Client-Address";
 
-/**
- * Version of the consent and privacy notice in the messages of this application (key `intakeForm`). It is sent
- * with a submission as the record of what the person agreed to, and must equal the version panel-api expects.
- * Change it together with the text.
- */
 export const INTAKE_CONSENT_VERSION = "intake-2026-11-draft-1";
 
 const formSchema = z.object({
@@ -62,7 +53,6 @@ function url(): string {
     return env.PANEL_API_URL.replace(/\/+$/, "") + PATH;
 }
 
-/** The open form, or null when it is switched off, outdated against the texts of this build, or unreachable. */
 export async function getIntakeForm(): Promise<IntakeFormData | null> {
     try {
         const response = await fetch(url(), {headers: {Accept: "application/json"}, cache: "no-store"});

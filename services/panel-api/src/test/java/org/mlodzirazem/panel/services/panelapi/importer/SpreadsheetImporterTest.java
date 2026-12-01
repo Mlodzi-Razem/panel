@@ -70,7 +70,6 @@ class SpreadsheetImporterTest extends DomainTestSupport {
 
     @AfterEach
     void restoreNumberSequence() {
-        // setval is not transactional: put the shared sequence back for the other test classes
         jdbc.queryForObject("SELECT setval('seq_member_number_allocation', ?, ?)", Long.class,
             sequenceBefore.get("last_value"), sequenceBefore.get("is_called"));
     }

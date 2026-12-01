@@ -45,7 +45,6 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/** Keyless signing: pod token -> STS -> signJwt -> the usual JWT bearer exchange. Google is never contacted. */
 class WorkloadIdentityJwtSignerTest {
     private static final String STS = "https://sts.example/v1/token";
     private static final String IAM = "https://iam.example";
@@ -114,7 +113,6 @@ class WorkloadIdentityJwtSignerTest {
         server.expect(once(), requestTo(GoogleDirectoryTestSupport.TOKEN_URL))
               .andExpect(request -> assertThat(body(request)).contains("assertion=signed-a"))
               .andRespond(withSuccess("{\"access_token\":\"mail-a\",\"expires_in\":3600}", MediaType.APPLICATION_JSON));
-        // a second subject reuses the federated token: no second STS call
         server.expect(once(), requestTo(SIGN_JWT))
               .andRespond(withSuccess("{\"signedJwt\":\"signed-b\"}", MediaType.APPLICATION_JSON));
         server.expect(once(), requestTo(GoogleDirectoryTestSupport.TOKEN_URL))

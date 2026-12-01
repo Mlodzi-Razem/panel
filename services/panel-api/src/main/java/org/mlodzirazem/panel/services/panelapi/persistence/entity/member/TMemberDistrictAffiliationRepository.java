@@ -68,11 +68,6 @@ public interface TMemberDistrictAffiliationRepository extends JpaRepository<TMem
         """)
     List<TMemberDistrictAffiliation> findOpenByMemberId(@Param("memberId") Long memberId);
 
-    /**
-     * Members that belong to the district on the given day through an affiliation of the given kind,
-     * leaving out members in the given statuses (e.g. removed ones). Statute art. 43 ust. 1 sizes
-     * a district board by this number.
-     */
     @Query("""
         select count(distinct a.member.id) from TMemberDistrictAffiliation a
         where a.district.id = :districtId and a.kind = :kind

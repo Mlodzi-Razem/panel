@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
-/** An announcement as readers see it; {@code authorLabel} is the first name and the initial of the last name. */
 public record Announcement(
     long id,
     long bodyId,

@@ -15,9 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Client-safe constants: no imports, so "use client" components can use them without pulling the API client
-// (and with it next/headers) into the browser bundle.
-
 export const POST_KINDS = ['DISCUSSION', 'QUESTION', 'POLL', 'PRAISE', 'ANNOUNCEMENT'] as const;
 export const COMPOSABLE_KINDS = ['DISCUSSION', 'QUESTION', 'POLL', 'PRAISE'] as const;
 export const TABS = ['ALL', 'QUESTIONS', 'ANNOUNCEMENTS', 'POLLS'] as const;

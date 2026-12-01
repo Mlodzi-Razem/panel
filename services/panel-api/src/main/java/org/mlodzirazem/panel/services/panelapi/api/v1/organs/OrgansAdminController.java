@@ -47,10 +47,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * Administration of organ kinds, functions and the permission matrix. Everything needs ORGANS_ADMIN in the GLOBAL
- * scope (the ZK proxy for IT, the IT team, administrators); the rules live in {@link OrganAdminService}.
- */
 @RestController
 @RequiredArgsConstructor
 public class OrgansAdminController {
@@ -193,7 +189,6 @@ public class OrgansAdminController {
         return organs.matrix(id);
     }
 
-    /** {@code dryRun} defaults to true: nothing is saved unless the caller says {@code dryRun=false}. */
     @PutMapping("/organs/kinds/{id}/matrix")
     public MatrixPreview updateMatrix(
         @PathVariable("id") long id,

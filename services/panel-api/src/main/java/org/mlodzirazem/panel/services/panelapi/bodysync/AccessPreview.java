@@ -21,10 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * What a person holding one function in one organ gets, so the page can say it before the change is saved.
- * Permissions are codes with the scope they apply in (BODY: this organ, LOCAL: the district of the organ, GLOBAL: all).
- */
 public record AccessPreview(
     String functionName,
     @Nullable String mainGroup,

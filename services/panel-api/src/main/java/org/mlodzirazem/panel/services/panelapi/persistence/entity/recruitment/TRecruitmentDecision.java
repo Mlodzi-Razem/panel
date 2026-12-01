@@ -39,11 +39,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 
 import java.time.LocalDate;
 
-/**
- * A collegial decision of an organ with its resolution signature
- * (pattern: {@code suspensions.decision_signature}). Accepting a case
- * requires one {@code ZK_APPROVAL} and one {@code ZO_ADMISSION_RESOLUTION}.
- */
 @Getter
 @Setter
 @Entity

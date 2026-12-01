@@ -376,7 +376,6 @@ class RecruitmentCaseServiceTest extends DomainTestSupport {
         opened.setStatus(RecruitmentCaseStatus.AWAITING_DECLARATION);
         caseRepository.saveAndFlush(opened);
 
-        // AWAITING_DECLARATION: the declaration arrival stays artifact-gated (M4a).
         RecruitmentCaseTransitionOption artifactGate = recruitmentCases.availableTransitions(opened.getId())
             .stream()
             .filter(option -> option.target() == RecruitmentCaseStatus.DECLARATION_RECEIVED)
@@ -423,7 +422,6 @@ class RecruitmentCaseServiceTest extends DomainTestSupport {
             .containsExactly(RecruitmentRejectionReason.VOTE_FAILED, RecruitmentRejectionReason.ZK_BAN,
                 RecruitmentRejectionReason.OTHER);
 
-        // One decision is not enough; with both recorded the admission (M6a) opens.
         TMember zk = newMember("Bogna", "Krajowa", "mazowieckie");
         grant(zk, body("national-board"), "CO_CHAIR");
         workflow.recordZkApproval(voting.getId(), zk.getId(), body("national-board").getId(),

@@ -19,7 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.notifications;
 
 import java.util.Map;
 
-/** One row of the preference matrix: the effective mode per channel for a category. */
 public record CategoryPreference(
     NotificationCategory category,
     String label,

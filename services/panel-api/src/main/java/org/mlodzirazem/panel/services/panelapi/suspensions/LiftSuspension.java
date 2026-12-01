@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.Set;
 
-/** Lifting writes the lift once; lifting does not restore the mandates that were ended on the suspension's basis. */
 public record LiftSuspension(
     @Nullable LocalDate liftedOn,
     @Nullable String reason,

@@ -27,7 +27,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-/** {@link ProfileSyncPort} over the Directory API; {@link Mode#DISABLED} when the directory client is not there. */
 @Component
 @ConditionalOnProperty(name = "panel.google.profile-sync.provider", havingValue = "google", matchIfMissing = true)
 @EnableConfigurationProperties({ProfileSyncProperties.class, GoogleDirectoryProperties.class})

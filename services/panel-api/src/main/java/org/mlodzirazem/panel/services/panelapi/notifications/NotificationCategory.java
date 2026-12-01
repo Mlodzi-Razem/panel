@@ -17,11 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.notifications;
 
-/**
- * What a member can switch on or off. A mandatory category (statutory deadlines of the recruitment, decisions about the
- * recipient) cannot be switched off in the Panel channel. The defaults are the starting point of a member who has not
- * chosen anything.
- */
 public enum NotificationCategory {
     RECRUITMENT_DEADLINES("Terminy rekrutacji", true, DeliveryMode.INSTANT, DeliveryMode.INSTANT),
     RECRUITMENT("Sprawy rekrutacyjne", false, DeliveryMode.INSTANT, DeliveryMode.DIGEST),
@@ -53,7 +48,6 @@ public enum NotificationCategory {
         return mandatory;
     }
 
-    /** The mode used when the member has not chosen one. The panel channel is on for everybody. */
     public DeliveryMode defaultMode(NotificationChannel channel) {
         return switch (channel) {
             case PANEL -> DeliveryMode.INSTANT;

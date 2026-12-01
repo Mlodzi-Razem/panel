@@ -32,7 +32,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** The allocation loop in isolation: skipping taken numbers, the attempt cap and the reserved band. */
 class DefaultRecruitmentAdmissionServiceAllocationTest {
     private final TMemberRepository members = mock(TMemberRepository.class);
 

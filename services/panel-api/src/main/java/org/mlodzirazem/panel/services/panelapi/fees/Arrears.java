@@ -23,17 +23,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
-/**
- * Arrears of a member on a date. Only dues that are overdue and not covered by a deferral count; those covered by a
- * deferral are reported separately as justified.
- *
- * @param since            when the arrears started (the due date of the oldest unjustified overdue due; for a deferred
- *                         due the end of the deferral), or null when there are none
- * @param months           completed months between {@code since} and {@code asOf}
- * @param overdueAmount    outstanding amount of the unjustified overdue dues
- * @param justifiedDues    overdue dues covered by a running deferral
- * @param justifiedAmount  their outstanding amount
- */
 public record Arrears(
     @Nullable LocalDate since,
     LocalDate asOf,
@@ -55,23 +44,14 @@ public record Arrears(
         return new Arrears(since, asOf, months, overdueDues, overdueAmount, justifiedDues, justifiedAmount);
     }
 
-    /**
-     * True when the arrears have lasted longer than the given number of months.
-     */
     public boolean longerThan(int monthsLimit) {
         return since != null && since.plusMonths(monthsLimit).isBefore(asOf);
     }
 
-    /**
-     * Longer than {@link ArrearsService#ELECTORAL_RIGHTS_MONTHS} months (the electoral rights rule of the register).
-     */
     public boolean suspendsElectoralRights() {
         return longerThan(ArrearsService.ELECTORAL_RIGHTS_MONTHS);
     }
 
-    /**
-     * Longer than {@link ArrearsService#EXCLUSION_MONTHS} months.
-     */
     public boolean groundsForExclusion() {
         return longerThan(ArrearsService.EXCLUSION_MONTHS);
     }

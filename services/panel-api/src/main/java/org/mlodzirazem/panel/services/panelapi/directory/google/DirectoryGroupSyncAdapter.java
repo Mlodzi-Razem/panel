@@ -33,11 +33,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Always present; delegates to {@link GoogleGroupSync} when that exists (directory and group sync enabled) and
- * otherwise reports only the Panel's side, so an organ page can show "what would be kept in the group" before anything
- * is switched on.
- */
 @Component
 @EnableConfigurationProperties({GroupSyncProperties.class, GoogleDirectoryProperties.class})
 class DirectoryGroupSyncAdapter implements GroupSyncPort {

@@ -10,10 +10,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * W3: the event is stored as JSON by Spring Modulith and read back after a restart; the round trip must give the same
- * event for both kinds of subject, without any type information in the payload.
- */
 class AccountProvisioningFinishedSerializationTest {
     private final JsonMapper json = JsonMapper.builder().build();
 

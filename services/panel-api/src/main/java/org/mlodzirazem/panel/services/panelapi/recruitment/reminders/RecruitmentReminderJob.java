@@ -26,10 +26,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
-/**
- * Daily run (cron {@code panel.api.recruitment.reminders.cron}, 07:00 Europe/Warsaw by default). The clock is the
- * single {@link Clock} bean; the cron trigger only decides when to look.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

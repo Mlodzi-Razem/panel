@@ -21,17 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * A Directory user reduced to what the Panel needs; held in memory for one operation, never stored. {@code id} equals
- * the OpenID {@code sub} of the same account.
- *
- * @param id              Directory user id (= Google {@code sub})
- * @param primaryEmail    primary address
- * @param suspended       account suspended
- * @param memberNumber    the {@code organization} external id: the six-digit member number, if set
- * @param otherExternalIds external ids of other types and organization ids beyond the first, kept when the number is written
- * @param aliases         alias addresses
- */
 public record GoogleUser(
     String id,
     String primaryEmail,
@@ -40,7 +29,6 @@ public record GoogleUser(
     List<ExternalId> otherExternalIds,
     List<String> aliases
 ) {
-    /** One Directory {@code externalIds} entry. */
     public record ExternalId(String type, String value) {
     }
 

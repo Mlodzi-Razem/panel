@@ -28,9 +28,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Builds a ban file (art. 9 ust. 5) for tests — semicolon-separated, as the owner's own files are.
- */
 final class BanFile {
     static final String HEADER = "pesel;od;do;uchwała;powód";
 

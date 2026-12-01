@@ -1,7 +1,3 @@
-# dev/Makefile — ergonomics for the local development database (see dev/README.md).
-# Use from anywhere: `make -C dev db-up` (or `cd dev && make db-up`).
-# Targets only touch the panel-dev compose project; the live panel-pg on 5432 stays alone.
-
 DEV_DIR     := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 COMPOSE     := docker compose -f $(DEV_DIR)/compose.yaml
 PSQL        := psql -U panel -d panel -v ON_ERROR_STOP=1

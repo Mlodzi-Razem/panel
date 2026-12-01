@@ -32,15 +32,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Whether provisioning may call Microsoft Graph right now: the switch is on, Graph is configured and (SEC-2) the
- * application token does not carry a tenant-wide permission that SEC-1 forbids. With the switch off nothing is asked of
- * Graph, not even a token; with the switch on the token is read once and the answer is cached for a few minutes.
- *
- * <p>The check decodes the {@code roles} claim of the app-only token without verifying its signature: the claim is only
- * read to refuse to start, never to authorise anything. A token that cannot be read counts as "not enabled". Only the
- * <em>names</em> of the forbidden permissions are logged, never the token.</p>
- */
 @Slf4j
 @Component
 class ProvisioningGate {
@@ -103,9 +94,6 @@ class ProvisioningGate {
         return true;
     }
 
-    /**
-     * The forbidden roles of the token, empty when there are none, or null when the token cannot be read.
-     */
     Set<String> forbiddenRoles(String jwt) {
         try {
             String[] parts = jwt.split("\\.");
@@ -123,7 +111,6 @@ class ProvisioningGate {
                         found.add(name);
                     }
 
-                    // O2: Mail.Send shares this token with the mail sender; accepted for now, but never silently
                     if ("Mail.Send".equals(role)) {
                         log.warn("provisioning token also holds Mail.Send (shared with the mail sender); see checklist E1");
                     }

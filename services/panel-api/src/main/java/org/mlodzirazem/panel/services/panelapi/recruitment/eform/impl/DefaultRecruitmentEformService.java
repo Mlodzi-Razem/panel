@@ -80,21 +80,10 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * The e-declaration flow behind the magic link (M4a). One live session per case: issuing a new
- * link expires the previous one. The token itself lives only in the link response (the session
- * row keeps its SHA-256 hash). Form submissions stay anonymous on the wire — the values land on
- * the case columns, the session remembers submitted field names only, and every audit trail and
- * case event carries names, never values. The declaration recording always runs as the link
- * creator (the RECRUITMENT_MANAGE holder who invited the candidate): the anonymous candidate
- * cannot appear as the deciding actor.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 class DefaultRecruitmentEformService implements RecruitmentEformService {
-    // the entity enum shares its name with the DeclarationForm response record of the interface;
-    // the fully qualified constants keep the two apart
     private static final org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.DeclarationForm
         ELECTRONIC_FORM = org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.DeclarationForm.ELECTRONIC;
     private static final org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.DeclarationForm
@@ -102,7 +91,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
 
     private static final int MAX_CORRECTION_REASON = 500;
 
-    /** pdfUrl points at the API itself (panel-web serves the file through its own proxy), unlike the form link. */
     private static final String PDF_PATH_PREFIX = "/public/declaration-form/";
 
     private static final String CODE_TOKEN_INVALID = "TOKEN_INVALID";
@@ -179,7 +167,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         return new DeclarationLink(token, formUrl, expiresAt, emailDispatch);
     }
 
-    /** E-mails the link after the commit; the candidate's address and the token are never logged or stored. */
     private String mailLink(TRecruitmentCase candidateCase, String formUrl, ZonedDateTime expiresAt) {
         String email = candidateCase.getCandidateEmail();
 
@@ -249,7 +236,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
                 "The declaration of this form has already been signed");
         }
 
-        // art. 13 ust. 1 RODO: the information duty is acknowledged in the e-form; the paper scan carries its own clause
         if (!submission.infoDutyAcknowledged()) {
             throw new RuleViolationException("FIELD_REQUIRED",
                 "The information duty acknowledgement is required");
@@ -295,12 +281,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         return formView(session, token);
     }
 
-    /**
-     * The one validation + apply path of the declaration data, shared by the e-form and the paper scan
-     * so that both refuse and accept identically: name pairs, required formal names and PESEL, the
-     * special-category consent, PESEL checksum, admission age and the generic block rules; then the
-     * case columns are set.
-     */
     private void applyDeclarationData(
         TRecruitmentCase candidateCase,
         DeclarationFormSubmission submission,
@@ -315,7 +295,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         requirePresent(submission.formalLastName(), "The formal last name is required");
         requirePresent(submission.personalId(), "The personal identifier is required");
 
-        // art. 9 ust. 2 lit. c: the special-category consent is a precondition of the declaration
         if (!submission.specialCategoryConsent()) {
             throw new RuleViolationException("FIELD_REQUIRED",
                 "The special-category data consent decision is required");
@@ -349,7 +328,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         cases.saveAndFlush(candidateCase);
     }
 
-    /** PESEL checksum, match with a known birth date and the statutory admission age at {@code ageDate}. */
     private static String validPersonalId(TRecruitmentCase candidateCase, @Nullable String raw, LocalDate ageDate) {
         String personalId = RecruitmentEformRules.normalizePersonalId(raw,
             candidateCase.getCandidateBirthDate());
@@ -431,7 +409,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         session.setSignedAt(ZonedDateTime.now(clock));
         sessions.saveAndFlush(session);
 
-        // the anonymous upload is recorded by the RECRUITMENT_MANAGE holder who issued the link
         workflow.recordDeclaration(candidateCase.getId(), recorder, ELECTRONIC_FORM,
             candidateCase.getAssessmentTrack(), LocalDate.now(clock));
 
@@ -469,7 +446,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         boolean formalDataPresent = filled(candidateCase.getCandidateFormalIdentifier());
 
         if (formalDataPresent) {
-            // the candidate already filled the e-form: data changes are a reasoned correction, not a scan side effect
             if (data != null && (filled(data.formalFirstName()) || filled(data.formalLastName())
                 || filled(data.preferredFirstName()) || filled(data.preferredLastName())
                 || filled(data.pronouns()) || filled(data.personalId()))) {
@@ -477,13 +453,11 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
                     "The case already has the formal data; correct it through a data correction with a reason");
             }
         } else {
-            // a missing data block fails the same required-field checks as an empty e-form
             applyDeclarationData(candidateCase, data != null ? data
                 : new DeclarationFormSubmission(null, null, null, null, null, null, null, null, false, false, false),
                 BlockChannel.SCAN, actorMemberId);
         }
 
-        // no electronic signature can arrive once the paper declaration is recorded
         expireLiveSessions(caseId);
 
         TDeclarationArtifact scanArtifact = new TDeclarationArtifact();
@@ -624,7 +598,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         event.setCreatedBy(members.getReferenceById(actorMemberId));
         caseEvents.saveAndFlush(event);
 
-        // the audit trail carries the field names only — neither the values nor the reason
         auditLog.record("recruitment :: candidate-data-correction",
             AuditPayload.of("caseId", caseId)
                 .withId("actorId", actorMemberId)
@@ -643,18 +616,12 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
             });
     }
 
-    /**
-     * @param blockChannel where the declaration comes from; null only logs the refusal
-     * @param actorMemberId the member acting in the back office; null for the anonymous public form
-     */
     private void requireNotBlocked(
         String personalId,
         TRecruitmentCase candidateCase,
         @Nullable BlockChannel blockChannel,
         @Nullable Long actorMemberId
     ) {
-        // one generic message, no detail which rule fired (phishing/ban hygiene, art. 9 ust. 5);
-        // the reason category stays in the server log and, as a code, on the case timeline
         if (members.findByFormalIdentifier(personalId).isPresent()) {
             blocked(candidateCase, BlockReason.EXISTING_MEMBER, blockChannel, actorMemberId);
         }
@@ -690,11 +657,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         throw RecruitmentEformService.declarationBlocked();
     }
 
-    /**
-     * The refusing transaction still holds the case row lock (the session or case lock of the caller), so the
-     * event is written only once that transaction rolled back: a REQUIRES_NEW insert referencing the case
-     * would wait for the caller's lock and never return. A failure here is logged by type only.
-     */
     private void recordBlockAfterRollback(
         long caseId,
         BlockReason reason,
@@ -874,10 +836,6 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
         return jsonMapper.writeValueAsString(node);
     }
 
-    /**
-     * Before the form is filled the greeting keeps the intake name. Once the declaration is filled or signed
-     * it uses the display rule, so a declared preferred name is the one the candidate sees.
-     */
     private static String greeting(TRecruitmentCase candidateCase, boolean filled) {
         if (filled) {
             RecruitmentCandidateNames.Display name = RecruitmentCandidateNames.display(candidateCase);

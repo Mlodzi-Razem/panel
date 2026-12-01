@@ -27,10 +27,6 @@ import org.mlodzirazem.panel.services.panelapi.directory.api.provisioning.Subjec
 import org.mlodzirazem.panel.services.panelapi.directory.provisioning.ProvisioningTasks.Task;
 import org.springframework.context.ApplicationEventPublisher;
 
-/**
- * The trace every finished task leaves: one audit row (names and ids only) and the {@link AccountProvisioningFinished}
- * event. Called inside the transaction that records the outcome, from the worker and from the claim (expired attempts).
- */
 final class ProvisioningOutcomes {
     private ProvisioningOutcomes() {
     }

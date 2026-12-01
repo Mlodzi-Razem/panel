@@ -38,23 +38,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * The Admin SDK Directory API (users, aliases, groups, group members) over plain REST. It is the only class that
- * talks to {@code admin.googleapis.com}. Rules it enforces itself:
- *
- * <ul>
- *     <li>nothing runs without {@code panel.google.directory.enabled}, and every write needs {@code write-enabled}
- *     as well;</li>
- *     <li>user and group keys are checked (an address of the Workspace domain or a numeric id) before they enter a
- *     URL, and group member keys likewise;</li>
- *     <li>the member number is the {@code organization} external id with six digits and leading zeros; another
- *     value already present is never overwritten ({@link Code#MEMBER_NUMBER_CONFLICT});</li>
- *     <li>no response body, header or cause leaves the class: a failure is a {@link GoogleDirectoryException} with a
- *     {@link Code} (Google's messages quote addresses).</li>
- * </ul>
- *
- * Tests run it against a stubbed {@link RestClient}; no real call is ever made by the application tests.
- */
 @Slf4j
 public class GoogleDirectoryClient {
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() {
@@ -65,7 +48,6 @@ public class GoogleDirectoryClient {
     private static final Pattern BUILDING_ID = Pattern.compile("^[a-z0-9-]{1,100}$");
     private static final int MAX_PAGES = 100;
 
-    /** A group member entry; {@code role} is OWNER, MANAGER or MEMBER. */
     public record GroupMember(String id, String email, String role, String type, String status) {
         @Override
         public String toString() {
@@ -82,10 +64,6 @@ public class GoogleDirectoryClient {
         this(properties, token, token, restClient);
     }
 
-    /**
-     * @param buildingsToken the token for the Buildings API ({@code admin.directory.resource.calendar}); a separate one,
-     *                       so that a domain-wide delegation lacking that scope does not break the users and groups
-     */
     public GoogleDirectoryClient(GoogleDirectoryProperties properties, GoogleAccessToken token,
                                  GoogleAccessToken buildingsToken, RestClient restClient) {
         this.properties = properties;
@@ -97,8 +75,6 @@ public class GoogleDirectoryClient {
     public boolean enabled() {
         return properties.enabled();
     }
-
-    // ---- users ------------------------------------------------------------------------------------------------
 
     public Optional<GoogleUser> getUser(String userKey) {
         requireEnabled();
@@ -124,7 +100,6 @@ public class GoogleDirectoryClient {
         return Optional.ofNullable(body).map(GoogleDirectoryClient::toUser);
     }
 
-    /** All users of the domain (paginated, at most {@value #MAX_PAGES} pages of 500). */
     public List<GoogleUser> listUsers() {
         requireEnabled();
         List<GoogleUser> users = new ArrayList<>();
@@ -156,12 +131,6 @@ public class GoogleDirectoryClient {
         throw new GoogleDirectoryException(Code.TOO_MANY_PAGES);
     }
 
-    /**
-     * Writes the member number as the user's {@code organization} external id, keeping every other external id. The
-     * same number again is a no-op; a different one is a {@link Code#MEMBER_NUMBER_CONFLICT}.
-     *
-     * @return true when something was written
-     */
     public boolean setMemberNumber(String userKey, String memberNumber) {
         requireWritable();
 
@@ -190,7 +159,6 @@ public class GoogleDirectoryClient {
         return true;
     }
 
-    /** The business card part of a user: organisations, desk locations and the photo; the rest of the user is not read. */
     public Optional<GoogleProfile> getProfile(String userKey) {
         requireEnabled();
         String key = checkedKey(userKey);
@@ -214,13 +182,6 @@ public class GoogleDirectoryClient {
         }
     }
 
-    /**
-     * Writes the job title and department into the primary organisation entry (created when absent, every other key
-     * and entry kept) and, when {@code buildingId} is given, pins the user to that building through the {@code desk}
-     * location. Sends nothing when Google already holds exactly this.
-     *
-     * @return true when something was written
-     */
     public boolean patchProfile(String userKey, String title, String department, @Nullable String buildingId,
                                 String floorName) {
         requireWritable();
@@ -268,9 +229,6 @@ public class GoogleDirectoryClient {
         return true;
     }
 
-    // ---- buildings --------------------------------------------------------------------------------------------
-
-    /** The name of the building, empty when there is none (or the building has no name). */
     public Optional<String> getBuildingName(String buildingId) {
         requireEnabled();
 
@@ -294,12 +252,6 @@ public class GoogleDirectoryClient {
         }
     }
 
-    /**
-     * Makes the building exist with this name: creates it (one floor, no address) or fixes its name; nothing is sent
-     * when it is already right. With {@code apply} false the Google state is only compared.
-     *
-     * @return true when the building was (or, without {@code apply}, would be) created or renamed
-     */
     public boolean ensureBuilding(String buildingId, String name, String floorName, boolean apply) {
         if (apply) {
             requireWritable();
@@ -349,8 +301,6 @@ public class GoogleDirectoryClient {
             Map.of("alias", checkedAddress(alias)));
     }
 
-    // ---- groups -----------------------------------------------------------------------------------------------
-
     public boolean groupExists(String groupKey) {
         requireEnabled();
         String key = checkedKey(groupKey);
@@ -373,7 +323,6 @@ public class GoogleDirectoryClient {
         }
     }
 
-    /** Direct members of the group, every role, without derived membership. */
     public List<GroupMember> listGroupMembers(String groupKey) {
         requireEnabled();
         String key = checkedKey(groupKey);
@@ -407,7 +356,6 @@ public class GoogleDirectoryClient {
         throw new GoogleDirectoryException(Code.TOO_MANY_PAGES);
     }
 
-    /** Adds a plain MEMBER; owners and managers are decided in the Admin console or the Chat space, not here. */
     public void addGroupMember(String groupKey, String memberEmail) {
         requireWritable();
         send(HttpMethod.POST, "/admin/directory/v1/groups/{key}/members", checkedKey(groupKey),
@@ -434,8 +382,6 @@ public class GoogleDirectoryClient {
             throw failure(e);
         }
     }
-
-    // ---- plumbing ---------------------------------------------------------------------------------------------
 
     private Map<String, Object> pageOf(String url, Object[] variables) {
         try {
@@ -490,7 +436,6 @@ public class GoogleDirectoryClient {
         return checkedAddress(stripped);
     }
 
-    /** An address of the Workspace domain, lower-cased; anything else never enters a URL or a body. */
     private String checkedAddress(String address) {
         String lower = address.strip().toLowerCase(Locale.ROOT);
         int at = lower.lastIndexOf('@');
@@ -504,7 +449,6 @@ public class GoogleDirectoryClient {
     }
 
     private static GoogleDirectoryException failure(RestClientException e) {
-        // Never the body or the cause: Google quotes the addressed users and groups.
         Code code;
         String detail;
 

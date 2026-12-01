@@ -44,10 +44,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 
-/**
- * Statement import and the unmatched queue. Statements hold names, accounts and titles of third parties, so reading
- * them needs global FEES_MANAGE as well.
- */
 @RestController
 @RequestMapping("/fees")
 @RequiredArgsConstructor

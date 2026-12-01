@@ -44,7 +44,6 @@ class DefaultRecruitmentDuplicateWarnings implements RecruitmentDuplicateWarning
 
         List<Warning> warnings = new ArrayList<>();
 
-        // member_emails is the trigger-maintained, normalised union of domain_email, aliases and private_emails
         jdbc.query("SELECT m.id, m.member_id FROM member_emails e JOIN members m ON m.id = e.member_id "
                 + "WHERE e.email = ? ORDER BY m.id",
             (rs, _) -> new MemberRef(rs.getLong(1), rs.getString(2)), normalized)

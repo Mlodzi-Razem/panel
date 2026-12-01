@@ -19,6 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.finance.ksef;
 
 import java.time.LocalDate;
 
-/** An entry of the list of purchase invoices (the XML is fetched separately by its KSeF number). */
 public record KsefInvoiceRef(String ksefNumber, LocalDate issueDate) {
 }

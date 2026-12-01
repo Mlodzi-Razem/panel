@@ -22,13 +22,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
-/**
- * Columns of the owner's list of current functions (wave 0, package A1): who holds which function, in
- * which body, since when, under which resolution (uchwała). Every column is required — a mandate
- * without a decision reference cannot land in the register (the reference is the audit anchor of
- * art. 18 integrity). Headers are matched case- and diacritics-insensitively against a set of
- * synonyms so the owner's CSV needs no renaming.
- */
 enum MandateColumn {
     MEMBER("member", "numer członka", "nr członka", "numer", "numer legitymacji", "nr legitymacji", "member id",
         "member_id"),

@@ -17,10 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.fees;
 
-/**
- * Outcome of a dues generation: how many members were processed and how many dues were created, recalculated or
- * cancelled (exemptions).
- */
 public record DuesRun(int members, int created, int updated, int cancelled) {
     public static final DuesRun NONE = new DuesRun(0, 0, 0, 0);
 

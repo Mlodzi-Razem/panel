@@ -24,12 +24,6 @@ import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.ZonedDateTime;
 
-/**
- * What everyone with FEES_READ may see: that an adjustment applies and for which months, never why.
- *
- * @param to          null means open-ended
- * @param revokedFrom first month no longer covered after a revocation, or null
- */
 public record AdjustmentView(
     long id,
     long memberId,

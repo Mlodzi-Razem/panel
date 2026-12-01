@@ -21,12 +21,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 
-/**
- * unresolvedFeeTransactions/unresolvedFeeAmount: fee income left UNMATCHED (no existing member) and, in the amount,
- * also the share of multi-payer transfers for numbers that do not exist (left unallocated, no payment created).
- * Numbers only: no names, no titles, no IBANs. Member numbers appear solely in {@code unknownMemberNumbers}, which the
- * treasurer needs to fix the file.
- */
 public record LedgerHistoryReport(
     boolean dryRun,
     boolean applied,

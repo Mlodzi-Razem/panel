@@ -32,7 +32,6 @@ import org.hibernate.type.SqlTypes;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionScope;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
 
-/** One cell of the permission matrix: the function holds the permission in the scope (0.0.39). */
 @Getter
 @Setter
 @NoArgsConstructor

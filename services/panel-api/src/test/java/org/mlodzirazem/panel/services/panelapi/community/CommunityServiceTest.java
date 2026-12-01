@@ -32,7 +32,6 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The community feed over the demo space: decoding, the sidebar and who may mark the best answer. */
 @SpringBootTest(properties = {"panel.community.chat-mode=demo", "panel.community.calendar-mode=demo", "panel.community.history-import-enabled=true"})
 @PostgresTest
 class CommunityServiceTest extends DomainTestSupport {

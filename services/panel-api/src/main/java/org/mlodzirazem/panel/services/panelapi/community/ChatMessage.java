@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
-/** One message of a space as Chat returns it; {@code senderName} is null for the Chat app (the Panel). */
 public record ChatMessage(
     String name,
     String threadName,

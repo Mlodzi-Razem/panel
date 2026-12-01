@@ -35,10 +35,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 
 import java.time.LocalDate;
 
-/**
- * One ending (or later shortening) of a mandate. Append-only: it keeps the resolution that justified the
- * change and the end date it replaced, so that neither is ever overwritten.
- */
 @Getter
 @Setter
 @Entity

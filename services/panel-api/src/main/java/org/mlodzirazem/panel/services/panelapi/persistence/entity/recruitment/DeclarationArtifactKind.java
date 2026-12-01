@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment;
 
-/** Kind of a stored declaration artifact. */
 public enum DeclarationArtifactKind {
     TEMPLATE_PDF, SIGNED_PDF, SCAN
 }

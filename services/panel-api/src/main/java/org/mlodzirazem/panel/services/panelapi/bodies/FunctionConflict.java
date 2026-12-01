@@ -22,9 +22,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 
 import java.time.LocalDate;
 
-/**
- * Art. 21 incompatibility: the earlier membership would be ended on {@code endsOn} once the assignment is confirmed.
- */
 public record FunctionConflict(
     long membershipId,
     long bodyId,

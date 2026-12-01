@@ -26,12 +26,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.Per
 
 import java.util.List;
 
-/**
- * Administration of organ kinds ("rodzaj organu" = body template), their functions and the permission matrix
- * (function x permission -> scope). The caller checks ORGANS_ADMIN. Statute rules (member limits, incompatibility
- * pairs, function slots) stay in code: nothing here can change them, and the structure that follows from the statute
- * (kinds and functions of {@code statutory} kinds) is changed by migration, not here.
- */
 public interface OrganAdminService {
     List<KindSummary> kinds();
 
@@ -39,30 +33,22 @@ public interface OrganAdminService {
 
     KindDetail createKind(NewKind newKind);
 
-    /** Renaming is allowed for every kind; the cardinality only for kinds that are not statutory. */
     KindDetail updateKind(long kindId, @Nullable String name, @Nullable BodyCardinality cardinality);
 
-    /** Only non-statutory kinds, and only when no organ of the kind has a current or planned mandate. */
     KindDetail archiveKind(long kindId);
 
     KindDetail restoreKind(long kindId);
 
-    /** Only in non-statutory kinds. */
     KindDetail addFunction(long kindId, String name);
 
     KindDetail renameFunction(long functionId, String name);
 
-    /** Only in non-statutory kinds and only when nobody holds the function now; never a delete (the history stays). */
     KindDetail archiveFunction(long functionId);
 
     KindDetail restoreFunction(long functionId);
 
     Matrix matrix(long kindId);
 
-    /**
-     * Sets the given cells (null scope = the function does not hold the permission); other cells stay. With
-     * {@code dryRun} nothing is saved and the preview says what would change and for how many people.
-     */
     MatrixPreview updateMatrix(long kindId, List<CellChange> changes, boolean dryRun);
 
     record NewKind(
@@ -97,7 +83,6 @@ public interface OrganAdminService {
     ) {
     }
 
-    /** {@code archiveBlocker}: null when the kind can be archived, otherwise why not (STATUTORY, IN_USE). */
     record KindDetail(
         KindSummary summary,
         @Nullable Long parentTemplateId,
@@ -123,7 +108,6 @@ public interface OrganAdminService {
     ) {
     }
 
-    /** {@code affectedMembers}: people who hold, now, a function with at least one changed cell. */
     record MatrixPreview(boolean applied, List<MatrixChange> changes, long affectedMembers) {
     }
 }

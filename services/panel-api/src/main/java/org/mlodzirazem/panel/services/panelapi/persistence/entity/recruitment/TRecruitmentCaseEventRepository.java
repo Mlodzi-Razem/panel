@@ -33,11 +33,6 @@ public interface TRecruitmentCaseEventRepository extends JpaRepository<TRecruitm
     Optional<TRecruitmentCaseEvent> findFirstByRecruitmentCaseIdAndEventTypeOrderByCreatedAtDescIdDesc(
         long recruitmentCaseId, RecruitmentCaseEventType eventType);
 
-    /**
-     * Retention (M8): the reason of a candidate-data correction is free text typed by a case manager and may
-     * carry personal data; the key is dropped and replaced by a marker, the event itself (type, time, actor and
-     * changed field names) stays.
-     */
     @Modifying(flushAutomatically = true)
     @Query(value = "UPDATE recruitment_case_events SET payload = (payload - 'reason') || CAST('{\"reasonRedacted\": true}' AS jsonb)"
         + " WHERE case_id = :caseId AND event_type = CAST('CANDIDATE_DATA_CORRECTED' AS recruitment_case_event_type)"

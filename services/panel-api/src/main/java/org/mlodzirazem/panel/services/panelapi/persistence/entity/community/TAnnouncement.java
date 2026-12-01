@@ -31,10 +31,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
-/**
- * An organ announcement of the start page. Append-only: the database allows only the one-time withdrawal
- * ({@code withdrawnAt}/{@code withdrawnById}); nothing else is ever updated and nothing is deleted.
- */
 @Getter
 @Setter
 @Entity

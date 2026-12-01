@@ -19,7 +19,6 @@ import * as z from "zod";
 import { apiCall } from "@/panel-api/members/client";
 import { ApiResult } from "@/panel-api/members/types";
 
-/** The business card of a member: what the Panel also mirrors into Google. No phone number, no private address. */
 export const profileCardSchema = z.object({
     memberId: z.number(),
     displayName: z.string(),

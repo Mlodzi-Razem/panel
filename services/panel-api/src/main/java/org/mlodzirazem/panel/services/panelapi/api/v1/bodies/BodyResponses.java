@@ -43,7 +43,6 @@ public final class BodyResponses {
         @Nullable Long templateId,
         @Nullable String templateName,
         @Nullable Long parentBodyId,
-        /** True when the body was seeded by the migrations: such a body cannot be deleted (A3). */
         boolean seeded
     ) {
     }
@@ -53,7 +52,6 @@ public final class BodyResponses {
         String name,
         @Nullable String code,
         boolean isDefault,
-        /** Archived in the organ administration: not offered when assigning functions. */
         boolean archived
     ) {
     }
@@ -79,7 +77,6 @@ public final class BodyResponses {
     ) {
     }
 
-    /** What the caller may do with this organ (the page shows only what will work). */
     public record BodyAccess(boolean canManageComposition, boolean canManageLinkedResources, boolean canManageBodies) {
     }
 
@@ -95,7 +92,6 @@ public final class BodyResponses {
         @Nullable Integer maxExtensions,
         boolean creatable,
         List<Long> unavailableParentIds,
-        /** Why something is unavailable (ARCHIVED, ONE_NATIONAL_TAKEN, SOME_/ALL_DISTRICTS_TAKEN) or null. */
         @Nullable String unavailableReason,
         BodyCardinality cardinality,
         boolean statutory,

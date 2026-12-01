@@ -17,9 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.members;
 
-/**
- * Published (synchronously, in the changing transaction) when a member is created or its status, membership type or
- * {@code member_since} changed, so that fee dues can follow.
- */
 public record MemberFeeStateChanged(long memberId) {
 }

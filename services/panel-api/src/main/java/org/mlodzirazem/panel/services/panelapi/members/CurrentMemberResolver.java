@@ -23,20 +23,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember
 import java.util.Optional;
 
 public interface CurrentMemberResolver {
-    /**
-     * Linking rule: the member that holds an identity with the user's provider and subject. Without one, a first
-     * sign-in is linked by adding an identity (audited as {@code members :: link-user}):
-     * <ul>
-     *     <li>Google: the member whose {@code domain_email} equals the token e-mail (case-insensitive);</li>
-     *     <li>Entra: the member whose member number equals the enabled account's {@code employeeId}, read from
-     *     Microsoft Graph by object ID, leading zeros ignored.</li>
-     * </ul>
-     * A member is linked to at most one identity per provider. Otherwise empty.
-     */
     Optional<TMember> resolve(UserAuthInfo userAuthInfo);
 
-    /**
-     * Resolves the user bound to the current request, if any.
-     */
     Optional<TMember> current();
 }

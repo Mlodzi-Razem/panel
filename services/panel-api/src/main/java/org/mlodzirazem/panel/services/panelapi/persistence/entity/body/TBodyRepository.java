@@ -32,11 +32,6 @@ public interface TBodyRepository extends JpaRepository<TBody, Long> {
     @Query("select b from TBody b join fetch b.bodyTemplate t where t.kind = :kind order by b.name")
     List<TBody> findAllByKind(@Param("kind") BodyKind kind);
 
-    /**
-     * Statute 2026 keeps one organ of a kind in the whole country and one per district
-     * (PLAN-WORKFLOW.md, A3), so the existence checks below answer the kinds with limits;
-     * local circles, teams and districts themselves are unlimited.
-     */
     @Query("select case when count(b) > 0 then true else false end from TBody b where b.bodyTemplate.kind = :kind")
     boolean existsByKind(@Param("kind") BodyKind kind);
 
@@ -58,10 +53,6 @@ public interface TBodyRepository extends JpaRepository<TBody, Long> {
 
     long countByBodyTemplateId(Long templateId);
 
-    /**
-     * The body of the given kind installed under the parent body, e.g. the Zarząd Okręgu of a
-     * district. Districts seed exactly one board each; first match is enough for the caller.
-     */
     @Query("select b from TBody b where b.parentBody.id = :parentId and b.bodyTemplate.kind = :kind"
         + " order by b.id")
     List<TBody> findAllByParentBodyIdAndKind(@Param("parentId") long parentId, @Param("kind") BodyKind kind);

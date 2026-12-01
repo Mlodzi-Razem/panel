@@ -19,9 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.finance.ksef;
 
 public record KsefSessionStatus(State state, KsefEnvironment environment) {
     public enum State {
-        /** The integration is switched off (the default). */
         DISABLED,
-        /** Enabled, but no session is open. */
         NO_SESSION,
         ACTIVE
     }

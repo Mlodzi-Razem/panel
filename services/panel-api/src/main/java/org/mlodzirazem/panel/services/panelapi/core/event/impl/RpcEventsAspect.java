@@ -31,10 +31,6 @@ import org.springframework.stereotype.Component;
 public class RpcEventsAspect {
     private final ApplicationEventsRpcRegistry registry;
 
-    /**
-     * Methods annotated with @EventListener OR annotations annotated with @EventListener (@TransactionalEventListener
-     * etc.)
-     */
     @Pointcut(
         """
             @annotation(org.springframework.context.event.EventListener) ||

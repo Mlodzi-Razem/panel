@@ -20,7 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.suspensions;
 import lombok.Getter;
 import org.mlodzirazem.panel.services.panelapi.core.error.DomainException;
 
-/** Thrown with nothing written while warnings are not confirmed; answered as 409 CONFIRMATION_REQUIRED. */
 @Getter
 public class SuspensionConfirmationRequiredException extends DomainException {
     private final transient SuspensionCheck check;

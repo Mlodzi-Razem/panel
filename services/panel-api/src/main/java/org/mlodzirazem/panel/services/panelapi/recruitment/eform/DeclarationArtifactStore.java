@@ -17,16 +17,10 @@
 
 package org.mlodzirazem.panel.services.panelapi.recruitment.eform;
 
-/**
- * Storage of declaration artifacts (PO-5, filesystem facade for the staging volume today).
- * References are opaque strings the service persists in declaration_artifacts.storage_ref.
- */
 public interface DeclarationArtifactStore {
-    /** Persists the artifact and returns its storage reference. */
     String save(byte[] content);
 
     byte[] load(String storageRef);
 
-    /** Removes the stored artifact; an already missing artifact is not an error (idempotent). */
     void delete(String storageRef);
 }

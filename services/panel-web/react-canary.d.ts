@@ -15,6 +15,4 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// React built into Next's app router is the canary build: it exports <ViewTransition> at runtime,
-// the canary typings (already shipped in @types/react) make it visible to TypeScript.
 /// <reference types="react/canary" />

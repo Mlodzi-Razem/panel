@@ -37,14 +37,6 @@ import java.io.IOException;
 import java.time.ZonedDateTime;
 import java.util.List;
 
-/**
- * E-declaration endpoints (M4a). The back office links a case to the magic-link form
- * ({@code POST /recruitment-cases/{caseId}/declaration-link}, RECRUITMENT_MANAGE enforced by the
- * service); the candidate walks the anonymous {@code /public/declaration-form/{token}} surface:
- * landing, submit, template PDF and the PAdES-signed upload. The paper-scan fallback stays in the
- * back office. Status codes of the anonymous surface: 404 TOKEN_INVALID (no detail why), 410
- * TOKEN_EXPIRED, 409 CASE_CLOSED, 422 for the rule blocks (one generic block message).
- */
 @RestController
 @RequiredArgsConstructor
 public class RecruitmentDeclarationFormsController {

@@ -28,7 +28,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
-/** Made-up events for development. */
 final class DemoCalendarClient implements CalendarClient {
     private final Clock clock;
 

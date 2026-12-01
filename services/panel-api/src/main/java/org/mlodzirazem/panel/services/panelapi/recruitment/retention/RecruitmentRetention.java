@@ -20,28 +20,15 @@ package org.mlodzirazem.panel.services.panelapi.recruitment.retention;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
-/**
- * Retention of rejected recruitment cases (owner decision G-5): the declaration artifacts (PDF, scan) are purged
- * {@code artifact-days} after the case was closed, the candidate's personal data is wiped and the case marked
- * anonymized {@code rejected-case-days} after it was closed. "After N days" means from day N on:
- * {@code closed_at + N <= today}. Accepted and open cases are never touched.
- */
 public interface RecruitmentRetention {
-    /** One pass of the daily job on the application clock. */
     RetentionReport run();
 
-    /** One pass as of the given instant (the day is taken in the application clock's zone). */
     RetentionReport runAt(ZonedDateTime now);
 
-    /** Day on which the artifacts of a case closed on {@code closedAt} are purged. */
     LocalDate artifactsDueOn(LocalDate closedAt);
 
-    /** Day on which a case closed on {@code closedAt} is anonymized ("do usunięcia przez ZK"). */
     LocalDate caseDueOn(LocalDate closedAt);
 
-    /**
-     * Counters of a pass; nothing else leaves the job. A second pass without time passing reports all zeros.
-     */
     record RetentionReport(int casesAnonymized, int casesWithArtifactsPurged, int artifactsPurged, int failures) {
         public boolean changedNothing() {
             return casesAnonymized == 0 && casesWithArtifactsPurged == 0 && artifactsPurged == 0 && failures == 0;

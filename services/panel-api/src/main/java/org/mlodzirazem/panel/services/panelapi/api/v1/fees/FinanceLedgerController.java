@@ -48,10 +48,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 
-/**
- * The treasurer's ledger: historical import and the categories of bank and cash movements. Statements and the cash
- * book hold third-party data, so everything here but the category list needs global FEES_MANAGE.
- */
 @RestController
 @RequestMapping("/finance")
 @RequiredArgsConstructor
@@ -79,12 +75,7 @@ public class FinanceLedgerController {
         }
     }
 
-    /**
-     * The body is taken as raw bytes: its SHA-256 identifies the import (the same file cannot be recorded twice)
-     * and the JSON is read from the same bytes.
-     */
     @PostMapping(path = "/ledger-history-imports", consumes = MediaType.APPLICATION_JSON_VALUE)
-    // the import runs in its own transaction: a dry run rolls it back, which must not poison a surrounding one
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LedgerHistoryReport importHistory(
         @RequestParam(name = "dryRun", defaultValue = "true") boolean dryRun,
@@ -101,7 +92,6 @@ public class FinanceLedgerController {
         try {
             request = jsonMapper.readValue(body, LedgerHistoryImport.class);
         } catch (JacksonException e) {
-            // the message could quote a fragment of the file, which holds names: say only that it is not readable
             throw ApiException.badRequest("LEDGER_JSON_INVALID", "The body is not a valid ledger import", List.of());
         }
 

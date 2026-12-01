@@ -19,8 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.fees;
 
 import java.util.List;
 
-/**
- * Adjustments carry no reasons here, see {@link AdjustmentService#detailsOf(long)}.
- */
 public record FeeHistory(List<Due> dues, List<Payment> payments, List<AdjustmentView> adjustments) {
 }

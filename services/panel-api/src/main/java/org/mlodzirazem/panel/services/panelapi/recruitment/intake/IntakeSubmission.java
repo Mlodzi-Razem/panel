@@ -19,13 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.recruitment.intake;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * The raw values of the public form.
- *
- * @param website the honeypot: hidden from people, so anything in it marks an automated sender
- * @param clientAddress the address of the sender as seen by a trusted proxy, only used in memory for the per-client
- *     limit; null when there is no trusted proxy
- */
 public record IntakeSubmission(
     @Nullable String firstName,
     @Nullable String lastName,
@@ -40,7 +33,6 @@ public record IntakeSubmission(
     @Nullable String website,
     @Nullable String clientAddress
 ) {
-    /** Never prints the values: the record must not leak through a log statement. */
     @Override
     public String toString() {
         return "IntakeSubmission[redacted]";

@@ -20,13 +20,11 @@ package org.mlodzirazem.panel.services.panelapi.persistence.entity.body;
 public enum BodyKind {
     GENERAL_ASSEMBLY,
     NATIONAL_BOARD,
-    /** Rada Krajowa (statute 2026, art. 23-24); its Presidium is a set of function types, not a separate organ. */
     NATIONAL_COUNCIL,
     PEER_COURT,
     AUDIT_COMMISSION,
     ELECTORAL_COMMISSION,
     PRESS_SPOKESPERSON,
-    /** Pełnomocnik ZK ds. IT: a ZK power of attorney (statute 2026, art. 21 ust. 2 pkt 7), not an organ. */
     NATIONAL_IT_PROXY,
     TEAM,
     DISTRICT,

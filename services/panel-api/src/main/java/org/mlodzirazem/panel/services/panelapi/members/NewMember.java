@@ -22,11 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.Map;
 
-/**
- * @param allowMembershipType internal path only: membership type other than ORDINARY may be set on creation
- *                            (membership acts and the transitional import of supporting members). Anything else
- *                            goes through {@link MembershipActService}.
- */
 public record NewMember(
     Map<MemberField, @Nullable Object> values,
     long primaryDistrictId,

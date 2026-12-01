@@ -15,7 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/** Retention of rejected recruitment cases (M8): artifact purge and anonymization. */
 @NullMarked
 @NamedInterface("retention")
 package org.mlodzirazem.panel.services.panelapi.recruitment.retention;

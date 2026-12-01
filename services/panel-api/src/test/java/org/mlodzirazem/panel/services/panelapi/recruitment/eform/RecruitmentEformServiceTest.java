@@ -331,7 +331,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
             submission(pesel, "Felicja"));
 
         assertThat(filled.status()).isEqualTo("FILLED");
-        // the API path, independent of the web address the candidate link is built on
         assertThat(filled.pdfUrl()).isEqualTo("/public/declaration-form/" + link.token() + "/pdf");
 
         TRecruitmentCase stored = caseRepository.findById(candidateCase.getId()).orElseThrow();
@@ -461,10 +460,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
 
     @Test
     void submitRejectsTheCandidateStillTwentySixAfterTheBirthdayYearEnded() {
-        // Statute art. 7 ust. 1 pkt 2: candidacy ends with the calendar year of the 26th birthday.
-        // A candidate born on 31 December is still 26 in completed years the whole next year — the
-        // completed-age band alone used to let them through (G1 §7 item 15); the calendar-year bound
-        // does not. The service clock is UTC, so the fixture is computed in UTC to match it.
         LocalDate turnedTwentySixLastYear =
             LocalDate.of(LocalDate.now(java.time.ZoneOffset.UTC).getYear() - 27, 12, 31);
 
@@ -502,7 +497,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
             .isInstanceOf(RuleViolationException.class)
             .extracting("message").isEqualTo("Deklaracja nie może być przyjęta");
 
-        // BAN-1: the full-width spelling of the banned PESEL hits the same ban
         String fullWidthBanPesel = banPesel.chars()
             .mapToObj(c -> String.valueOf((char) ('０' + (c - '0'))))
             .collect(java.util.stream.Collectors.joining());
@@ -564,12 +558,10 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
         assertThat(events.get(0).get("created_by_user_id")).isNull();
         assertThat(auditCount("recruitment :: declaration-blocked")).isEqualTo(1);
 
-        // the refusal rolled the submission back: no formal data, no session change
         TRecruitmentCase stored = caseRepository.findById(caseId).orElseThrow();
         assertThat(stored.getCandidateFormalFirstName()).isNull();
         assertThat(stored.getCandidateFormalIdentifier()).isNull();
 
-        // a retry within 24 hours does not flood the timeline
         assertThatThrownBy(() -> eform.submitForm(link.token(), submission(memberPesel, "Felicja")))
             .isInstanceOf(RuleViolationException.class).extracting("code").isEqualTo("DECLARATION_BLOCKED");
         assertThat(blockEvents(caseId)).hasSize(1);
@@ -678,8 +670,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
             KEYSTORE_PASSWORD);
         byte[] signed = PadesSignatures.sign(template, p12, KEYSTORE_PASSWORD);
 
-        // a byte from the first ByteRange segment: the covered digest must break (a mid-file
-        // byte can land inside the /Contents gap, where no document digest covers it)
         byte[] tampered = signed.clone();
         tampered[20] = (byte) (tampered[20] ^ 0x04);
 
@@ -799,7 +789,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
             .isInstanceOf(RuleViolationException.class)
             .extracting("code").isEqualTo("FIELD_REQUIRED");
 
-        // no special-category consent ticked on the paper declaration: the same refusal as in the e-form
         assertThatThrownBy(() -> eform.attachScan(candidateCase.getId(), actor, SCAN,
             new RecruitmentEformService.DeclarationFormSubmission("Felicja", "Formalna", null, null, null,
                 submissionPesel(), null, null, true, false, false)))
@@ -829,7 +818,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
         assertThat(stored.getCandidatePhone()).isEqualTo("+48 600 100 200");
         assertThat(stored.getCandidateEmail()).isEqualTo("skan.kontakt@example.org");
 
-        // only the special-category consent was ticked; both rest on the SCAN artifact and say "paper"
         List<java.util.Map<String, Object>> consentRows = jdbc.queryForList(
             "SELECT c.consent_kind::text AS kind, c.granted_by, a.artifact_kind::text AS artifact"
                 + " FROM recruitment_consents c JOIN declaration_artifacts a ON a.id = c.artifact_id"
@@ -842,7 +830,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
         assertThat(jdbc.queryForList("SELECT status::text FROM declaration_form_sessions WHERE case_id = ?",
             String.class, candidateCase.getId())).containsExactly("EXPIRED");
 
-        // the e-form link is dead: no electronic signature can arrive after the paper declaration
         assertThatThrownBy(() -> eform.getForm(link.token()))
             .isInstanceOf(DeclarationFormAccessException.class);
 
@@ -854,7 +841,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
     @Test
     void scanDataIsValidatedExactlyLikeTheEForm() {
         long actor = districtActor();
-        // no known birth date: the age check, not the PESEL/birth-date match, decides
         TRecruitmentCase candidateCase = awaitingCase("skan-bledy@example.org", null);
 
         assertThatThrownBy(() -> eform.attachScan(candidateCase.getId(), actor, SCAN,
@@ -883,7 +869,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
         assertThat(caseRepository.findById(candidateCase.getId()).orElseThrow().getStatus())
             .isEqualTo(RecruitmentCaseStatus.AWAITING_DECLARATION);
 
-        // the refused paper scan leaves a block event too, attributed to the board member who uploaded it
         List<java.util.Map<String, Object>> events = blockEvents(candidateCase.getId());
         assertThat(events).hasSize(1);
         assertThat(events.get(0).get("payload").toString()).contains("EXISTING_MEMBER", "SCAN")
@@ -902,7 +887,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
             submission(submissionPesel(), "Zmiana")))
             .isInstanceOf(ConflictException.class).extracting("code").isEqualTo("FORMAL_DATA_PRESENT");
 
-        // without data the paper signature simply lands; consents given in the e-form stay
         eform.attachScan(candidateCase.getId(), actor, SCAN, null);
 
         TRecruitmentCase stored = caseRepository.findById(candidateCase.getId()).orElseThrow();
@@ -1053,7 +1037,6 @@ class RecruitmentEformServiceTest extends DomainTestSupport {
 
         long caseId = caseWithFormalData(actor, "skan-e2e@example.org").getId();
 
-        // the scan was recorded today: move the clocks of the case back so the decisions are in the past
         jdbc.update("UPDATE recruitment_cases SET declaration_received_on = CURRENT_DATE - 80,"
             + " assessment_not_before_on = CURRENT_DATE - 18, assessment_not_later_on = CURRENT_DATE - 4"
             + " WHERE id = ?", caseId);

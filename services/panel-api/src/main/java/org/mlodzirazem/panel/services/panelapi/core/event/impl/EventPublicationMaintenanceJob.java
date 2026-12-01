@@ -30,15 +30,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * Housekeeping of the Modulith event publication registry (table {@code events.event_publication}).
- * <ul>
- *     <li>daily: deletes completed publications older than {@code panel.modulith.events.completed-retention-days};</li>
- *     <li>every 15 min: resubmits publications not completed for 10 min; logs ERROR when some reached
- *     {@code panel.modulith.events.alarm-attempts} failed attempts.</li>
- * </ul>
- * Logs carry counts and exception types only, never event payloads.
- */
 @Slf4j
 @Component
 class EventPublicationMaintenanceJob {

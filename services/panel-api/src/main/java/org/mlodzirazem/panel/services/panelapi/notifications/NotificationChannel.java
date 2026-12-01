@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.notifications;
 
-/** Where a notification reaches the member. The Panel itself (the bell and the list) is always one of them. */
 public enum NotificationChannel {
     PANEL,
     CHAT,

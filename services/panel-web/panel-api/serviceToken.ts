@@ -52,7 +52,6 @@ export function mintServiceToken(user: User): string {
         idp: user.idp ?? 'google',
         ...(user.email ? { email: user.email } : {}),
         ...(user.name ? { name: user.name } : {}),
-        // Google identity mode: panel-api verifies this ID token itself (issuer, audience, hd, expiry, same sub)
         ...(user.idp === 'google' && user.googleIdToken ? { idt: user.googleIdToken } : {}),
         iat: now,
         exp: now + TOKEN_TTL_SECONDS,

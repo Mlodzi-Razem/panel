@@ -57,10 +57,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
-/**
- * The outbox, the worker and the Graph client against a fake Graph: success, idempotency, throttling, retries, final
- * failures, the guard, supersession, ordering, conversion and group operations.
- */
 @ExtendWith(OutputCaptureExtension.class)
 class ProvisioningWorkerTest extends EnabledProvisioningTest {
     private static final String NOW_ISO = Instant.now().toString();
@@ -312,15 +308,12 @@ class ProvisioningWorkerTest extends EnabledProvisioningTest {
         makeDue(create);
         jdbc.update("UPDATE directory_provisioning_tasks SET next_attempt_at = now() - interval '1 second' WHERE id = ?", disable);
 
-        // D6: after the 429 this replica claims nothing for the Retry-After, so the disable cannot overtake the create
         assertThat(worker.runOnce()).isZero();
 
         assertThat(taskAttempts(create)).isEqualTo(1);
         assertThat(taskState(disable)).isEqualTo("PENDING");
         assertThat(taskAttempts(disable)).isZero();
     }
-
-    // --------------------------------------------------------------------------------------------- the guard
 
     private void guardCase(String upn, String employeeId, String userType, String objectId, int member, String number, ProvisioningErrorCode expected) {
         long account = registerAccount(new AccountSubject.Member(member), "MEMBER", "CREATED", number, objectId, "ACTIVE");
@@ -415,8 +408,6 @@ class ProvisioningWorkerTest extends EnabledProvisioningTest {
         assertThat(taskError(task)).isEqualTo("MEMBER_NUMBER_TAKEN_IN_ENTRA");
         assertThat(count("POST", "/members")).isZero();
     }
-
-    // --------------------------------------------------------------------------------------------- trial and conversion
 
     @Test
     void aTrialAccountIsCreatedWithoutEmployeeIdAndWithTheTrialLicence() {
@@ -518,8 +509,6 @@ class ProvisioningWorkerTest extends EnabledProvisioningTest {
         assertThat(graphRequests().stream().filter(r -> !r.getMethod().getName().equals("GET"))).isEmpty();
     }
 
-    // --------------------------------------------------------------------------------------------- disable, delete
-
     @Test
     void disablingWritesOnceEndsTheSessionsAndReplaysAsAlreadyDone() {
         String objectId = oid(50);
@@ -571,8 +560,6 @@ class ProvisioningWorkerTest extends EnabledProvisioningTest {
         assertThat(taskState(task)).isEqualTo("FAILED");
         assertThat(graphRequests()).isEmpty();
     }
-
-    // --------------------------------------------------------------------------------------------- groups
 
     private String memberInGroup(int member) {
         String objectId = oid(member);
@@ -667,8 +654,6 @@ class ProvisioningWorkerTest extends EnabledProvisioningTest {
         assertThat(count("POST", "/members/$ref")).isZero();
     }
 
-    // --------------------------------------------------------------------------------------------- the audit and the logs
-
     @Test
     void theAuditRowHasIdsAndAnOutcomeOnly() {
         stubCreateFlow(70, oid(70));
@@ -692,9 +677,6 @@ class ProvisioningWorkerTest extends EnabledProvisioningTest {
 
     @Test
     void aGraphErrorThatQuotesAPersonDoesNotReachTheLogOrTheDatabase(org.springframework.boot.test.system.CapturedOutput output) {
-        // D10 (SEC-51): the shared context runs org.springframework.web.client at TRACE, and the Spring HTTP client then
-        // prints the request body (the userPrincipalName of the account being created) and the URL (users/{upn}).
-        // Production runs at WARN (application.yml), so this test lowers the level to WARN for its duration only.
         LoggingSystem logging = LoggingSystem.get(getClass().getClassLoader());
         String httpClientLogger = "org.springframework.web.client";
         LogLevel previousLevel = logging.getLoggerConfiguration(httpClientLogger).getEffectiveLevel();
@@ -712,7 +694,6 @@ class ProvisioningWorkerTest extends EnabledProvisioningTest {
 
             assertThat(taskError(task)).isEqualTo("GRAPH_REJECTED");
             assertThat(output.getAll()).doesNotContain(quoted, "jan.kowalski");
-            // D10: the UPN path segment (users/{upn}) and the UPN in the created-user body must not reach the log.
             assertThat(output.getAll()).doesNotContain("100071@");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM directory_provisioning_tasks WHERE last_error_code LIKE '%jan%'", Integer.class)).isZero();
         } finally {

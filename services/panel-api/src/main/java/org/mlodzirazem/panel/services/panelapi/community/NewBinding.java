@@ -19,11 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.community;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * Connect a Panel owner to an existing space. {@code ownerKind}: COMMUNITY (ref = community code, e.g. KAWIARNIA),
- * BODY / DISTRICT (ref = id) or GROUP (ref = group code); {@code provider}: GOOGLE_CHAT (needs {@code spaceName},
- * the immutable {@code spaces/...} name) or PANEL_NATIVE.
- */
 public record NewBinding(
     @Nullable String ownerKind,
     @Nullable String ownerRef,

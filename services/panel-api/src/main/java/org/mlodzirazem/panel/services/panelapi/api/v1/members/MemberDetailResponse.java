@@ -69,10 +69,6 @@ public record MemberDetailResponse(
     ) {
     }
 
-    /**
-     * One mandate of the member's function history: the same {@link BodyFunctionView} as in
-     * {@code bodyFunctions}, plus its state today and the appointing resolution name (never its contents).
-     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record FunctionHistoryView(
         BodyFunctionView function,

@@ -35,10 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * {@code POST /v1.0/users/{sender}/sendMail} with the app-only token. Graph answers 202 with no body; any
- * other outcome becomes a short error code and is never thrown.
- */
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "panel.mail.provider", havingValue = "graph", matchIfMissing = true)
@@ -107,7 +103,6 @@ class GraphMailSender implements MailTransport {
                 return code;
             }
         } catch (RuntimeException ignored) {
-            // not JSON: fall back to the status
         }
 
         return "HTTP_" + e.getStatusCode().value();

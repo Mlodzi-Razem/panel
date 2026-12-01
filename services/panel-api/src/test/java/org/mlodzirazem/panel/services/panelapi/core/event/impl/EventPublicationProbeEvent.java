@@ -17,6 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.core.event.impl;
 
-/** Test-only event for the event publication registry tests. Carries no personal data. */
 record EventPublicationProbeEvent(String marker) {
 }

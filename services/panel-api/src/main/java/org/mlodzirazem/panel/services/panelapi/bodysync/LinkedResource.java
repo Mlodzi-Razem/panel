@@ -19,6 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.bodysync;
 
 import org.jspecify.annotations.Nullable;
 
-/** A resource owned by an organ besides its main group address; `kind` is GOOGLE_GROUP, SHARED_MAILBOX or DRIVE_FOLDER. */
 public record LinkedResource(long id, long bodyId, String kind, String address, @Nullable String label) {
 }

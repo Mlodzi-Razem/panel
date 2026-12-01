@@ -164,7 +164,6 @@ class RecruitmentApiTest extends ApiTestSupport {
         assertThat(mine.body().path("duplicateWarnings").get(0).has("memberRef")).isFalse();
         long id = mine.body().path("id").asLong();
 
-        // read-only viewers get the same hints on the card
         assertThat(get(readerA, "/recruitment-cases/" + id).body().path("duplicateWarnings")).hasSize(1);
 
         Res noNote = post(zoA, "/recruitment-cases/" + id + "/transitions",
@@ -177,7 +176,6 @@ class RecruitmentApiTest extends ApiTestSupport {
         assertThat(closed.status()).isEqualTo(200);
         assertThat(closed.body().path("rejectionReason").asString()).isEqualTo("OTHER");
         assertThat(closed.body().path("rejectionNote").asString()).isEqualTo("Powód własny");
-        // a closed case carries no hints
         assertThat(closed.body().path("duplicateWarnings")).isEmpty();
     }
 
@@ -399,7 +397,6 @@ class RecruitmentApiTest extends ApiTestSupport {
             Map.of("target", "IN_PROGRESS")).code()).isEqualTo("CASE_NOT_OPEN");
     }
 
-    /** Drives a fresh HTTP case to PROBATION with the M3 engine as a fixture (the M4a flow serves the declaration). */
     private long probationCase(String email) {
         long caseId = post(zoA, "/recruitment-cases", caseBody(mazowieckie(),
             candidate("Persefona", "Procesowa", email))).body().path("id").asLong();
@@ -491,8 +488,6 @@ class RecruitmentApiTest extends ApiTestSupport {
         assertThat(extended.body().path("secondAssessmentNotLaterOn").asString())
             .isEqualTo(LocalDate.now().plusDays(31).toString());
 
-        // The once-only rule holds over REST through the map: PROBATION_EXTENDED has no self-edge,
-        // so a second extension cannot even be requested (EXTENSION_ALREADY_USED stays an engine backstop).
         Res again = post(zoA, "/recruitment-cases/" + caseId + "/transitions",
             Map.of("target", "PROBATION_EXTENDED",
                 "decidingBodyId", board("mazowieckie").getId(),
@@ -586,7 +581,6 @@ class RecruitmentApiTest extends ApiTestSupport {
     void acceptedTransitionAdmitsTheMemberAndReturnsTheNumber() {
         long caseId = votingCase("przyjmowana@example.org");
 
-        // Without both decisions the engine refuses and the helper says so.
         Res early = post(zk, "/recruitment-cases/" + caseId + "/transitions", Map.of("target", "ACCEPTED"));
         assertThat(early.status()).isEqualTo(409);
         assertThat(early.code()).isEqualTo("BOTH_DECISIONS_REQUIRED");
@@ -615,7 +609,6 @@ class RecruitmentApiTest extends ApiTestSupport {
         assertThat(Integer.parseInt(number)).isLessThan(950_000);
         assertThat(memberRepository.findById(memberId).orElseThrow().getMemberId()).isEqualTo(number);
 
-        // The case now reads the same, and a closed case is read-only.
         Res again = get(zk, "/recruitment-cases/" + caseId);
         assertThat(again.body().path("acceptedMemberNumber").asString()).isEqualTo(number);
         assertThat(post(zk, "/recruitment-cases/" + caseId + "/transitions",
@@ -650,7 +643,6 @@ class RecruitmentApiTest extends ApiTestSupport {
                 "signature", "ZO/MZ/81/2026")).status()).isEqualTo(200);
     }
 
-    /** What the e-declaration fills on the case: formal names and the (synthetic) identifier. */
     private void giveAdmissionData(long caseId) {
         TRecruitmentCase candidateCase = caseRepository.findById(caseId).orElseThrow();
         candidateCase.setCandidateFormalFirstName("Persefona");

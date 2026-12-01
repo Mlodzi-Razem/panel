@@ -18,15 +18,8 @@ package org.mlodzirazem.panel.services.panelapi.directory.google;
 
 import com.nimbusds.jwt.JWTClaimsSet;
 
-/**
- * Signs the OAuth 2.0 JWT bearer assertion (RFC 7523) as the Panel service account. Two ways: a PKCS#8 key held by the
- * deployment ({@link PrivateKeyJwtSigner}) or, without any key, Workload Identity Federation and the IAM Credentials
- * {@code signJwt} call ({@link WorkloadIdentityJwtSigner}). Failures are {@link GoogleDirectoryException}s with a code only.
- */
 public interface GoogleJwtSigner {
-    /** Everything this signer needs is present (it contacts nothing to answer). */
     boolean configured();
 
-    /** The signed, serialized JWT with exactly these claims. */
     String sign(JWTClaimsSet claims);
 }

@@ -22,20 +22,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 import java.time.LocalTime;
 
-/**
- * {@code panel.notifications.*}. The outward channels are off by default; {@code dryRun} computes and logs what would
- * be sent (kind and recipient number only) and marks the deliveries SKIPPED.
- *
- * <ul>
- *     <li>{@code retentionDays} - notifications older than this are deleted by the nightly job (default 180).</li>
- *     <li>{@code panelBaseUrl} - the Panel's address, for links in Chat and e-mail.</li>
- *     <li>{@code chat.quietFrom/quietTo} - Chat is silent in this window (Warsaw time, default 22:00-07:00); messages
- *     wait in the queue. E-mail is independent of it. {@code chat.minInterval}: at least this long between two Chat
- *     messages (default 1 s).</li>
- *     <li>{@code mail.digestAt} - the daily digest time (Warsaw time, default 07:30).</li>
- *     <li>{@code summary.enabled} - the weekly district fee summary for the ZO (Monday morning).</li>
- * </ul>
- */
 @ConfigurationProperties("panel.notifications")
 public record NotificationProperties(
     Integer retentionDays,
@@ -72,7 +58,6 @@ public record NotificationProperties(
         summary = summary == null ? new Summary(true) : summary;
     }
 
-    /** Delay before the given (1-based) retry: 1 minute doubling, at most 1 hour. */
     public static Duration backoff(int attempts) {
         long minutes = Math.min(60, 1L << Math.min(Math.max(attempts - 1, 0), 6));
 

@@ -18,10 +18,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from 'next-intl/plugin';
 
-/**
- * Hosts allowed to frame the Teams tabs: Teams, Outlook and the Microsoft 365 app.
- * Everything else may be framed only by Panel itself.
- */
 const MICROSOFT_365_FRAME_ANCESTORS = [
     "'self'",
     'https://teams.microsoft.com',
@@ -50,10 +46,8 @@ const nextConfig: NextConfig = {
     output: 'standalone',
     transpilePackages: ['next-intl'],
     experimental: {
-        // Next wraps navigations in document.startViewTransition (animations: <ViewTransition> in PanelAppRoot)
         viewTransition: true,
         optimizePackageImports: ["@phosphor-icons/react"],
-        // bank statements are uploaded through a server action; the API accepts files of up to 10 MB
         serverActions: {bodySizeLimit: '12mb'},
     }
 };

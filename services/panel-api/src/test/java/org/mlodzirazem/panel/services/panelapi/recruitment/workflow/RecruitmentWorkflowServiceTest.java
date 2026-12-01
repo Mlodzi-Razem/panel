@@ -445,7 +445,6 @@ class RecruitmentWorkflowServiceTest extends DomainTestSupport {
         return caseRepository.saveAndFlush(candidateCase);
     }
 
-    /** A case at the M2 boundary: the intake module has qualified it and it waits for the declaration. */
     private TRecruitmentCase awaitingCase(String email) {
         TRecruitmentCase candidateCase = newCase(email);
         candidateCase.setStatus(RecruitmentCaseStatus.AWAITING_DECLARATION);
@@ -504,5 +503,4 @@ class RecruitmentWorkflowServiceTest extends DomainTestSupport {
             .map(event -> event.getPayload() == null ? "" : event.getPayload())
             .reduce("", (all, payload) -> all + payload);
     }
-
 }

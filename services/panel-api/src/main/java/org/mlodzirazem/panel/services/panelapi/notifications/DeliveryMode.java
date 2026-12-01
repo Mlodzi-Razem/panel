@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.notifications;
 
-/** How often a channel is used for a category: not at all, at once, or in the daily digest (e-mail only). */
 public enum DeliveryMode {
     OFF,
     INSTANT,

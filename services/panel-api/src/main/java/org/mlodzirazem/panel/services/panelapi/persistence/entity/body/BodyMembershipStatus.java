@@ -17,11 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.body;
 
-/**
- * Status of a mandate (body membership). Active is the normal life of a mandate; VOIDED marks a
- * mandate that was recorded by mistake and disappeared from functions and permissions, but the
- * row itself is never deleted (the history is not overwritten — statute 2026, panel A3).
- */
 public enum BodyMembershipStatus {
     ACTIVE,
     VOIDED

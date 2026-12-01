@@ -22,10 +22,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 
 import java.util.List;
 
-/**
- * Bodies that may take or lift a suspension of the member, and per body the kinds it is competent for. This is the
- * only source of the matrix for the front end. {@code appealHintDays} is the suggested length of the appeal period.
- */
 public record SuspensionOptions(int appealHintDays, List<Body> bodies) {
     public record Body(long id, String name, @Nullable BodyKind kind, List<SuspensionKind> allowedFor) {
     }

@@ -222,7 +222,6 @@ class RecruitmentAdmissionServiceTest extends DomainTestSupport {
         return recommendedCase(actor, 4242);
     }
 
-    /** A case the e-declaration has filled (synthetic data only), recommended by ZO long enough ago. */
     private TRecruitmentCase recommendedCase(long actor, int peselSerial) {
         TRecruitmentCase candidateCase = new TRecruitmentCase();
         candidateCase.setDistrict(district("mazowieckie"));

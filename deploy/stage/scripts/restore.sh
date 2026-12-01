@@ -1,10 +1,4 @@
 #!/bin/sh
-# restore.sh — restore a pg_dump archive into STAGE (run on the VPS).
-# Usage: scripts/restore.sh backups/panel-stage-YYYYMMDD-HHMMSS.sql.gz [--yes]
-#
-# Destructive: drops the current schema (all stage data) and loads the dump.
-# Applications are stopped for the duration; migrations must then match the
-# code version that produced the dump (Flyway checks it at panel-api boot).
 set -eu
 
 STAGE_DIR="$(cd "$(dirname "$0")/.." && pwd)"

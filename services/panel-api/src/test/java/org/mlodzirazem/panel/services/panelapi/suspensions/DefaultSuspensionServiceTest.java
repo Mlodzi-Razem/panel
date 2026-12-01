@@ -34,7 +34,6 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** G-10 service rules (art. 10 statutu): nothing closes a mandate on its own, history is kept, codes are stable. */
 @SpringBootTest
 @PostgresTest
 class DefaultSuspensionServiceTest extends DomainTestSupport {
@@ -59,7 +58,6 @@ class DefaultSuspensionServiceTest extends DomainTestSupport {
 
     private SuspendMember request(SuspensionKind kind, SuspensionScope scope, long bodyId, LocalDate start,
                                   LocalDate end, Set<String> confirmed) {
-        // data uchwały (W4): one day before the start, the same day when the start is today
         LocalDate decisionDate = kind == SuspensionKind.VOLUNTARY
             ? null
             : (start != null ? start : LocalDate.now()).minusDays(1);
@@ -85,7 +83,6 @@ class DefaultSuspensionServiceTest extends DomainTestSupport {
         assertThat(result.positionLoss().applicable()).isTrue();
         assertThat(result.positionLoss().dueOn()).isNull();
         assertThat(registry.competencesSuspended(member.getId(), LocalDate.now())).isTrue();
-        // art. 10 ust. 3: the mandate stays open; only an explicit end with a resolution closes it
         assertThat(bodyMembershipRepository.findAllByMemberId(member.getId())).allMatch(m -> m.getValidTo() == null);
         assertThat(auditCount("suspensions :: suspend")).isEqualTo(1);
         assertThat(auditPayloads("suspensions :: suspend")).doesNotContain(SIGNATURE)

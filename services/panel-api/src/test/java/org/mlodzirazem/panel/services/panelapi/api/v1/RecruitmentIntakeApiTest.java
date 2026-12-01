@@ -94,8 +94,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         properties.setMaxPerClientPerHour(defaults.getMaxPerClientPerHour());
     }
 
-    // ---- the anonymous form -------------------------------------------------------------------------------
-
     @Test
     void theFormListsDistrictsAndIsOffByDefault() {
         Res open = anonymous(HttpMethod.GET, null, null);
@@ -127,7 +125,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         assertThat(jdbc.queryForObject("SELECT status || ' ' || consent_version FROM recruitment_intakes",
             String.class)).startsWith("PENDING intake-");
 
-        // field names and codes only, in the history, the audit and the log
         String history = String.join("\n", jdbc.queryForList(
             "SELECT payload::text FROM recruitment_intake_events", String.class));
         assertThat(history).contains("firstName", "email");
@@ -156,7 +153,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         }
 
         assertThat(answers).containsOnly("202 {\"status\":\"RECEIVED\"}");
-        // the repeat of a waiting address neither adds a submission nor overwrites it
         assertThat(count("recruitment_intakes")).isEqualTo(4);
         assertThat(serverLog(output)).doesNotContain("powtorka@example.org", "otwarta.sprawa@example.org");
     }
@@ -199,7 +195,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
 
     @Test
     void valuesAreValidatedAndNothingIsStoredOrLoggedWhenRefused(CapturedOutput output) {
-        // the service decides ages by the Polish calendar day, which around midnight is not the UTC one
         LocalDate today = LocalDate.now(ZoneId.of("Europe/Warsaw"));
 
         assertRefused(with("consent", false), "CONSENT_REQUIRED");
@@ -217,7 +212,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         assertThat(count("recruitment_intakes")).isZero();
         assertThat(serverLog(output)).doesNotContain("kanarek");
 
-        // exactly 16 today is old enough; without a district the locality is kept
         submitted(with("birthDate", today.minusYears(16).toString()));
         Map<String, Object> unknown = valid("nie.wiem@example.org");
         unknown.put("districtBodyId", null);
@@ -234,8 +228,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         assertThat(count("recruitment_intakes")).isZero();
     }
 
-    // ---- limits ---------------------------------------------------------------------------------------------
-
     @Test
     void theHourlyLimitCountsRepeatsLikeNewSubmissions() {
         properties.setMaxPerHour(3);
@@ -243,7 +235,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         submitted(valid("pierwsza@example.org"));
         submitted(valid("druga@example.org"));
 
-        // the answer past the limit is the same for a new and for a waiting address
         Res fresh = anonymous(HttpMethod.POST, valid("trzecia@example.org"), null);
         Res repeat = anonymous(HttpMethod.POST, valid("pierwsza@example.org"), null);
 
@@ -289,11 +280,8 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         assertThat(anonymous(HttpMethod.POST, valid("c@example.org"), client + "9").status()).isEqualTo(202);
         assertThat(anonymous(HttpMethod.POST, valid("d@example.org"), null).status()).isEqualTo(202);
 
-        // the address is never stored
         assertThat(auditPayloads("recruitment :: intake-received")).doesNotContain(client);
     }
-
-    // ---- permissions ----------------------------------------------------------------------------------------
 
     @Test
     void theQueueIsClosedWithoutManageOrApprove() {
@@ -364,8 +352,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         assertThat(count("recruitment_cases")).isZero();
     }
 
-    // ---- handling -------------------------------------------------------------------------------------------
-
     @Test
     void acceptingOpensAWebsiteCaseAndErasesTheSubmission(CapturedOutput output) {
         long id = submittedId("przyjeta.kanarek@example.org", "mazowieckie");
@@ -398,7 +384,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
 
         assertThat(get(zoMazovia, "/recruitment-intakes/" + id).body().path("openCaseWithSameEmail").asBoolean())
             .isTrue();
-        // the Silesian board may not read the Mazovian case, so it gets no hint about it
         assertThat(get(zoSilesia, "/recruitment-intakes/" + elsewhere).body().path("openCaseWithSameEmail")
             .asBoolean()).isFalse();
 
@@ -443,7 +428,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         age(oldDiscard, "closed_at", 31);
         age(newDiscard, "closed_at", 29);
 
-        // retention runs while the form is off
         properties.setEnabled(false);
         queue.applyRetention();
         queue.applyRetention();
@@ -457,17 +441,10 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         assertThat(erased(newDiscard)).isFalse();
     }
 
-    // ---- helpers --------------------------------------------------------------------------------------------
-
-    /**
-     * The captured output without the lines the test itself writes: its HTTP client and the SQL it runs to arrange
-     * data both log the values at DEBUG. Everything the server logs, at any level, stays.
-     */
     private static String serverLog(CapturedOutput output) {
         return output.getAll().lines()
             .filter(line -> !line.contains("o.s.web.client.DefaultRestClient"))
             .filter(line -> !line.contains("Executing prepared SQL statement [UPDATE recruitment_intakes SET email"))
-            // arranging a case goes through the existing staff endpoint, whose request record Spring prints at DEBUG
             .filter(line -> !line.contains("to [CreateCaseRequest["))
             .collect(Collectors.joining("\n"));
     }
@@ -526,7 +503,6 @@ class RecruitmentIntakeApiTest extends ApiTestSupport {
         }
 
         if (body != null) {
-            // a String body, so that the length is declared as panel-web declares it
             spec = spec.contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(body));
         }
 

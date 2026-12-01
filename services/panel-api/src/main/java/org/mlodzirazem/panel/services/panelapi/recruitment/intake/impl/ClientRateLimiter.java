@@ -27,11 +27,6 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Sliding one-hour window per client address, in memory only: addresses are never stored or logged. It is asked only
- * after the global limits, and every call first forgets what left the window, so it holds no more addresses than
- * the global hourly limit allows and none for longer than the window (until the next call).
- */
 @Component
 class ClientRateLimiter {
     private static final Duration WINDOW = Duration.ofHours(1);

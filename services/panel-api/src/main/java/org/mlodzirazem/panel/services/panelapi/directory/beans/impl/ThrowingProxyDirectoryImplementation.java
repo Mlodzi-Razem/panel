@@ -34,6 +34,5 @@ public class ThrowingProxyDirectoryImplementation implements DirectoryImplementa
 
     @Override
     public void close() throws Exception {
-
     }
 }

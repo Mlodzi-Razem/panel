@@ -266,9 +266,6 @@ class DefaultTransactionalMailTest {
         }
     }
 
-    /**
-     * Drives transaction synchronisation (commit and rollback callbacks) without a database.
-     */
     static final class NoopTransactionManager extends AbstractPlatformTransactionManager {
         @Override
         protected Object doGetTransaction() {

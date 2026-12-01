@@ -19,9 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.fees;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * Null components stay unchanged. The default tier must stay active and cannot be unmarked directly; mark another
- * tier as default instead.
- */
 public record FeeTierUpdate(@Nullable String name, @Nullable Boolean active, @Nullable Boolean makeDefault) {
 }

@@ -91,9 +91,6 @@ class ApiSecurityConfiguration {
         return http.build();
     }
 
-    /**
-     * Only in {@code google} identity mode: the stage with {@code entra} (the default) needs nothing of Google.
-     */
     @Bean
     @ConditionalOnProperty(name = "panel.identity.provider", havingValue = "google")
     GoogleIdTokenVerifier googleIdTokenVerifier(IdentityProperties properties, Environment environment) {

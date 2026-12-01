@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.ZonedDateTime;
 
-/** A binding of a Panel owner to a Chat space (or to the Panel's own store) as the admin list shows it. */
 public record BindingView(
     long id,
     String ownerKind,

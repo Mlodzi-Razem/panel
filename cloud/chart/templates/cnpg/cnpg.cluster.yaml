@@ -6,12 +6,6 @@
   (kindIs "string" .Values.panel.postgres.cnpg.volumes.data.cnpgPvcTemplate)
 ) -}}
 
-{{- /* Database created at bootstrap: the same value the api datasource
-       uses. panel.secrets.postgres.database is owner-supplied via the
-       secrets values file; the chart default is a tpl fail-guard (see
-       values.yaml), so evaluate it with tpl like the api config secret
-       does. "mrpanel" matches the managed role in .Values.panel.postgres.cnpg
-       and keeps `helm template` working with the example secrets file. */ -}}
 {{- $pgDatabase := (tpl (toString (dig "postgres" "database" "" .Values.panel.secrets)) .) | default "mrpanel" -}}
 {{- $pgInitSql := .Values.panel.postgres.cnpg.postInitApplicationSQL -}}
 
@@ -47,7 +41,7 @@ spec:
         passwordSecret:
           name: cnpg-user-secret
     services:
-      disabledDefaultServices: ['r', 'ro'] # not needed for single-instance clusters
+      disabledDefaultServices: ['r', 'ro']
   postgresql:
     parameters:
       shared_buffers: {{ div (tpl (toString .Values.panel.postgres.cnpg.resources.maximumMemoryMb) .) 4 }}MB

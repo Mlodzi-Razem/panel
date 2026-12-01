@@ -22,11 +22,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
-/**
- * Columns of the ban file (art. 9 ust. 5): the PESEL of the banned person, the optional start date
- * (blank = the day the uchwała is recorded), the mandatory end date, the signature of the ZK
- * uchwała and its mandatory reason.
- */
 enum BanColumn {
     PESEL("pesel", true, new String[] {"pesel", "numer pesel", "pesel kandydata", "personal id",
         "personal identifier"}),

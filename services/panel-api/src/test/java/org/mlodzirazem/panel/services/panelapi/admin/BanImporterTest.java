@@ -82,7 +82,6 @@ class BanImporterTest extends DomainTestSupport {
         assertThat(applied.render()).contains("Result: applied");
         assertThat(banCount()).isEqualTo(2);
 
-        // one ban apiece: the uchwała of the first row — read by jdbc, the entity stays detached
         Map<String, Object> stored = jdbc.queryForMap("""
             SELECT formal_identifier, decision_signature, reason, effective_from, effective_until
             FROM admission_bans
@@ -94,7 +93,6 @@ class BanImporterTest extends DomainTestSupport {
         assertThat(((java.sql.Date) stored.get("effective_from")).toLocalDate()).isEqualTo(today);
         assertThat(((java.sql.Date) stored.get("effective_until")).toLocalDate()).isEqualTo(today.plusDays(90));
 
-        // the start date defaults to the recording day when the file leaves it blank
         Map<String, Object> secondBan = jdbc.queryForMap("""
             SELECT effective_from, effective_until
             FROM admission_bans
@@ -104,7 +102,6 @@ class BanImporterTest extends DomainTestSupport {
         assertThat(((java.sql.Date) secondBan.get("effective_from")).toLocalDate()).isEqualTo(today);
         assertThat(((java.sql.Date) secondBan.get("effective_until")).toLocalDate()).isEqualTo(today.plusDays(300));
 
-        // audit: names of the fields only, per ban, and the summary with the counts — zero values (§0.5)
         String created = auditPayloads(BAN_CREATE_OPERATION);
 
         assertThat(created).contains("formalIdentifier", "reason", "decisionSignature",
@@ -117,7 +114,6 @@ class BanImporterTest extends DomainTestSupport {
         assertThat(summary).contains("\"rows\": 2", "\"created\": 2");
         assertThat(summary).doesNotContain(first, second, "Uch");
 
-        // rerun: nothing changes, the identical uchwała is reported as unchanged
         int banAuditsBefore = auditCount(BAN_CREATE_OPERATION);
 
         BanImportReport rerun = importer.run(file, true);
@@ -128,7 +124,7 @@ class BanImporterTest extends DomainTestSupport {
         assertThat(rerun.errors()).isEmpty();
         assertThat(rerun.exitCode()).isZero();
         assertThat(rerun.render()).contains("Unchanged: 2");
-        assertThat(banCount()).isEqualTo(2); // history untouched
+        assertThat(banCount()).isEqualTo(2);
         assertThat(auditCount(BAN_CREATE_OPERATION)).isEqualTo(banAuditsBefore);
     }
 
@@ -158,7 +154,6 @@ class BanImporterTest extends DomainTestSupport {
         assertThat(errors).extracting(BanImportProblem::code)
             .containsExactly("PERSONAL_ID_INVALID", "UNPARSEABLE_DATE", "REQUIRED", "REQUIRED", "REQUIRED");
 
-        // every problem names the line and the column — never a value of the file (§0.5)
         assertThat(errors).extracting(BanImportProblem::rowLabel)
             .containsExactly("row 2", "row 3", "row 4", "row 5", "row 6");
         assertThat(errors).extracting(BanImportProblem::column)
@@ -204,7 +199,6 @@ class BanImporterTest extends DomainTestSupport {
             "SELECT decision_signature || '|' || reason FROM admission_bans WHERE formal_identifier = ?",
             String.class, pesel);
 
-        // history is untouchable (§0.6): the first uchwała of the period stays exactly as recorded
         assertThat(stored).isEqualTo("Uchwała ZK 41/2026|powód pierwotny");
         assertThat(banCount()).isEqualTo(1);
     }
@@ -214,14 +208,12 @@ class BanImporterTest extends DomainTestSupport {
         String banned = SyntheticPesel.of(LocalDate.of(2007, 4, 1), 71);
         String fresh = SyntheticPesel.of(LocalDate.of(2007, 4, 1), 72);
 
-        // a recorded uchwała covering [today, today + 200]
         importer.run(BanFile.file()
                           .row(banned, today.toString(), today.plusDays(200).toString(),
                               "Uchwała ZK 41/2026", "pierwszy zakaz")
                           .write(dir), true);
 
         Path file = BanFile.file()
-                           // a clean row first: proving all-or-nothing means it is rolled back too
                            .row(fresh, today.toString(), today.plusDays(30).toString(),
                                "Uchwała ZK 42/2026", "drugą uchwała")
                            .row(banned, today.plusDays(100).toString(), today.plusDays(300).toString(),
@@ -239,8 +231,8 @@ class BanImporterTest extends DomainTestSupport {
 
         assertThat(applied.aborted()).isTrue();
         assertThat(applied.render()).contains("ABORTED, errors found, nothing was written");
-        assertThat(banCount()).isEqualTo(1); // only the pre-existing ban — the clean row was rolled back
-        assertThat(auditCount(BanImporter.AUDIT_OPERATION)).isEqualTo(1); // only the first apply summary
+        assertThat(banCount()).isEqualTo(1);
+        assertThat(auditCount(BanImporter.AUDIT_OPERATION)).isEqualTo(1);
     }
 
     @Test
@@ -269,10 +261,8 @@ class BanImporterTest extends DomainTestSupport {
 
         BanImportReport dry = importer.run(
             BanFile.file()
-                   // a 366-day period of the uchwała (art. 9 ust. 5: at most 365 days)
                    .row(tooLong, today.toString(), today.plusDays(366).toString(),
                        "Uchwała ZK 41/2026", "powód jawny")
-                   // the period itself fits, but the ban would still run past today + 365
                    .row(futureStart, today.plusDays(10).toString(), today.plusDays(375).toString(),
                        "Uchwała ZK 42/2026", "powód jawny")
                    .write(dir),
@@ -287,7 +277,6 @@ class BanImporterTest extends DomainTestSupport {
 
     @Test
     void formattedPeskelsAndEnglishHeadersImportLikeTheCanonicalForm() throws IOException {
-        // a checksum-valid PESEL of a 1907 birth, written the way humans format numbers
         String spaced = "0704 - 0100 611";
         String digits = "07040100611";
         String header = "personal id;from;until;decision reference;reason";

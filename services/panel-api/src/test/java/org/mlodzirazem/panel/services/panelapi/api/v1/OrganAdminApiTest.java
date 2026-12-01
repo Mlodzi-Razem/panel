@@ -53,8 +53,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         plain = linked(newMember("Pat", "Plain", "slaskie"));
     }
 
-    // ---- who may -----------------------------------------------------------------------------------------------
-
     @Test
     void onlyOrgansAdministratorsMayReadOrChangeAnything() {
         for (String path : List.of("/permissions/catalog", "/organs/kinds", "/organs/kinds/1", "/organs/kinds/1/matrix")) {
@@ -92,8 +90,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(res.body().path("groups")).isNotEmpty();
     }
 
-    // ---- kinds -------------------------------------------------------------------------------------------------
-
     @Test
     void statutoryKindsCarryTheirCardinalityAndCannotBeArchivedOrExtended() {
         Res kinds = get(admin, "/organs/kinds");
@@ -106,7 +102,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(byKind.get("NATIONAL_IT_PROXY").path("cardinality").asString()).isEqualTo("ONE_NATIONAL");
         assertThat(byKind.get("DISTRICT_BOARD").path("cardinality").asString()).isEqualTo("ONE_PER_DISTRICT");
         assertThat(byKind.get("DISTRICT_ASSEMBLY").path("cardinality").asString()).isEqualTo("ONE_PER_DISTRICT");
-        // a later commissioner board is a new body (art. 44 ust. 3): many over time, one open at a time in code
         assertThat(byKind.get("DISTRICT_COMMISSIONER").path("cardinality").asString()).isEqualTo("MANY");
         assertThat(byKind.get("TEAM").path("cardinality").asString()).isEqualTo("MANY");
         assertThat(byKind.get("DISTRICT_BOARD").path("statutory").asBoolean()).isTrue();
@@ -141,11 +136,9 @@ class OrganAdminApiTest extends ApiTestSupport {
         long kind = created.body().path("summary").path("id").asLong();
         JsonNode matrix = get(admin, "/organs/kinds/" + kind + "/matrix").body();
 
-        // both functions took what the default function of the ZO has: all of it in the district scope
         assertThat(matrix.path("cells").size()).isGreaterThan(8);
         matrix.path("cells").forEach(cell -> assertThat(cell.path("scope").asString()).isEqualTo("LOCAL"));
 
-        // a national kind copying from a district kind skips the district scope: it has no meaning there
         Res national = post(admin, "/organs/kinds", Map.of("name", "Test Zespół krajowy", "scope", "GLOBAL",
             "cardinality", "ONE_NATIONAL", "functions", List.of("Szef"), "copyPermissionsFromKindId", zo));
         assertThat(national.status()).isEqualTo(201);
@@ -171,8 +164,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(post(admin, "/organs/kinds", ok).code()).isEqualTo("ORGAN_KIND_NAME_TAKEN");
     }
 
-    // ---- cardinality -------------------------------------------------------------------------------------------
-
     @Test
     void cardinalityIsEnforcedByTheApiShownInTheTemplatesAndBackedByTheDatabase() {
         long kind = createKind("Test Jedyny", "GLOBAL", "ONE_NATIONAL", "Szef");
@@ -189,11 +180,9 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(template.path("unavailableReason").asString()).isEqualTo("ONE_NATIONAL_TAKEN");
         assertThat(template.path("cardinality").asString()).isEqualTo("ONE_NATIONAL");
 
-        // the database is the last word: a direct insert is refused too
         assertThatThrownBy(() -> jdbc.update("INSERT INTO bodies (body_template_id, name, code) VALUES (?, 'x', 'test-direct')",
             kind)).hasMessageContaining("BODY_CARDINALITY");
 
-        // the cardinality of a custom kind can be relaxed, but not tightened over existing organs
         assertThat(patch(admin, "/organs/kinds/" + kind, Map.of("cardinality", "MANY")).status()).isEqualTo(200);
         assertThat(post(secretary, "/bodies", Map.of("templateId", kind, "name", "Drugi", "code", "test-only-two"))
             .status()).isEqualTo(201);
@@ -212,8 +201,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(templateOf(kindId("DISTRICT_BOARD")).path("unavailableReason").asString())
             .isEqualTo("ALL_DISTRICTS_TAKEN");
     }
-
-    // ---- functions ---------------------------------------------------------------------------------------------
 
     @Test
     void functionsOfACustomKindAreAddedRenamedAndArchivedNeverDeleted() {
@@ -239,7 +226,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(archived.status()).isEqualTo(200);
         assertThat(archived.body().path("functions").toString()).contains("\"archived\":true");
 
-        // the ended mandate stays; an archived function is not offered and cannot be given
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM body_memberships WHERE member_type_id = ?", Integer.class,
             leader)).isEqualTo(1);
         JsonNode detail = get(plain, "/bodies/" + organ).body();
@@ -276,8 +262,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(templateOf(kind).path("creatable").asBoolean()).isTrue();
     }
 
-    // ---- matrix ------------------------------------------------------------------------------------------------
-
     @Test
     void theMatrixPreviewSavesNothingAndTheSavedChangeReachesTheHolders() {
         long kind = createKind("Test Matryca", "GLOBAL", "MANY", "Członek");
@@ -301,7 +285,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(rows(member)).isZero();
         assertThat(permissionService.of(holder.getId()).canGlobally(PermissionType.FEES_READ)).isFalse();
 
-        // the default is a preview too
         Res defaultCall = call(HttpMethod.PUT, "/organs/kinds/" + kind + "/matrix",
             token(sub(admin), admin.getDomainEmail()), grant);
         assertThat(defaultCall.body().path("applied").asBoolean()).isFalse();
@@ -312,7 +295,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(rows(member)).isEqualTo(2);
         assertThat(permissionService.of(holder.getId()).canGlobally(PermissionType.FEES_READ)).isTrue();
 
-        // an unchanged cell is not a change
         assertThat(putMatrix(kind, true, grant).body().path("changes")).isEmpty();
 
         assertThat(putMatrix(kind, false, Map.of("cells", List.of(
@@ -320,7 +302,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(rows(member)).isEqualTo(1);
         assertThat(permissionService.of(holder.getId()).canGlobally(PermissionType.FEES_READ)).isFalse();
 
-        // the audit has permission codes and ids, never names or values
         assertThat(auditCount("organs :: matrix update")).isEqualTo(2);
         assertThat(auditPayloads("organs :: matrix update")).contains("RECRUITMENT_READ").doesNotContain("Hal");
     }
@@ -350,7 +331,6 @@ class OrganAdminApiTest extends ApiTestSupport {
 
     @Test
     void editingOneFunctionNeverChangesAnotherThatSharedItsLegacyGroup() {
-        // the ZO coordinator and the ZO member both started from the group "District board"
         long zo = kindId("DISTRICT_BOARD");
         long coordinator = memberType(BodyKind.DISTRICT_BOARD, "COORDINATOR").getId();
         long ordinary = memberType(BodyKind.DISTRICT_BOARD, "MEMBER").getId();
@@ -384,7 +364,6 @@ class OrganAdminApiTest extends ApiTestSupport {
         assertThat(cells(proxy)).contains("ORGANS_ADMIN");
         assertThat(permissionService.of(admin.getId()).canGlobally(PermissionType.ORGANS_ADMIN)).isTrue();
 
-        // a second administrator makes it possible
         long kind = createKind("Test Zespół IT", "GLOBAL", "MANY", "Członek");
         long organ = createBody(kind, "Test Zespół IT", "test-it-team-2");
         long member = functionId(get(admin, "/organs/kinds/" + kind).body(), "Członek");
@@ -399,8 +378,6 @@ class OrganAdminApiTest extends ApiTestSupport {
                 + "VALUES (?, 'ORGANS_ADMIN', 'GLOBAL') ON CONFLICT DO NOTHING", proxy);
         }
     }
-
-    // ---- helpers -----------------------------------------------------------------------------------------------
 
     private void hold(TMember member, long bodyId, long functionId) {
         TBodyMembership membership = new TBodyMembership();

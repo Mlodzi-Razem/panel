@@ -35,13 +35,6 @@ import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The delegated access token of the Panel service account (OAuth 2.0 JWT bearer grant, RFC 7523): a one-hour RS256
- * assertion with {@code iss} = service account, {@code sub} = delegated admin, {@code scope}, {@code aud} = token
- * endpoint, exchanged for an access token that is cached until two minutes before it expires. The assertion is signed by
- * a {@link GoogleJwtSigner} (service account key or workload identity). Failures carry a
- * {@link GoogleDirectoryException.Code} only.
- */
 @Slf4j
 public class GoogleAccessToken {
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() {
@@ -99,7 +92,6 @@ public class GoogleAccessToken {
                 .retrieve()
                 .body(JSON_OBJECT);
         } catch (RestClientException e) {
-            // No cause and no body: the token endpoint error text quotes the request.
             String status = e instanceof RestClientResponseException rejection
                 ? String.valueOf(rejection.getStatusCode())
                 : "no response";

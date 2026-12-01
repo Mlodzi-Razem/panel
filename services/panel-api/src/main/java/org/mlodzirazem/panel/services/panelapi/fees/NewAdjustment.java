@@ -24,11 +24,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.Adjustment
 import java.math.BigDecimal;
 import java.time.YearMonth;
 
-/**
- * @param to             last month covered, inclusive; null means until revoked
- * @param discountAmount the fixed monthly amount for {@link AdjustmentKind#DISCOUNT} (required), null for the others
- * @param justification  free text, mandatory
- */
 public record NewAdjustment(
     long memberId,
     AdjustmentKind kind,

@@ -274,10 +274,6 @@ class DefaultFeeScheduleService implements FeeScheduleService {
             reader.adjustmentEntities(memberId), month);
     }
 
-    /**
-     * Members without an explicit assignment are priced by the default tier in every month, so switching it would
-     * reprice open dues of past months.
-     */
     private void requireNoDues() {
         if (dues.count() > 0) {
             throw new RuleViolationException("FEE_TIER_DEFAULT_LOCKED",

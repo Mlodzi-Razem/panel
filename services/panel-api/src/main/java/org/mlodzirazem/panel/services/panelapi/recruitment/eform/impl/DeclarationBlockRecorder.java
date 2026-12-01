@@ -35,15 +35,9 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
-/**
- * Writes the DECLARATION_BLOCKED timeline event of a refused declaration. It is a separate bean so that
- * the write runs in its own transaction (REQUIRES_NEW applies only across a bean boundary), and the
- * caller invokes it only after the refusing transaction rolled back. The payload carries codes only.
- */
 @Service
 @RequiredArgsConstructor
 class DeclarationBlockRecorder {
-    /** A candidate retrying the form must not flood the timeline with the same refusal. */
     static final Duration DEDUP_WINDOW = Duration.ofHours(24);
 
     private final TRecruitmentCaseRepository cases;
@@ -52,13 +46,11 @@ class DeclarationBlockRecorder {
     private final AuditLog auditLog;
     private final JsonMapper jsonMapper;
 
-    /** The block rule that refused the declaration; the name is the code stored in the payload. */
     enum BlockReason {
         EXISTING_MEMBER("existing-member"),
         ADMISSION_BAN("admission-ban"),
         DUPLICATE_OPEN_CASE("duplicate-open-case");
 
-        /** Key of the server log line, kept as it was before the event existed. */
         final String logKey;
 
         BlockReason(String logKey) {
@@ -66,19 +58,12 @@ class DeclarationBlockRecorder {
         }
     }
 
-    /** Where the refused declaration came from. */
     enum BlockChannel {
         EFORM,
         CORRECTION,
         SCAN
     }
 
-    /**
-     * Records the event unless the newest DECLARATION_BLOCKED event of the case has the same reason and
-     * channel and is younger than {@link #DEDUP_WINDOW}.
-     *
-     * @return true when the event was written
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean record(long caseId, @Nullable Long actorMemberId, BlockReason reason, BlockChannel channel) {
         if (isRepeat(caseId, reason, channel)) {
@@ -100,7 +85,6 @@ class DeclarationBlockRecorder {
 
         caseEvents.saveAndFlush(event);
 
-        // the audit trail carries the codes and ids only
         AuditPayload audit = AuditPayload.of("caseId", caseId);
 
         if (actorMemberId != null) {

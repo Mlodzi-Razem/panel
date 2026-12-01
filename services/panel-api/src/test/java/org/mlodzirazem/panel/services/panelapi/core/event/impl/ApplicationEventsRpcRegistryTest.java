@@ -99,10 +99,8 @@ class ApplicationEventsRpcRegistryTest {
 
         @AfterEach
         void afterEach() {
-            // make sure that the provided AsyncTaskExecutor is used
             verify(asyncTaskExecutor).execute(any());
 
-            // make sure that the request has been removed once the Mono completes
             assertThatRespondingIsImpossible(correlationId);
         }
     }

@@ -20,7 +20,6 @@ import { apiCall } from "@/panel-api/members/client";
 import { duplicateWarningSchema } from "@/panel-api/members/recruitment";
 import { ApiResult } from "@/panel-api/members/types";
 
-/** Back office of the public join form. The list carries no personal data; the detail view does. */
 export const INTAKE_STATUSES = ["PENDING", "ACCEPTED", "DISCARDED", "EXPIRED"] as const;
 export type IntakeStatus = typeof INTAKE_STATUSES[number];
 

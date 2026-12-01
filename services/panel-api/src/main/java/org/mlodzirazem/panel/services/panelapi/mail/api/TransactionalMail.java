@@ -17,16 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.mail.api;
 
-/**
- * Transactional e-mail (one message to one person, triggered by a business event) sent through Microsoft Graph
- * from the association's own domain. There is deliberately no bulk or campaign API here.
- */
 public interface TransactionalMail {
-    /**
-     * Sends the message once the surrounding transaction has committed (nothing is sent when it rolls back);
-     * without an active transaction it is sent immediately. The guards run now and decide the returned value;
-     * the actual delivery outcome is recorded in the delivery log and never thrown into the caller. The message
-     * is never persisted: its body may carry one-time secrets.
-     */
     MailDispatch sendAfterCommit(MailMessage message);
 }

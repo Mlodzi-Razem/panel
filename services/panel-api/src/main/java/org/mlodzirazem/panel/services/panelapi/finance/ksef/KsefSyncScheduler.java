@@ -26,7 +26,6 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.LocalDate;
 
-/** Exists only when {@code panel.finance.ksef.sync-enabled=true}; off by default. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

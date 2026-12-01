@@ -38,12 +38,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Reads the mandate CSV — a compact local twin of the register importer's {@code CsvTable}, kept inside
- * the {@code admin} module (modulith: admin does not depend on the importer module). Same mechanics:
- * strict UTF-8 (BOM tolerated), delimiter sniffed from the header row (comma, semicolon or tab),
- * every column of {@link MandateColumn} required.
- */
 final class MandateCsv {
     record Row(int number, String[] cells) {
     }

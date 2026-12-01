@@ -21,14 +21,9 @@ import org.mlodzirazem.panel.services.panelapi.mail.api.MailMessage;
 
 import java.util.List;
 
-/**
- * The e-mail of a notification, as plain text and as HTML. Both carry only titles (no personal data), a link to the Panel
- * and a footer that leads to the preferences. Titles are HTML-escaped.
- */
 final class NotificationMails {
     static final String PURPOSE = "notification";
 
-    /** One line of a mail: a title and the absolute link to the Panel. */
     record Item(String title, String url) {
     }
 

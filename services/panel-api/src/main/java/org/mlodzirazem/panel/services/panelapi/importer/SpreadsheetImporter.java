@@ -150,14 +150,6 @@ class SpreadsheetImporter {
             skipped, nextMemberNumber, problems);
     }
 
-    /**
-     * Moves the admission number sequence past every number already issued, so an admission never hands out the
-     * number of a current or former member. Migration 0.0.6 set the sequence from the register present at that
-     * time only, so a register imported later would otherwise leave it at 1. The sequence only ever moves forward
-     * ({@code setval} is not rolled back with the transaction, and a gap is harmless where a reuse is not).
-     *
-     * @return the number the next admission will get (in a dry run: would get after this import)
-     */
     private long alignNumberSequence(List<Plan> plans, ImportOptions options, boolean write) {
         long highest = Math.max(highestStoredNumber(), Objects.requireNonNullElse(options.highestIssuedNumber(), 0L));
 
@@ -187,7 +179,6 @@ class SpreadsheetImporter {
     }
 
     private long highestStoredNumber() {
-        // CASE keeps the cast behind the digit check whatever order the planner evaluates the conditions in
         return ((Number) entityManager.createNativeQuery("""
                 SELECT COALESCE(MAX(n), 0) FROM (
                     SELECT CASE WHEN member_id ~ '^[0-9]{1,15}$' AND ltrim(member_id, '0') <> ''
@@ -358,8 +349,6 @@ class SpreadsheetImporter {
     private void planChecks(CsvTable table, CsvTable.Row row, Plan plan, @Nullable LocalDate birthDate) {
         LocalDate today = LocalDate.now(clock);
 
-        // Statute 2026 art. 48 ust. 1: an under-16 supporting membership granted before the statute stays in force
-        // (ordinary membership needs 16, art. 7, and then a ZO resolution), so such a person has no vote.
         plan.transitionalSupporting = birthDate != null
             && MemberRules.ageOn(birthDate, today) < MemberRules.ORDINARY_MIN_AGE;
 
@@ -393,7 +382,6 @@ class SpreadsheetImporter {
         String number = memberId != null ? numberKey(memberId) : null;
 
         if (number != null) {
-            // numeric numbers match regardless of leading zeros: the register's 205 is the 000205 set elsewhere
             List<TMember> byNumber = members.findByMemberNumber(number);
             multiple = byNumber.size() > 1;
             byNumber.forEach(m -> found.put(m.getId(), m));
@@ -439,7 +427,6 @@ class SpreadsheetImporter {
             }
 
             if (stored != null) {
-                // keep the stored spelling: rewriting 000205 as 205 is no change of the member's number
                 plan.values.put(MemberField.MEMBER_ID, stored);
             }
 
@@ -447,7 +434,6 @@ class SpreadsheetImporter {
         }
     }
 
-    /** The member number without leading zeros, or {@code null} when it is not purely numeric. */
     static @Nullable String numberKey(String memberId) {
         return memberId.matches("\\d{1,15}") ? memberId.replaceFirst("^0+", "") : null;
     }
@@ -484,7 +470,6 @@ class SpreadsheetImporter {
 
         if (existing == null) {
             if (plan.transitionalSupporting) {
-                // only on creation: an existing member's type is Panel's record, changed by its own procedure
                 plan.values.put(MemberField.MEMBERSHIP_TYPE, MembershipType.SUPPORTING);
             }
 
@@ -494,13 +479,10 @@ class SpreadsheetImporter {
                 String key = numberKey(number);
 
                 if (key != null) {
-                    // admissions allocate %06d and the padded register keeps that spelling: a new record
-                    // normalizes to it, an existing one keeps its stored spelling (see match)
                     plan.values.put(MemberField.MEMBER_ID, String.format("%06d", Long.parseLong(key)));
                 }
             }
 
-            // the transitional supporting type is written on creation only (art. 48 ust. 1)
             TMember created = memberService.create(
                 new NewMember(plan.values, plan.primaryId, false, null, plan.transitionalSupporting));
 

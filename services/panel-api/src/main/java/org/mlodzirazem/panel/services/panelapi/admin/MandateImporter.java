@@ -50,21 +50,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Imports the owner's list of current functions (D6): member number, body code, function code,
- * valid from, decision reference (uchwała — mandatory). Every statutory rule is evaluated by
- * {@link BodyMembershipService#check(AssignMembership)} — this importer never re-implements them,
- * so art. 18 incompatibilities, eligibility and the A4 rules to come are enforced by the same code
- * the interactive assignment uses. Nothing is ever auto-closed: a conflicting mandate is a row
- * error, never a silent update of history (statute §0.6/AGENTS).
- *
- * <p>Idempotent: a run is a match on member + body + function + valid from + decision reference —
- * a rerun of the same file changes nothing (Unchanged). The one pass apply cannot predict is a
- * conflict between two rows of the same file: those are caught by re-checking each row right
- * before its write (apply is therefore always at least as strict as its dry run). By default an
- * apply with errors changes nothing (all-or-nothing in one transaction);
- * {@code skip-invalid-rows} writes the clean rows and skips the rest.
- */
 @RequiredArgsConstructor
 class MandateImporter {
     static final String AUDIT_OPERATION = "bodies :: mandate-import";
@@ -81,7 +66,6 @@ class MandateImporter {
     private final PlatformTransactionManager transactionManager;
 
     MandateImportReport run(Path file, boolean apply, boolean skipInvalidRows) {
-        // unreadable file is fatal before any transaction: nothing to roll back
         MandateCsv table = MandateCsv.read(file);
         String fileName = String.valueOf(file.getFileName());
 
@@ -91,7 +75,6 @@ class MandateImporter {
         try {
             return Objects.requireNonNull(transaction.execute(status -> process(table, apply, skipInvalidRows, fileName)));
         } catch (AbortedImport abort) {
-            // thrown from inside the transaction: every membership written so far rolled back with it
             return abort.report();
         }
     }
@@ -126,7 +109,6 @@ class MandateImporter {
             }
         }
 
-        // all-or-nothing: row errors found during planning abort the apply before anything is written
         if (apply && rowErrors > 0 && !skipInvalidRows) {
             return new MandateImportReport(fileName, true, true, plans.size(), candidates, matches, rowErrors, problems);
         }
@@ -162,7 +144,6 @@ class MandateImporter {
                     continue;
                 }
 
-                // already written rows must not survive: undo the transaction and report
                 throw new AbortedImport(new MandateImportReport(fileName, true, true, plans.size(), candidates - 1,
                     matches, rowErrors + 1, problems));
             }
@@ -262,7 +243,6 @@ class MandateImporter {
             return;
         }
 
-        // idempotency: the same mandate (member + body + function + from) already in the register
         plan.existing = memberships.findAllByMemberIdAndBodyId(plan.member.getId(), plan.body.getId())
                                    .stream()
                                    .filter(m -> m.getMemberType().getId() == plan.memberType.getId())
@@ -271,7 +251,6 @@ class MandateImporter {
                                    .orElse(null);
 
         if (plan.existing != null) {
-            // history is never rewritten: the stored uchwała stays as it is; a mismatch is a row error
             String stored = plan.existing.getDecisionReference();
 
             if (!Objects.equals(stored == null ? null : stored.strip(), plan.decisionReference.strip())) {
@@ -334,7 +313,6 @@ class MandateImporter {
         List<TMember> found = key != null ? members.findByMemberNumber(key) : List.of();
 
         if (found.isEmpty() && key == null) {
-            // not numeric: the register's member_id (e.g. an e-mail shaped id) is matched verbatim
             TMember byMemberId = members.findByMemberId(number).orElse(null);
             found = byMemberId == null ? List.of() : List.of(byMemberId);
         }
@@ -399,7 +377,6 @@ class MandateImporter {
         }
     }
 
-    /** Carries the report out of the transaction that is being rolled back with it. */
     private static final class AbortedImport extends RuntimeException {
         private final transient MandateImportReport importReport;
 

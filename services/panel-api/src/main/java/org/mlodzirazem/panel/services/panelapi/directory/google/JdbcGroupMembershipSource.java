@@ -27,11 +27,6 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Reads the register: {@code bodies.email} is the main Google group of the body, {@code body_linked_resources} (groups and shared mailboxes) add
- * further ones with the same members; mandates that are VOIDED, not yet started or
- * already ended do not count (history stays untouched, only the current picture is projected).
- */
 @Component
 @RequiredArgsConstructor
 class JdbcGroupMembershipSource implements GroupMembershipSource {

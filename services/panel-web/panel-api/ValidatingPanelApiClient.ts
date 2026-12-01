@@ -21,7 +21,6 @@ import * as z from 'zod';
 export default class ValidatingPanelApiClient implements IPanelApiClient {
     constructor(
         private readonly _apiClient: IPanelApiClient,
-        /** endpoint url -> method -> schemas */
         private readonly _schemas: Record<string, Record<HttpMethod, {
             requestSchema?: z.Schema,
             responseSchema?: z.Schema

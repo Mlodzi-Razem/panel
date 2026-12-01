@@ -17,11 +17,6 @@
 
 import * as z from "zod";
 
-/*
- * Types and constants of the organ administration (/ustawienia/organy). No imports from the API client here:
- * client components import this file, and the client pulls in next/headers.
- */
-
 export const SCOPES = ['BODY', 'LOCAL', 'GLOBAL'] as const;
 export type Scope = typeof SCOPES[number];
 export const scopeSchema = z.enum(SCOPES);
@@ -98,12 +93,10 @@ export type KindDetail = z.infer<typeof kindDetailSchema>;
 export type Matrix = z.infer<typeof matrixSchema>;
 export type MatrixPreview = z.infer<typeof matrixPreviewSchema>;
 
-/** One edited cell: a null scope means the function does not hold the permission. */
 export type CellChange = { functionId: number; permission: string; scope: Scope | null };
 
 export const cellKey = (functionId: number, permission: string) => `${functionId}:${permission}`;
 
-/** A national organ has no district, so "okręg organu" makes no sense for it. */
 export function scopesFor(allowed: readonly Scope[], kindScope: 'LOCAL' | 'GLOBAL'): Scope[] {
     return allowed.filter(s => !(s === 'LOCAL' && kindScope === 'GLOBAL'));
 }

@@ -21,26 +21,17 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/**
- * {@code panel.api.recruitment.reminders.*}: daily reminders to the district boards and notifications to the
- * national board. Sending also needs {@code panel.mail.enabled=true}; with mail off the job does nothing but count.
- */
 @Getter
 @Setter
 @ConfigurationProperties("panel.api.recruitment.reminders")
 public class RecruitmentReminderProperties {
-    /** Master switch of the scheduled job and the notifications (mail has its own switch on top). */
     private boolean enabled = true;
 
-    /** Public address of the Panel, the base of the links in the mails (no trailing slash needed). */
     private String panelBaseUrl = "https://panel.mlodzirazem.org";
 
-    /** How many days before the end of the assessment window (and of the second assessment) a case is listed. */
     private int windowWarningDays = 7;
 
-    /** How many days before the ZO admission resolution deadline a case is listed. */
     private int resolutionWarningDays = 3;
 
-    /** How far back the very first ZK digest looks. */
     private int firstDigestLookbackDays = 7;
 }

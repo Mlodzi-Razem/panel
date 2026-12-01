@@ -22,14 +22,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Every notification the Panel can send: its category, the Polish title template and the link it opens in the Panel.
- * A title is a template with {@code {placeholders}}; the placeholders are the only parameters the kind accepts, and the
- * accepted parameter names are a closed list of non-personal ones ({@link #ALLOWED_PARAMETERS}). A notification and
- * everything sent outside the Panel is therefore a title with an object number and a link, never a name, an address, a
- * personal number or a candidate's data: the Panel does its own permission check when the link is followed.
- * The link template may use {@code {objectId}}.
- */
 public enum NotificationKind {
     RECRUITMENT_WINDOW_OPENS(NotificationCategory.RECRUITMENT_DEADLINES, "recruitment-case",
         "Sprawa rekrutacyjna nr {number} czeka na ocenę ZO: okno oceny jest otwarte", "/rekrutacja/{objectId}"),
@@ -70,7 +62,6 @@ public enum NotificationKind {
     MENTION(NotificationCategory.MENTIONS, "thread",
         "Ktoś wspomniał o Tobie w wątku w Kawiarni", "/kawiarnia");
 
-    /** The only parameter names any template may use; none of them can carry personal data. */
     public static final Set<String> ALLOWED_PARAMETERS = Set.of("number", "count", "dueDate", "organ", "code");
 
     private static final class Placeholders {
@@ -115,12 +106,10 @@ public enum NotificationKind {
         return linkTemplate;
     }
 
-    /** The parameters this kind takes: the placeholders of its title. */
     public Set<String> parameters() {
         return parameters;
     }
 
-    /** Versioned key stored with each row, so that an old row is rendered by the template that was current. */
     public String templateKey() {
         return name().toLowerCase(java.util.Locale.ROOT).replace('_', '.') + ".v1";
     }

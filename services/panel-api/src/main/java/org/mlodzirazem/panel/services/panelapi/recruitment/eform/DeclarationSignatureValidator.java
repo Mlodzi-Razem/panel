@@ -21,19 +21,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * Server-side PAdES signature validation (EU DSS). The verdict carries the signer name needed for
- * the artifact row and, when the certificate reveals a serial number, the candidate-identity match
- * input of the PESEL-versus-case policy. {@code performedChecks} keeps check names only — no
- * certificate dumps, no raw payloads (GDPR discipline of the module).
- */
 public interface DeclarationSignatureValidator {
     ValidatedSignature validate(byte[] pdfBytes);
 
     record ValidatedSignature(
         boolean valid,
         @Nullable String signerName,
-        /** serialNumber attribute of the signing certificate when present (candidate PESEL policy). */
         @Nullable String signerSerialNumber,
         List<String> performedChecks,
         List<String> failedChecks

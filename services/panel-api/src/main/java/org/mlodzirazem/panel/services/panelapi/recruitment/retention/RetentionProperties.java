@@ -22,24 +22,18 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** Retention periods of rejected recruitment cases; all counted in days from {@code closed_at}. */
 @Getter
 @Setter
 @ConfigurationProperties("panel.recruitment.retention")
 public class RetentionProperties {
-    /** Switches the daily job off (the periods stay available to the views). */
     private boolean enabled = true;
 
-    /** Cron of the daily job, in Europe/Warsaw (Spring six-field syntax). */
     private String cron = "0 30 3 * * *";
 
-    /** Personal data of a rejected case is wiped from this day on (owner decision G-5: 365). */
     private int rejectedCaseDays = 365;
 
-    /** Declaration artifacts of a rejected case are purged from this day on (owner decision G-5: 90). */
     private int artifactDays = 90;
 
-    /** Cases per transaction batch lookup; each case still has its own transaction. */
     private int batchSize = 100;
 
     @PostConstruct

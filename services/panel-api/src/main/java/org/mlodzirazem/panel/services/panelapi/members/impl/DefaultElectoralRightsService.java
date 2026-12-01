@@ -64,7 +64,6 @@ class DefaultElectoralRightsService implements ElectoralRightsService {
           AND (lifted_at IS NULL OR lifted_at > :today)
         """;
 
-    /** LEAST ignores NULLs, so it is the earlier of the two ends, or NULL while the suspension has none. */
     private static final String SUSPENSIONS_OVERLAPPING = """
         SELECT COUNT(*) FROM suspensions
         WHERE suspended_user_id = :memberId

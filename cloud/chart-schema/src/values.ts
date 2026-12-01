@@ -150,42 +150,29 @@ const PanelApi = z.object({
 
 const PanelMail = z.object({
     enabled: z.boolean(),
-    // Outbound channel: Microsoft Graph (the default) or the Gmail API (Google service account, gmail.send).
     provider: z.enum(["graph", "gmail"]).optional(),
-    // Mailbox in the association's own domain; empty while mail is disabled.
     sender: z.string(),
     dailyExternalLimit: z.number().int().min(0),
 })
 
-// Which identity provider members sign in with. "entra" (the default) = Microsoft 365 and Teams; "google" = Google
-// Workspace, which needs the OAuth client (panel.secrets.google.oauth) and panel.web.auth.google.workspaceDomain.
 const PanelIdentity = z.object({
     provider: z.enum(["entra", "google"]),
 });
 
-// Google Workspace adapters of panel-api; both off by default. The service account's key lives only in the
-// panel.secrets.googleDirectory secret; nothing here is secret.
 const PanelGoogle = z.object({
     directory: z.object({
         enabled: z.boolean(),
-        // Writes (user external ids, aliases, group members) need this on top of "enabled".
         writeEnabled: z.boolean(),
     }),
     groupSync: z.object({
         enabled: z.boolean(),
-        // Report the differences between mandates and Google groups, change nothing.
         dryRun: z.boolean(),
         removalsEnabled: z.boolean(),
     }),
-    // Keyless access for the service account (Workload Identity Federation): the pod gets a projected token with this
-    // audience and exchanges it at Google STS; panel.secrets.googleDirectory.privateKey can then stay empty.
     workloadIdentity: z.object({
         enabled: z.boolean(),
-        // //iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
         audience: z.string().regex(/^(\/\/iam\.googleapis\.com\/projects\/[0-9]+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+)?$/),
     }).optional(),
-    // Mirror of the member's business card in Google (organizations.title, department, district building). Off by
-    // default; dryRun logs the differences only. Writes also need directory.writeEnabled.
     profileSync: z.object({
         enabled: z.boolean(),
         dryRun: z.boolean(),
@@ -194,8 +181,6 @@ const PanelGoogle = z.object({
 
 const HourMinute = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 
-// Activity notifications (docs/adoc/google-workspace/notifications.adoc). The Panel bell is always on; Chat and
-// e-mail are off until the Google side is configured. dryRun logs what would be sent and sends nothing.
 const PanelNotifications = z.object({
     dryRun: z.boolean(),
     retentionDays: z.number().int().min(1),
@@ -208,23 +193,18 @@ const PanelNotifications = z.object({
         enabled: z.boolean(),
         digestAt: HourMinute,
     }),
-    // The weekly fee summary of a district for the ZO.
     summary: z.object({
         enabled: z.boolean(),
     }),
 });
 
-// The HTTP endpoint of the Panel MR Chat app (POST /chat/events). When enabled the gateway routes exactly that path to
-// panel-api and audience (the "Authentication audience" of the Chat app) is required.
 const PanelChatEvents = z.object({
     enabled: z.boolean(),
     audience: z.string(),
 }).refine(v => !v.enabled || v.audience.trim() !== "", {message: "panel.chatEvents.audience is required when enabled"});
 
 const PanelFees = z.object({
-    // The association's account shown to members; empty until it is filled in for the installation.
     bankAccount: z.string(),
-    // Empty keeps the application defaults.
     recipientName: z.string(),
     titleTemplate: z.string(),
 })
@@ -312,21 +292,16 @@ const Secrets = z.object({
     cloudflare: z.object({
         apiKey: z.string(),
     }),
-    // The Panel MR app registration in Microsoft Entra. Empty values disable Microsoft 365 sign-in and the Teams app.
     entra: z.object({
         tenantId: z.string(),
         clientId: z.string(),
         clientSecret: z.string(),
-        // PEM X.509 and PKCS#8; panel-api signs its Graph client credentials with the pair when present.
         clientCertificate: z.string(),
         clientCertificateKey: z.string(),
     }).optional(),
-    // Service account with domain-wide delegation for the Google Directory adapter. Empty values disable it.
     googleDirectory: z.object({
         serviceAccountEmail: z.string(),
-        // PKCS#8 PEM private key of the service account.
         privateKey: z.string(),
-        // The administrator the service account acts as (a dedicated custom-role admin, not a super admin).
         delegatedAdmin: z.string(),
     }).optional(),
     panel: z.object({

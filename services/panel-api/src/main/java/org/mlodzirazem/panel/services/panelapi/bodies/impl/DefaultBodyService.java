@@ -139,13 +139,6 @@ class DefaultBodyService implements BodyService {
         return body;
     }
 
-    /**
-     * How many organs of a kind may exist is the cardinality of its template: ONE_NATIONAL (statute 2026: WZ, ZK, RK,
-     * KSK, KKR, KKW, the press spokesperson, the ZK IT proxy), ONE_PER_DISTRICT (WZO, ZO) or MANY. The second organ
-     * of a one-per-kind template is the mistaken-entry case the stage once produced (a duplicate Zarząd Okręgu), so
-     * the guard lives in the code and, as the last word, in a database trigger. The advisory lock in {@code create}
-     * serialises two racing creations.
-     */
     private void checkDuplicateKind(TBodyTemplate template, @Nullable TBody parent) {
         BodyKind kind = template.getKind();
 
@@ -214,12 +207,6 @@ class DefaultBodyService implements BodyService {
             : creatable ? "SOME_DISTRICTS_TAKEN" : "ALL_DISTRICTS_TAKEN");
     }
 
-    /**
-     * A later commissioner board is a new body, not a second life of the old one (its 186 days are over for
-     * good). It can be created once every earlier board of the district is closed: it had mandates and none is
-     * current or planned. An empty board is still waiting for its mandates. Whether the new board is more than
-     * a disguised extension is checked when its mandates are assigned, because only then its start is known.
-     */
     private boolean hasOpenCommissionerBoard(TBody district) {
         LocalDate today = LocalDate.now(clock);
 
@@ -248,8 +235,6 @@ class DefaultBodyService implements BodyService {
                 "The body has subordinate bodies; move or delete them first", List.of("children"));
         }
 
-        // Any row counts, VOIDED included: a voided mandate keeps its void reason and decision
-        // references, and deleting the body would erase them (statute §0.6, mandate history).
         if (memberships.countByBodyId(bodyId) > 0) {
             throw new ConflictException("BODY_HAS_MEMBERSHIPS",
                 "The body has mandates in its history (also voided ones); it cannot be deleted",

@@ -115,10 +115,6 @@ public final class RecruitmentResponses {
     ) {
     }
 
-    /**
-     * Soft duplicate hint of the back office: the kind, the other district's name for an open case there, and the
-     * member reference only for viewers who may read members. Never carries a name, an e-mail or a case id.
-     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record DuplicateWarningResponse(
         RecruitmentDuplicateWarnings.Kind kind,
@@ -136,10 +132,6 @@ public final class RecruitmentResponses {
     public record MemberRefResponse(long id, @Nullable String memberNumber) {
     }
 
-    /**
-     * One collegial resolution recorded on the case (M3 engine). The collegial note stays in the
-     * module's audit trail and is not served over HTTP; the deciding body identifies who decided.
-     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CaseDecisionResponse(
         long id,
@@ -161,11 +153,6 @@ public final class RecruitmentResponses {
     ) {
     }
 
-    /**
-     * One candidate move of the transitions endpoint: the same verdict the transition POST would
-     * give from the current status — the front end renders the buttons from this and never keeps a
-     * local copy of the state map.
-     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CaseTransitionResponse(
         RecruitmentCaseStatus target,

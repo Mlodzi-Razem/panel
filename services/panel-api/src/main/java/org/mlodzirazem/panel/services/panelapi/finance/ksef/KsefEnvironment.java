@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.finance.ksef;
 
-/** The three KSeF environments of the Ministry of Finance; production is never the default. */
 public enum KsefEnvironment {
     TEST, DEMO, PROD
 }

@@ -32,14 +32,6 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Set;
 
-/**
- * The permission rules of the fees API, which the fee services leave to their caller.
- * <ul>
- * <li>FEES_READ: global, or local through the primary district of a member;</li>
- * <li>FEES_MANAGE: global only; every write and everything holding bank data of third parties;</li>
- * <li>reasons of adjustments: global FEES_MANAGE and the member themself.</li>
- * </ul>
- */
 @Component
 @RequiredArgsConstructor
 class FeeAccess {

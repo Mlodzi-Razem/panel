@@ -54,19 +54,9 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Set;
 
-/**
- * The public "I want to join" form and the queue it feeds.
- *
- * <p>Who sees a waiting submission: holders of RECRUITMENT_MANAGE its district, and holders of the global
- * RECRUITMENT_APPROVE (the national board), who see all of them, including those without a district. Only the
- * former may accept one as a case: the initial assessment belongs to the district board (statute art. 9 ust. 3).
- * Read-only recruitment access does not open the queue. A submission outside the caller's scope answers like a
- * missing one. The list carries no personal data.
- */
 @RestController
 @RequiredArgsConstructor
 public class RecruitmentIntakeController {
-    /** Set by panel-web only, and only behind a trusted proxy; the API is not reachable from outside. */
     static final String CLIENT_ADDRESS_HEADER = "X-Panel-Client-Address";
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -157,7 +147,6 @@ public class RecruitmentIntakeController {
         Caller caller = requireQueueAccess();
         int safePage = Math.max(0, page);
         int safeSize = Math.min(MAX_PAGE_SIZE, Math.max(1, size));
-        // oldest first: they are the closest to expiring
         PageRequest pageRequest = PageRequest.of(safePage, safeSize, Sort.by("createdAt", "id"));
 
         Page<TRecruitmentIntake> result = isTriage(caller)
@@ -199,13 +188,11 @@ public class RecruitmentIntakeController {
         TRecruitmentIntake intake = visible(caller, id);
         Long districtId = districtId(intake);
 
-        // without a district nobody can accept; the service answers DISTRICT_REQUIRED
         if (districtId != null && !caller.permissions().canInDistrict(PermissionType.RECRUITMENT_MANAGE,
             districtId)) {
             throw new ForbiddenException("RECRUITMENT_MANAGE is required in the submission's district");
         }
 
-        // hints of the waiting submission, read before the accept erases its data; the case never counts itself
         List<RecruitmentResponses.DuplicateWarningResponse> warnings = intakeWarnings(caller, intake);
         long caseId = queue.accept(id, caller.id());
 
@@ -260,7 +247,6 @@ public class RecruitmentIntakeController {
 
     private static @Nullable Long districtId(TRecruitmentIntake intake) {
         TBody district = intake.getDistrict();
-        // the identifier is available on an uninitialised proxy, outside a session too
         return district == null ? null : district.getId();
     }
 
@@ -291,7 +277,6 @@ public class RecruitmentIntakeController {
             .toList();
     }
 
-    /** A duplicate hint limited to the cases the caller may read anyway; members and bans are never consulted. */
     private boolean hasReadableOpenCase(Caller caller, @Nullable String email) {
         if (email == null) {
             return false;

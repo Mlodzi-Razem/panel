@@ -49,11 +49,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * "Kawiarnia Centralna" for members. Threads live in Google Chat; the Panel reads them, can start one (as the Chat
- * app, signed with the author's first name and initial) and keeps the best-answer mark. A moderator is an admin
- * (BODIES_MANAGE) or a member with a current ZK mandate.
- */
 @RestController
 @RequestMapping("/community")
 @RequiredArgsConstructor

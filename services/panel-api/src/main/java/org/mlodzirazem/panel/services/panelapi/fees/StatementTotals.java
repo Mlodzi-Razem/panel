@@ -19,11 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.fees;
 
 import java.math.BigDecimal;
 
-/**
- * @param newTransactions    transactions not imported before (everything but duplicates)
- * @param matchedAmount      sum of the new transfers matched to members
- * @param unmatchedAmount    sum of the new PLN credits waiting for the treasurer
- */
 public record StatementTotals(
     int transactions,
     int newTransactions,

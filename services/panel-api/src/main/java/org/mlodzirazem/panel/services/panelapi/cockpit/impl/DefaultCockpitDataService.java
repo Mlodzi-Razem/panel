@@ -41,12 +41,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * All figures are summed in SQL. The ledger is the union of bank transactions (PLN) and cash operations that were not
- * reversed. Cash withdrawals are a transfer between the bank and the cash box, so the category WYPLATA_GOTOWKI is left
- * out of income and expense figures (balances still include it). Bank charges (OPLATY_PROWIZJE) are expenses but do
- * not count as "without a document": the statement is their document.
- */
 @Service
 @RequiredArgsConstructor
 class DefaultCockpitDataService implements CockpitDataService {
@@ -64,7 +58,6 @@ class DefaultCockpitDataService implements CockpitDataService {
         WHERE co.reversed_at IS NULL
         """;
 
-    /** Outgoing money of bank and cash with the flag whether any document is linked. */
     private static final String EXPENSES = """
         SELECT 'BANK' AS kind, bt.booking_date AS day, -bt.amount AS amount, bt.category_id AS category_id,
                bt.counterparty_name AS counterparty,
@@ -131,8 +124,6 @@ class DefaultCockpitDataService implements CockpitDataService {
                        rs.getString("name"), rs.getString("direction"), rs.getBoolean("active")))
                    .list();
     }
-
-    // ---------------------------------------------------------------- stat
 
     private CockpitData.Stat stat(Map<String, String> params, @Nullable LocalDate from, @Nullable LocalDate to,
                                   CockpitScope scope) {
@@ -208,8 +199,6 @@ class DefaultCockpitDataService implements CockpitDataService {
         };
     }
 
-    // ---------------------------------------------------------------- time series
-
     private CockpitData.Series timeseries(Map<String, String> params, @Nullable LocalDate from, @Nullable LocalDate to,
                                           CockpitScope scope) {
         scope.requireGlobal();
@@ -237,7 +226,6 @@ class DefaultCockpitDataService implements CockpitDataService {
         return new CockpitData.Series(series, "MONEY", granularity, points);
     }
 
-    /** Rows of (period start as epoch day, bank balance, cash balance) at the end of each bucket. */
     private List<BigDecimal[]> balanceRows(Period period, String granularity) {
         Map<String, Object> p = new HashMap<>();
         bucket(p, granularity);
@@ -278,7 +266,6 @@ class DefaultCockpitDataService implements CockpitDataService {
                              make_interval(months => :step)) s
         """;
 
-    /** Rows of (period start as epoch day, income, expense as a positive number). */
     private List<BigDecimal[]> cashflowRows(Period period, String granularity, List<Long> categories) {
         Map<String, Object> p = new HashMap<>();
         bucket(p, granularity);
@@ -314,7 +301,6 @@ class DefaultCockpitDataService implements CockpitDataService {
                    .param("day", day).query(BigDecimal.class).single();
     }
 
-    /** (income, expense) of a period; the expense is a positive number. */
     private BigDecimal[] flowTotals(Period period, List<Long> categories) {
         Map<String, Object> p = new HashMap<>();
         p.put("from", period.from());
@@ -331,8 +317,6 @@ class DefaultCockpitDataService implements CockpitDataService {
                    .query((rs, n) -> new BigDecimal[]{rs.getBigDecimal("income"), rs.getBigDecimal("expense")})
                    .single();
     }
-
-    // ---------------------------------------------------------------- by category
 
     private CockpitData.ByCategory byCategory(Map<String, String> params, @Nullable LocalDate from,
                                               @Nullable LocalDate to, CockpitScope scope) {
@@ -389,8 +373,6 @@ class DefaultCockpitDataService implements CockpitDataService {
     private static String share(BigDecimal part, BigDecimal total) {
         return total.signum() == 0 ? "0.0" : part.multiply(HUNDRED).divide(total, 1, RoundingMode.HALF_UP).toPlainString();
     }
-
-    // ---------------------------------------------------------------- tables
 
     private CockpitData.Table table(Map<String, String> params, @Nullable LocalDate from, @Nullable LocalDate to,
                                     CockpitScope scope) {
@@ -461,8 +443,6 @@ class DefaultCockpitDataService implements CockpitDataService {
             new CockpitData.Column("gross", "MONEY"), new CockpitData.Column("linked", "BOOLEAN")), rows);
     }
 
-    // ---------------------------------------------------------------- documents without a document
-
     private CockpitData.DocumentsMissing documentsMissing(Map<String, String> params, @Nullable LocalDate from,
                                                           @Nullable LocalDate to, CockpitScope scope) {
         scope.requireGlobal();
@@ -518,8 +498,6 @@ class DefaultCockpitDataService implements CockpitDataService {
             """).param("from", period.from()).param("to", period.to()).query(Integer.class).single();
     }
 
-    // ---------------------------------------------------------------- fees: collection and arrears
-
     private CockpitData.Collection collection(Map<String, String> params, @Nullable LocalDate from,
                                               @Nullable LocalDate to, CockpitScope scope) {
         Set<Long> districts = scope.districtFilter(id(params, "districtId"));
@@ -566,7 +544,6 @@ class DefaultCockpitDataService implements CockpitDataService {
             points);
     }
 
-    /** (expected, collected) over the due months of a period. */
     private BigDecimal[] collectionTotals(Period period, @Nullable Set<Long> districts) {
         Map<String, Object> p = new HashMap<>();
         p.put("from", period.from().withDayOfMonth(1));
@@ -593,10 +570,6 @@ class DefaultCockpitDataService implements CockpitDataService {
         return new CockpitData.ArrearsByDistrict(fmt(total), all.stream().limit(limit).toList());
     }
 
-    /**
-     * Overdue open dues (months that ended before today, not covered by a running deferral) per primary district of
-     * the member; removed members are left out. Same notion as the arrears of a member, summed in SQL.
-     */
     private List<CockpitData.DistrictArrears> arrearsRows(@Nullable Set<Long> districts, int limit) {
         LocalDate today = LocalDate.now(clock);
         Map<String, Object> p = new HashMap<>();
@@ -640,8 +613,6 @@ class DefaultCockpitDataService implements CockpitDataService {
                        fmt(rs.getBigDecimal("amount"))))
                    .list();
     }
-
-    // ---------------------------------------------------------------- periods and helpers
 
     private Period ledgerPeriod(Map<String, String> params, @Nullable LocalDate from, @Nullable LocalDate to) {
         return period(params.get("range"), from, to, () -> jdbc.sql("SELECT MIN(day) FROM (" + FLOWS + ") flows")
@@ -689,7 +660,6 @@ class DefaultCockpitDataService implements CockpitDataService {
         return new Period(start.isBefore(limit) ? limit : start, end);
     }
 
-    /** The period of the same length that ends the day before this one starts. */
     private static Period previous(Period period) {
         long days = period.to().toEpochDay() - period.from().toEpochDay();
         LocalDate end = period.from().minusDays(1);

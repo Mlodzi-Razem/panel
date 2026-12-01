@@ -68,10 +68,6 @@ class FeeViews {
             money(d.outstanding()), d.status(), d.tierId());
     }
 
-    /**
-     * @param internal whether to include the bookkeeping of the fee managers (note, recorder, bank transaction,
-     *                 reversal reason); notes are free text and may say why somebody paid less or late
-     */
     static FeeResponses.PaymentResponse payment(Payment p, boolean internal) {
         return new FeeResponses.PaymentResponse(p.id(), p.memberId(), money(p.amount()), money(p.allocated()),
             p.paidOn(), p.source(), p.reversed(), internal ? p.bankTransactionId() : null,
@@ -94,9 +90,6 @@ class FeeViews {
             details == null ? null : details.reasonCategory(), details == null ? null : details.justification());
     }
 
-    /**
-     * @param withReasons only for global FEES_MANAGE holders and the member themself
-     */
     List<FeeResponses.AdjustmentResponse> adjustmentsOf(long memberId, boolean withReasons) {
         return withReasons
             ? adjustments.detailsOf(memberId).stream().map(FeeViews::adjustment).toList()

@@ -39,10 +39,6 @@ public record Caller(TMember member, EffectivePermissions permissions) {
         return permissions.canGlobally(PermissionType.BODIES_MANAGE);
     }
 
-    /**
-     * Who may edit who sits in the organ: BODIES_MANAGE (global, as before) or BODY_COMPOSITION_MANAGE whose scope
-     * reaches the organ (BODY: this organ, LOCAL: the organs of its district, GLOBAL: all).
-     */
     public boolean canManageComposition(TBody body) {
         if (canManageBodies() || permissions.canOnBody(PermissionType.BODY_COMPOSITION_MANAGE, body.getId())) {
             return true;
@@ -53,7 +49,6 @@ public record Caller(TMember member, EffectivePermissions permissions) {
         return district != null && permissions.canInDistrict(PermissionType.BODY_COMPOSITION_MANAGE, district.getId());
     }
 
-    /** Linked resources (extra groups, mailboxes, folders) are administered with the organ catalogue. */
     public boolean canManageLinkedResources() {
         return permissions.canGlobally(PermissionType.ORGANS_ADMIN);
     }

@@ -16,14 +16,6 @@
  */
 package org.mlodzirazem.panel.services.panelapi.fees;
 
-/**
- * Imports the treasurer's historical ledger (bank rows, cash book, fee payments, exemptions) in one transaction.
- * Idempotent by stable key: rows already present are counted as skipped and never touched.
- */
 public interface LedgerHistoryImportService {
-    /**
-     * @param sha256 hex SHA-256 of the raw request body, kept on the import record
-     * @param dryRun do everything, report, then roll back
-     */
     LedgerHistoryReport importHistory(long actorMemberId, LedgerHistoryImport request, String sha256, boolean dryRun);
 }

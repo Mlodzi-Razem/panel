@@ -17,9 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.community;
 
-/**
- * Who acts: the member id, the label printed under their posts (first name and initial), whether they moderate (an
- * admin or a member of the ZK) and whether they administer the Panel (bindings, history import).
- */
 public record CommunityActor(long memberId, String label, boolean moderator, boolean admin) {
 }

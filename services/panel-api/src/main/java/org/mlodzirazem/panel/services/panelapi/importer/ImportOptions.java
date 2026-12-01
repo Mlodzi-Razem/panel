@@ -19,10 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.importer;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * @param highestIssuedNumber the highest member number ever issued, when it is above every number in the register
- *                            (a former member's), so admissions continue after it
- */
 public record ImportOptions(boolean apply, boolean skipInvalidRows, @Nullable Long highestIssuedNumber) {
     public ImportOptions(boolean apply, boolean skipInvalidRows) {
         this(apply, skipInvalidRows, null);

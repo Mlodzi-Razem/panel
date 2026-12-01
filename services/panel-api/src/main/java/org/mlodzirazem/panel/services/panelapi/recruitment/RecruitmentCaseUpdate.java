@@ -21,9 +21,5 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TR
 
 import java.util.Set;
 
-/**
- * The result of a candidate-data edit: the case plus the names of the fields that really changed
- * (for the audit row and the timeline), mirroring {@code MemberUpdate}.
- */
 public record RecruitmentCaseUpdate(TRecruitmentCase recruitmentCase, Set<RecruitmentCandidateField> changedFields) {
 }

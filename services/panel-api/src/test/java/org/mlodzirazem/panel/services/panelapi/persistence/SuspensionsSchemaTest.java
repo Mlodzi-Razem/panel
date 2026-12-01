@@ -31,7 +31,6 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The register's append-only rules live in the database (G-10, V0.0.28.02). */
 @SpringBootTest
 @PostgresTest
 class SuspensionsSchemaTest extends DomainTestSupport {
@@ -117,7 +116,6 @@ class SuspensionsSchemaTest extends DomainTestSupport {
             .isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> insert(member, ", kind, decision_date", ", 'VOLUNTARY', CURRENT_DATE - 30"))
             .isInstanceOf(DataAccessException.class);
-        // the resolution cannot come after the start (start = today - 10 in the helper)
         assertThatThrownBy(() -> jdbc.update("INSERT INTO suspensions (suspended_user_id, suspending_body_id, "
             + "suspension_start, decision_date) VALUES (?, ?, CURRENT_DATE - 10, CURRENT_DATE - 1)",
             member.getId(), body("national-board").getId()))

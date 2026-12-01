@@ -43,23 +43,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Runs the outbox. It exists only when {@code panel.directory.provisioning.enabled=true}, and every round asks
- * {@link ProvisioningGate} again, so a token that gains a forbidden permission stops it at the next poll.
- *
- * <p>A round claims due tasks under a database lock ({@code FOR UPDATE SKIP LOCKED}, one task per subject, in order),
- * commits the lease, and only then calls Graph outside any transaction; the outcome is written conditionally on the lease
- * ({@code WHERE lease_owner = ?}), together with the audit row and the {@link AccountProvisioningFinished} event. Rules of
- * a failure (SEC-33): 429 waits for {@code Retry-After}; 5xx and network errors back off exponentially with jitter; a 403 is
- * retried only while the account is younger than {@code forbidden-grace} (the administrative-unit rule is not in force
- * yet); every other code is final, and so is running out of attempts ({@code ATTEMPTS_EXHAUSTED}). A failed task never
- * blocks other subjects.</p>
- */
 @Slf4j
 @Component
 @ConditionalOnProperty(prefix = "panel.directory.provisioning", name = "enabled", havingValue = "true")
 class ProvisioningWorker {
-    /** Longer than the slowest task (a conversion makes about ten calls of at most twenty seconds). */
     static final Duration LEASE = Duration.ofMinutes(5);
 
     private final ProvisioningGate gate;
@@ -72,7 +59,6 @@ class ProvisioningWorker {
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final String owner = UUID.randomUUID().toString();
-    /** D6: set after a 429 of this replica; until then the replica claims nothing and runs nothing. */
     private volatile @Nullable Instant throttledUntil;
 
     ProvisioningWorker(ProvisioningGate gate, ProvisioningTasks tasks, ProvisioningExecutor executor, AccountRegistry registry,
@@ -95,15 +81,10 @@ class ProvisioningWorker {
         try {
             runOnce();
         } catch (RuntimeException e) {
-            // only the type: a database or Graph message may quote personal data
             log.error("provisioning poll failed: {}", e.getClass().getSimpleName());
         }
     }
 
-    /**
-     * One round: claims and executes a batch. Returns how many tasks it ran. Nothing is claimed while a Graph throttling
-     * pause of this replica lasts.
-     */
     int runOnce() {
         if (!gate.enabled() || paused()) {
             return 0;
@@ -112,10 +93,6 @@ class ProvisioningWorker {
         return runClaimed(tasks.claim(owner, clock.instant(), LEASE, properties.batchSize(), properties));
     }
 
-    /**
-     * Runs a claimed batch. A task whose lease was taken over in the meantime is skipped (W1); after a 429 the rest of the
-     * batch goes back to PENDING without an attempt (D6); a failure of one task never stops the batch (D11).
-     */
     int runClaimed(List<Task> claimed) {
         for (Task task : claimed) {
             if (paused()) {
@@ -138,7 +115,6 @@ class ProvisioningWorker {
     }
 
     private void process(Task task) {
-        // W1: the lease of a batch is short compared with a slow batch, so every task renews its own before the first call
         if (!tasks.extendLease(task.id(), owner, clock.instant().plus(LEASE))) {
             log.warn("provisioning task {} lost its lease before it started; another worker runs it", task.id());
             return;
@@ -186,10 +162,6 @@ class ProvisioningWorker {
         tasks.reschedule(task.id(), owner, next, code, true);
     }
 
-    /**
-     * Transient codes only (SEC-33): throttling and unavailability, and a 403 while the account is still inside the
-     * administrative-unit rule's replication delay.
-     */
     private boolean retryable(Task task, ProvisioningErrorCode code) {
         return switch (code) {
             case GRAPH_THROTTLED, GRAPH_UNAVAILABLE -> true;
@@ -199,9 +171,6 @@ class ProvisioningWorker {
         };
     }
 
-    /**
-     * {@code Retry-After} when Graph gave one, otherwise exponential backoff with +-20 % jitter, never above the ceiling.
-     */
     Duration delay(ProvisioningException e, int attempts) {
         Duration retryAfter = e.retryAfter();
 
@@ -237,9 +206,6 @@ class ProvisioningWorker {
         }
     }
 
-    /**
-     * Records DONE or FAILED conditionally on the lease, with the audit row and the event, in one transaction.
-     */
     private void complete(Task task, @Nullable ProvisioningErrorCode failure, boolean alreadyDone, @Nullable Long knownAccountId) {
         boolean succeeded = failure == null;
         Long accountId = knownAccountId != null ? knownAccountId : succeeded ? null : accountOf(task) == null ? null : accountOf(task).id();

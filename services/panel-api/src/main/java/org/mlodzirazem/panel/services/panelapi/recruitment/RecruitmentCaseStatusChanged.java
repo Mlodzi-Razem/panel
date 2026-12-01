@@ -20,10 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.recruitment;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.RecruitmentCaseStatus;
 
-/**
- * Published inside the transaction that creates a case ({@code from} null, {@code to} NEW) or moves it to another
- * status. Carries ids and codes only; whoever listens (the notification centre) never gets candidate data from it.
- */
 public record RecruitmentCaseStatusChanged(
     long caseId,
     long districtBodyId,

@@ -75,7 +75,6 @@ class RecruitmentCaseViewsTest extends DomainTestSupport {
         assertThat(ids(RecruitmentCaseView.PROBABLY_NO_DECLARATION)).containsExactly(waitingLong.getId());
         assertThat(ids(RecruitmentCaseView.RECOMMENDED)).containsExactly(recommended.getId());
         assertThat(ids(RecruitmentCaseView.ZK_VOTING)).containsExactly(voting.getId());
-        // closed today and the retention period is 365 days: nothing is overdue yet
         assertThat(ids(RecruitmentCaseView.TO_DELETE)).isEmpty();
         jdbc.update("UPDATE recruitment_cases SET closed_at = current_date - 366 WHERE id = ?", rejected.getId());
         assertThat(ids(RecruitmentCaseView.TO_DELETE)).containsExactly(rejected.getId());

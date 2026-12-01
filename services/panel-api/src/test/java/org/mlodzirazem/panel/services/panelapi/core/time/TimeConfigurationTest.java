@@ -34,7 +34,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TimeConfigurationTest {
-
     @Test
     void theDefaultClockIsTheSystemUtcClock() {
         Clock clock = new TimeConfiguration().clock(new DevClockProperties(null), environmentWith());
@@ -43,7 +42,6 @@ class TimeConfigurationTest {
         Instant now = Instant.now(clock);
         Instant after = Instant.now().plus(Duration.ofSeconds(5));
 
-        // system clock, zero offset, still UTC (the application sets the JVM timezone to UTC)
         assertThat(now).isAfterOrEqualTo(before).isBeforeOrEqualTo(after);
         assertThat(clock.getZone()).isEqualTo(ZoneOffset.UTC);
     }
@@ -77,7 +75,6 @@ class TimeConfigurationTest {
 
     @Test
     void anUnprofiledDeploymentRefusesToStartWithAShiftedClock() {
-        // stage and any other deployment run without profiles; a stray env var must not slide the clock
         assertThatThrownBy(() ->
             new TimeConfiguration().clock(new DevClockProperties(70), environmentWith()))
             .isInstanceOf(IllegalStateException.class)
@@ -114,7 +111,6 @@ class TimeConfigurationTest {
         assertThatThrownBy(() -> new DevClockProperties(DevClockProperties.MAX_OFFSET_DAYS + 1))
             .isInstanceOf(IllegalStateException.class);
 
-        // the harness range itself is valid
         assertThat(new DevClockProperties(DevClockProperties.MAX_OFFSET_DAYS).clockOffsetDays())
             .isEqualTo(DevClockProperties.MAX_OFFSET_DAYS);
     }

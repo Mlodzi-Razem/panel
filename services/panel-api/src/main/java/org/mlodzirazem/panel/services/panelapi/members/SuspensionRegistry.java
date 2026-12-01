@@ -20,15 +20,7 @@ package org.mlodzirazem.panel.services.panelapi.members;
 import java.time.LocalDate;
 import java.util.Set;
 
-/**
- * Derived state of suspensions (art. 10 ust. 3): whether a member's competences in organs and positions are
- * suspended on a given day. Computed from the register; it never changes member status.
- */
 public interface SuspensionRegistry {
-    /**
-     * An active FULL or PASSIVE_ELECTORAL suspension covers the day. PARTIAL_OTHER, voided and lifted rows
-     * (before the day) do not count.
-     */
     boolean competencesSuspended(long memberId, LocalDate on);
 
     Set<Long> competenceSuspendedMemberIds(LocalDate on);

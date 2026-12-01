@@ -64,21 +64,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * The Panel MR app's app-only Microsoft Graph token (client credentials), shared by every Graph caller
- * (user lookup, mail). Permissions are granted on the app registration, not here.
- *
- * The token request authenticates the app with whichever credential {@link EntraProperties} carries: a client
- * secret ({@code client_secret}), or a certificate credential ({@code panel.entra.client-certificate} +
- * {@code panel.entra.client-certificate-key}, env {@code PANEL_ENTRA_CLIENT_CERTIFICATE} /
- * {@code PANEL_ENTRA_CLIENT_CERTIFICATE_KEY}), which wins when both are present. A certificate sends an OAuth 2.0
- * client assertion instead of the secret (RFC 7523): {@code client_assertion_type=
- * urn:ietf:params:oauth:client-assertion-type:jwt-bearer} plus a fresh five-minute JWT per token request, signed
- * RS256 with an RSA key or ES256 with a P-256 EC key. Its header carries {@code typ=JWT} and {@code x5t}, the
- * base64url SHA-1 thumbprint Microsoft matches against the app registration's certificate; its claims are
- * {@code iss} and {@code sub} of the client id, an {@code aud} of the tenant's v2.0 token endpoint and a new
- * {@code jti}.
- */
 @Slf4j
 @Component
 @EnableConfigurationProperties(EntraProperties.class)
@@ -150,7 +135,6 @@ class EntraGraphAppToken implements GraphAppToken {
                 .retrieve()
                 .body(JSON_OBJECT);
         } catch (RestClientException e) {
-            // No cause and no response body: the token endpoint quotes the request in error_description (W5, SEC-51).
             String status = e instanceof RestClientResponseException rejection
                 ? String.valueOf(rejection.getStatusCode())
                 : "no response";
@@ -168,11 +152,6 @@ class EntraGraphAppToken implements GraphAppToken {
         return token;
     }
 
-    /**
-     * A one-time OAuth 2.0 client assertion (RFC 7523) for the tenant's token endpoint, signed with the
-     * configured certificate credential: RSA keys sign RS256, EC (P-256) keys sign ES256. Generated fresh for
-     * every token request and never cached.
-     */
     private String clientAssertion(Instant now) {
         try {
             X509Certificate certificate = certificate(properties.clientCertificate());
@@ -211,15 +190,9 @@ class EntraGraphAppToken implements GraphAppToken {
         }
     }
 
-    /**
-     * {@code {"typ":"JWT","alg":…,"x5t":…}} with {@code x5t} the base64url SHA-1 thumbprint — the RFC 7515 form
-     * Entra's token endpoint matches against the registered certificate, which nimbus deprecated in favour of
-     * {@code x5t#S256} that Entra does not accept here.
-     */
     @SuppressWarnings("deprecation")
     private static JWSHeader jwsHeader(JWSAlgorithm algorithm, X509Certificate certificate)
         throws NoSuchAlgorithmException, CertificateException {
-
         byte[] sha1 = MessageDigest.getInstance("SHA-1").digest(certificate.getEncoded());
         return new JWSHeader.Builder(algorithm)
             .type(JOSEObjectType.JWT)
@@ -245,7 +218,6 @@ class EntraGraphAppToken implements GraphAppToken {
             try {
                 return KeyFactory.getInstance(algorithm).generatePrivate(spec);
             } catch (InvalidKeySpecException e) {
-                // try the other key family
             } catch (NoSuchAlgorithmException e) {
                 throw new IllegalStateException(e);
             }

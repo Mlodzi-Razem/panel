@@ -107,8 +107,8 @@ class RecruitmentNotifierTest extends DomainTestSupport {
     @Test
     void windowWarningBoundaryIsSevenDaysInclusive() {
         LocalDate today = LocalDate.now();
-        long edge = probationCase("granica@kandydat.example", today.minusDays(69)).getId(); // +76 = today + 7
-        long outside = probationCase("poza@kandydat.example", today.minusDays(68)).getId(); // today + 8
+        long edge = probationCase("granica@kandydat.example", today.minusDays(69)).getId();
+        long outside = probationCase("poza@kandydat.example", today.minusDays(68)).getId();
         clearInvocations(mail);
 
         notifier.sendZoDailyReminders(today);
@@ -133,7 +133,6 @@ class RecruitmentNotifierTest extends DomainTestSupport {
     @Test
     void admissionResolutionDeadlineIsListedThreeDaysAhead() {
         LocalDate today = LocalDate.now();
-        // recommended 5 days ago -> resolution due in 2 days (7 - 5)
         long recommended = recommendedCase("uchwala@kandydat.example", today.minusDays(100), today.minusDays(5));
         clearInvocations(mail);
 
@@ -246,8 +245,6 @@ class RecruitmentNotifierTest extends DomainTestSupport {
 
         assertThat(recommended.getStatus()).isEqualTo(RecruitmentCaseStatus.ZO_RECOMMENDED);
     }
-
-    // --- helpers ---------------------------------------------------------------------------------------------
 
     private MailMessage singleMessage(String purpose) {
         ArgumentCaptor<MailMessage> captor = ArgumentCaptor.forClass(MailMessage.class);

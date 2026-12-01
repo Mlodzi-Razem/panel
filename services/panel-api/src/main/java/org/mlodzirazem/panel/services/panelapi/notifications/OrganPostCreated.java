@@ -17,6 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.notifications;
 
-/** Published inside the transaction that stored an organ post; handled after commit through the Modulith registry. */
 public record OrganPostCreated(long postId) {
 }

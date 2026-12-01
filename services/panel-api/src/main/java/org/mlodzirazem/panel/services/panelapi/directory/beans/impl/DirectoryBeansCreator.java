@@ -33,20 +33,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Configuration class responsible for creating and registering Directory beans.
- * <ul>
- * <li>First:<br>
- * <code>postProcessBeanFactory</code> - register beans definitions. The most important part
- * is <code>.addDependsOn("reloadableDirectoryImplementation")</code>, because it informs the {@link BeanFactory} that
- * it should not try to autowire interfaces implementing {@link DirectoryInjectableComponent} before
- * {@link ReloadableDirectoryImplementation} is ready.</li>
- * <li>Second:<br>
- * <code>postProcessAfterInitialization</code> - uses
- * {@link ReloadableDirectoryImplementation}<code>::injectService</code> to provide interfaces' implementation using
- * proxy.</li>
- * </ul>
- */
 @Configuration
 @RequiredArgsConstructor
 public class DirectoryBeansCreator implements BeanFactoryPostProcessor, BeanPostProcessor, ApplicationContextAware {
@@ -96,7 +82,6 @@ public class DirectoryBeansCreator implements BeanFactoryPostProcessor, BeanPost
         );
     }
 
-    // Autowiring may not work in this case
     @Nullable
     private ApplicationContext applicationContext;
 

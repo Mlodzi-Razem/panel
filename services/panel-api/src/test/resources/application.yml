@@ -3,7 +3,6 @@ spring:
     active: test
   jpa:
     show-sql: true
-  # same as main application.yml: this file shadows it on the test classpath, so the block is repeated
   modulith:
     events:
       jdbc:

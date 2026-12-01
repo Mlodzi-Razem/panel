@@ -60,11 +60,6 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The outward channels with the Chat client and the mail module replaced by mocks (no call reaches Google): the first
- * attempt runs from the Modulith event after commit, a failure keeps the row for a retry with the error as a code, the
- * digest sends one mail, and nothing sent carries a name or an address of a person.
- */
 @SpringBootTest(properties = {
     "panel.notifications.chat.enabled=true",
     "panel.notifications.chat.min-interval=0s",
@@ -175,10 +170,8 @@ class NotificationDeliveryTest extends DomainTestSupport {
         assertThat(attempts).isEqualTo(1);
         assertThat(later).isTrue();
 
-        // the retry sweep does nothing before the time...
         assertThat(dispatcher.dispatchDue()).isZero();
 
-        // ...and each retry after it fails again, until the allowed attempts (6) are used: FAILED, with the code
         for (int i = 0; i < 5; i++) {
             jdbc.update("UPDATE notification_deliveries SET next_attempt_at = now() - interval '1 second'");
             assertThat(dispatcher.dispatchDue()).isEqualTo(1);
@@ -200,12 +193,10 @@ class NotificationDeliveryTest extends DomainTestSupport {
             Map.of(), "ONCE"));
         Thread.sleep(500);
 
-        // nothing goes out at once for a digest
         verify(mail, never()).sendAfterCommit(any());
         verify(chat, never()).sendCard(anyString(), any());
         assertThat(deliveryStates()).containsExactly("EMAIL:PENDING:-", "EMAIL:PENDING:-");
 
-        // rows made after today's digest time wait for tomorrow; backdate them to before it
         assertThat(dispatcher.sendDigests()).isZero();
         jdbc.update("UPDATE notification_deliveries SET created_at = now() - interval '1 day'");
 
@@ -245,7 +236,6 @@ class NotificationDeliveryTest extends DomainTestSupport {
             + "https://panel.example.org/bodies/" + boardId);
         assertThat(jdbc.queryForObject("SELECT status FROM notification_organ_posts", String.class)).isEqualTo("SENT");
 
-        // the same event on the same day is queued once
         Integer queued = tx.execute(status -> publisher.postToOrganSpace(post));
         assertThat(queued).isZero();
     }

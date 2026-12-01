@@ -28,21 +28,9 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Renderer → PAdES-B fixture signer → offline validator round trip without Spring. The pipeline
- * exercises the DSS discovery modules exactly the way the service uses them at runtime: the
- * self-signed fixture certificate (no trust anchor, no revocation) must pass the integrity verdict
- * with the trusted-chain/qualified determination deferred (reported as INDETERMINATE names in
- * validation_result), and the serialNumber RDN must surface as the candidate-identity match input.
- */
 class DssSignatureValidatorRoundTripTest {
     private static final char[] PASSWORD = "rekrut-fix".toCharArray();
 
-    /**
-     * A byte inside the first ByteRange segment of the signed PDF (the post-header comment), so the
-     * flip must break the covered digest; a byte in the middle of the file may land inside the
-     * /Contents gap (even in the CMS certificate block), which no document digest covers.
-     */
     private static final int TAMPERED_BYTE = 20;
 
     @Test

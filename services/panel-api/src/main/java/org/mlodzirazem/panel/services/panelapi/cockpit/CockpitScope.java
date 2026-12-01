@@ -23,24 +23,15 @@ import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * What a reader of fees may see: everything (global) or the fees of members of the listed districts only. The ledger
- * (bank, cash, documents) belongs to global readers.
- */
 public record CockpitScope(boolean global, Set<Long> districtIds) {
     public CockpitScope {
         districtIds = Set.copyOf(districtIds);
     }
 
-    /** No limit at all: global FEES_READ. */
     public static CockpitScope all() {
         return new CockpitScope(true, Set.of());
     }
 
-    /**
-     * Whether a tile with these (validated, canonical) parameters may be drawn: ledger tiles need global FEES_READ, a
-     * fee tile of a district reader must name one of their districts or name none (all of them).
-     */
     public boolean covers(WidgetSpec spec, Map<String, String> params) {
         if (global) {
             return true;
@@ -61,11 +52,6 @@ public record CockpitScope(boolean global, Set<Long> districtIds) {
         }
     }
 
-    /**
-     * The districts the fee figures are limited to; null means no limit.
-     *
-     * @param requested the district the caller asked for, or null
-     */
     public @Nullable Set<Long> districtFilter(@Nullable Long requested) {
         if (global) {
             return requested == null ? null : Set.of(requested);

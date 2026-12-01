@@ -30,11 +30,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.ZonedDateTime;
 
-/**
- * The link between something in the Panel (a community, an organ, a district, a group) and a Chat space, or the
- * Panel's own store. {@code spaceName} is the immutable {@code spaces/...} resource name; the display name is only
- * a cache. Values of the text columns are the names of the enums in the community module.
- */
 @Getter
 @Setter
 @Entity

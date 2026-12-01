@@ -47,9 +47,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * Everything that changes the fee register; global FEES_MANAGE only.
- */
 @RestController
 @RequestMapping("/fees")
 @RequiredArgsConstructor
@@ -165,9 +162,6 @@ public class FeeManagementController {
             : adjustments.revoke(caller.id(), adjustmentId, from));
     }
 
-    /**
-     * Payments made outside the statement import (cash, other); bank transfers come from statements.
-     */
     @PostMapping("/members/{memberId}/payments")
     @ResponseStatus(HttpStatus.CREATED)
     public FeeResponses.PaymentResponse record(
@@ -195,7 +189,6 @@ public class FeeManagementController {
         Caller caller = access.manager();
         String reason = Parse.required("reason", request.reason());
 
-        // reversing one part of a transfer would leave the transfer marked as matched
         if (paymentRepository.findById(paymentId).filter(p -> p.getBankTransactionId() != null).isPresent()) {
             throw new RuleViolationException("PAYMENT_FROM_BANK_TRANSACTION",
                 "Reopen the bank transaction to reverse its payments");
@@ -221,9 +214,6 @@ public class FeeManagementController {
         return FeeViews.iban(senderIbans.confirm(caller.id(), Parse.required("iban", request.iban()), memberId));
     }
 
-    /**
-     * The IBAN travels in the body so that it does not end up in access logs.
-     */
     @PostMapping("/ibans/forget")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void forgetIban(@RequestBody IbanRequest request) {

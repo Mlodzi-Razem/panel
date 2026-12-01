@@ -44,11 +44,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The signed-in member's own notifications and channel preferences. Everything is scoped to the caller: there is no
- * way to read or change somebody else's. A notification carries a title without personal data and a link; the target
- * page does its own permission check.
- */
 @RestController
 @RequestMapping("/notifications")
 @RequiredArgsConstructor

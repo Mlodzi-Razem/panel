@@ -34,11 +34,6 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Migration 0.0.39 moved what a function may do from shared permission groups to one row per (function, permission).
- * The hard condition: nobody's effective permissions change. The groups are left as they were, so the test can
- * compute "before" from them and compare it with what the panel computes "after".
- */
 @SpringBootTest
 @PostgresTest
 class FunctionPermissionsMigrationTest extends DomainTestSupport {
@@ -58,8 +53,6 @@ class FunctionPermissionsMigrationTest extends DomainTestSupport {
         assertThat(jdbc.queryForList("SELECT * FROM (" + legacy + ") a EXCEPT SELECT * FROM (" + current + ") b"))
             .as("a permission of the groups is missing from the matrix").isEmpty();
 
-        // the only addition of 0.0.39: ORGANS_ADMIN for the ZK proxy for IT (owner's decision);
-        // BODY_COMPOSITION_MANAGE is seeded later by 0.0.40 and checked in BodyCompositionApiTest
         assertThat(jdbc.queryForList("SELECT b.fid, b.perm, b.scope FROM (" + current + ") b "
             + "WHERE b.perm <> 'BODY_COMPOSITION_MANAGE' EXCEPT SELECT * FROM (" + legacy + ") a"))
             .hasSize(1)
@@ -104,7 +97,6 @@ class FunctionPermissionsMigrationTest extends DomainTestSupport {
     private record Checked(long memberId, long typeId, TBody body) {
     }
 
-    /** What the groups gave: (permission, scope, target) as the panel represents a grant. */
     private Set<String> expectedFromGroups(long typeId, TBody body) {
         Set<String> expected = new HashSet<>();
 
@@ -133,7 +125,6 @@ class FunctionPermissionsMigrationTest extends DomainTestSupport {
         Set<String> result = new HashSet<>();
 
         permissionService.of(memberId).grants().forEach(g -> {
-            // intended additions: ORGANS_ADMIN of the IT proxy (0.0.39), BODY_COMPOSITION_MANAGE seed (0.0.40)
             if (ADDED.contains(g.permission().name())) {
                 return;
             }

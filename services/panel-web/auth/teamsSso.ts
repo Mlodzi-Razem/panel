@@ -18,14 +18,11 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { EntraConfig } from "@/config/env";
 
-/** The delegated scope Teams requests for Panel; see the "Expose an API" page of the app registration. */
 export const TEAMS_SSO_SCOPE = "access_as_user";
 
 export type TeamsSsoUser = {
-    /** The Entra object ID: the immutable user key. */
     oid: string;
     name?: string;
-    /** The UPN, shown only; never used to link accounts. */
     username?: string;
 };
 
@@ -40,11 +37,6 @@ function keySet(tenantId: string) {
     return keys;
 }
 
-/**
- * Verifies the token that TeamsJS `authentication.getAuthToken()` returns. It must be a v2 access token
- * for this app (audience = client ID) from this tenant, carrying the `access_as_user` scope.
- * The app registration needs `api.requestedAccessTokenVersion = 2`.
- */
 export async function verifyTeamsSsoToken(token: string, config: EntraConfig): Promise<TeamsSsoUser | null> {
     try {
         const {payload} = await jwtVerify(token, keySet(config.tenantId), {

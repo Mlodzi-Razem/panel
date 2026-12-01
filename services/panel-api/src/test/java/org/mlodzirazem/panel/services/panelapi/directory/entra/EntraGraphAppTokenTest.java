@@ -38,10 +38,6 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/**
- * The shared app token as seen by callers; the credential mechanics (secret, certificate assertion) are covered
- * through {@link GraphEntraUserLookupTest}.
- */
 class EntraGraphAppTokenTest {
     private static final String TOKEN_URL = "https://login.example/tenant-1/oauth2/v2.0/token";
 

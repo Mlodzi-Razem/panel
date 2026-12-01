@@ -35,10 +35,6 @@ public interface TRecruitmentCaseRepository extends JpaRepository<TRecruitmentCa
     @Query("select c from TRecruitmentCase c where c.id = :id")
     Optional<TRecruitmentCase> findByIdForUpdate(@Param("id") Long id);
 
-    /**
-     * Open-case duplicate of a candidate identifier (e-declaration block, art. 9 ust. 5 hygiene);
-     * the partial unique index of the schema stays the race-safe backstop.
-     */
     @Query("select count(c) > 0 from TRecruitmentCase c"
         + " where c.candidateFormalIdentifier = :formalIdentifier and c.closedAt is null"
         + " and c.id <> :caseId")
@@ -56,7 +52,6 @@ public interface TRecruitmentCaseRepository extends JpaRepository<TRecruitmentCa
     boolean existsOpenByEmailInDistricts(@Param("email") String email,
                                          @Param("districtIds") java.util.Collection<Long> districtIds);
 
-    /** Retention (M8): rejected, not anonymized cases whose artifacts are still stored; keyset by id. */
     @Query("select c.id from TRecruitmentCase c where c.status = 'REJECTED' and c.anonymizedAt is null"
         + " and c.artifactsPurgedAt is null and c.closedAt <= :closedOnOrBefore and c.id > :afterId"
         + " order by c.id")
@@ -66,7 +61,6 @@ public interface TRecruitmentCaseRepository extends JpaRepository<TRecruitmentCa
         Pageable page
     );
 
-    /** Retention (M8): rejected cases whose personal data is due to be wiped; keyset by id. */
     @Query("select c.id from TRecruitmentCase c where c.status = 'REJECTED' and c.anonymizedAt is null"
         + " and c.closedAt <= :closedOnOrBefore and c.id > :afterId order by c.id")
     List<Long> findIdsDueForAnonymization(

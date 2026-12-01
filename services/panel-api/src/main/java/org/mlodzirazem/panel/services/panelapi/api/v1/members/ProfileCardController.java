@@ -35,7 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** The business card of a member and the manual trigger of its mirror in Google. */
 @RestController
 @RequestMapping("/members")
 @RequiredArgsConstructor
@@ -58,7 +57,6 @@ public class ProfileCardController {
         return cards.card(callers.require().id());
     }
 
-    /** Same visibility as the member's record: whoever may read the member's data may see the card. */
     @GetMapping("/{id}/card")
     @Transactional(readOnly = true)
     public ProfileCard of(@PathVariable("id") long id) {

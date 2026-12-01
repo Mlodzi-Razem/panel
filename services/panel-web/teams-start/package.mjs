@@ -15,15 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Builds the Microsoft Teams app package for "Start" — the single-tab wrapper
-// around the MR SharePoint home site.
-//
-//   node teams-start/package.mjs
-//
-// Unlike teams/package.mjs there are no placeholders and no HOST variable:
-// the tab URL is fixed (https://mloderazemki.sharepoint.com/).
-// Output: teams-start/build/manifest.json, the two icons and teams-start/build/mr-start.zip
-
 import {copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join, relative} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -32,8 +23,8 @@ import process from 'node:process';
 
 const ICONS = {'color.png': 192, 'outline.png': 32};
 const ZIP_NAME = 'mr-start.zip';
-const HOST = 'mloderazemki.sharepoint.com'; // the MR SharePoint home-site host
-const SPO_PRINCIPAL_ID = '00000003-0000-0ff1-ce00-000000000000'; // Office SharePoint Online, first-party
+const HOST = 'mloderazemki.sharepoint.com';
+const SPO_PRINCIPAL_ID = '00000003-0000-0ff1-ce00-000000000000';
 const LOGON_URL = `https://${HOST}/_layouts/15/teamslogon.aspx?SPFX=true&dest=`;
 
 const startDir = dirname(fileURLToPath(import.meta.url));
@@ -55,9 +46,6 @@ try {
     fail(`manifest is not valid JSON: ${e.message}`);
 }
 
-// Validate the fixed wrapper shape: one personal tab that boots the SharePoint
-// session through teamslogon.aspx with SSO (see README "Why teamslogon"),
-// and nothing outside the SharePoint host.
 if (manifest.staticTabs?.length !== 1) {
     fail('manifest must have exactly one staticTab');
 }
@@ -80,7 +68,6 @@ if (JSON.stringify(manifest.permissions) !== JSON.stringify(['identity'])) {
     fail('permissions must be ["identity"] (Teams SSO for the teamslogon bootstrap)');
 }
 
-// Teams rejects icons of any other size; read width and height from the PNG header.
 for (const [icon, size] of Object.entries(ICONS)) {
     const png = readFileSync(join(startDir, icon));
     const width = png.readUInt32BE(16);
@@ -96,7 +83,6 @@ for (const icon of Object.keys(ICONS)) {
     copyFileSync(join(startDir, icon), join(buildDir, icon));
 }
 
-// zip updates an existing archive in place, so start from scratch.
 const zipPath = join(buildDir, ZIP_NAME);
 rmSync(zipPath, {force: true});
 execFileSync('zip', ['-q', '-X', '-j', zipPath, 'manifest.json', ...Object.keys(ICONS)], {

@@ -17,9 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.recruitment.workflow;
 
-/**
- * Published inside the transaction that records the ZO recommendation (case reaches ZO_RECOMMENDED), so that
- * the ZK can be told ("ZO mailowo informuje ZK" in the recruitment procedure). Carries ids only.
- */
 public record ZoRecommendationRecorded(long caseId) {
 }

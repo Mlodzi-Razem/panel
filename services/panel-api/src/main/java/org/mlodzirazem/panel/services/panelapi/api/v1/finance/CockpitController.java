@@ -52,11 +52,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The treasurer's finance cockpit: widget data and dashboards. Everything needs FEES_READ; the ledger widgets need it
- * globally, the fee widgets are limited to the districts of the reader. A district reader is served only the widgets
- * and dashboards they can draw in full. Shared dashboards are edited by global FEES_MANAGE.
- */
 @RestController
 @RequestMapping("/finance/cockpit")
 @RequiredArgsConstructor
@@ -91,10 +86,6 @@ public class CockpitController {
                           List<CockpitData.Category> categories) {
     }
 
-    /**
-     * The widgets the reader may draw. Without global FEES_READ there are no ledger widgets, the stat widget offers
-     * only the fee metrics and no ledger categories are listed.
-     */
     @GetMapping("/catalog")
     public Catalog catalog() {
         CockpitScope scope = scope(reader());
@@ -104,10 +95,6 @@ public class CockpitController {
             WidgetCatalog.MAX_TITLE_LENGTH, scope.global() ? data.categories() : List.of());
     }
 
-    /**
-     * Data of one widget. The parameters are those of the widget in the catalog; {@code from} and {@code to}
-     * (ISO dates) replace its {@code range}.
-     */
     @GetMapping("/data/{widget}")
     public Object data(@PathVariable("widget") String widget, @RequestParam Map<String, String> query) {
         Caller caller = reader();

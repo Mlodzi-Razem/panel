@@ -22,11 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The business-card part of a Directory user, held in memory for one operation. {@code title} and {@code department}
- * come from the primary {@code organizations} entry; {@code buildingId} from the {@code desk} location. The raw lists
- * are kept so that a write preserves every key and entry the Panel does not own.
- */
 public record GoogleProfile(
     String title,
     String department,

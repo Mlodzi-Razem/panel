@@ -42,12 +42,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * Notifications that come from state rather than from an event: the nightly retention, the errors of the Google
- * synchronisation of organs (to ORGANS_ADMIN) and the fees (a booked payment, arrears, the weekly district summary for
- * the ZO). Each run is idempotent through the dedup key of the notification, so a restart or a second node does no
- * harm. Nothing throws out of a run.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -70,7 +64,6 @@ class NotificationJobs {
         }
     }
 
-    /** Deletes notifications (and, by cascade, their deliveries) older than the retention period. */
     int purgeOld() {
         int deleted = jdbc.sql("DELETE FROM notifications WHERE created_at < :limit")
             .param("limit", java.sql.Timestamp.from(clock.instant().minus(properties.retentionDays(), java.time.temporal.ChronoUnit.DAYS)))
@@ -90,7 +83,6 @@ class NotificationJobs {
         }
     }
 
-    /** One notification per organ in ERROR and per administrator per day. */
     int notifySyncErrors() {
         int created = 0;
 
@@ -119,7 +111,6 @@ class NotificationJobs {
         }
     }
 
-    /** A booked payment of the last two days is announced to its member once (the payment id is the dedup object). */
     int notifyBookedPayments() {
         int created = 0;
 
@@ -146,7 +137,6 @@ class NotificationJobs {
         }
     }
 
-    /** A member in arrears is told once a month (the month is the dedup period). */
     int notifyArrears() {
         String month = YearMonth.now(clock.withZone(WARSAW)).toString();
         int created = 0;
@@ -172,7 +162,6 @@ class NotificationJobs {
         }
     }
 
-    /** Monday: the number of members in arrears per district, to those who may read the fees of that district. */
     int weeklyDistrictSummary() {
         LocalDate today = LocalDate.now(clock.withZone(WARSAW));
         String week = today.get(IsoFields.WEEK_BASED_YEAR) + "-W" + today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);

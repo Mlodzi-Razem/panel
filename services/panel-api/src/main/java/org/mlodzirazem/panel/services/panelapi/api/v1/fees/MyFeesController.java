@@ -28,9 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The caller's own fees; the member id never comes from the request.
- */
 @RestController
 @RequiredArgsConstructor
 @Transactional(readOnly = true)

@@ -21,11 +21,6 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The Panel's side of the group reconciliation: for every body that has a group address, the domain addresses of the
- * members holding an active mandate on {@code today}. Addresses are lower-case; a body without active mandates maps to
- * an empty set (its group must end up empty).
- */
 public interface GroupMembershipSource {
     Map<String, Set<String>> desiredMembership(LocalDate today);
 }

@@ -64,16 +64,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
-/**
- * Historical ledger import. It reuses the fee semantics instead of inventing its own:
- * <ul>
- * <li>dues are the ones {@link DuesSynchronizer} computes (tier, rate in force, REMOVED rule, exemptions give no due);
- * the only extra is the {@code ADMISSION_MONTH} start rule, which adds the admission month the standard rule skips;</li>
- * <li>payments are allocated first-in-first-out by the synchronizer, exactly as on every later change, so the months
- * named in the file are a cross-check (reported), not a second allocation that the next sync would discard;</li>
- * <li>exemptions are {@code fee_adjustments}, never zero-amount dues (the table forbids them).</li>
- * </ul>
- */
 @Service
 @RequiredArgsConstructor
 class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
@@ -213,8 +203,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
         return execute(actorMemberId, request, sha256, dryRun, header, bank, bankPrepared, cash, cashPrepared,
             exemptions, exemptionMonths, categories);
     }
-
-    // ------------------------------------------------------------------ validation
 
     private @Nullable Header header(LedgerHistoryImport r, Errors errors) {
         boolean ok = true;
@@ -472,8 +460,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
             List.of(), 0, "0.00", Map.of(), new LedgerHistoryReport.Balance(null, null, 0, List.of()), 0);
     }
 
-    // ------------------------------------------------------------------ execution
-
     private LedgerHistoryReport execute(
         long actor, LedgerHistoryImport request, String sha256, boolean dryRun, Header header,
         List<BankEntry> bank, List<Prepared> bankPrepared, List<CashEntry> cash, List<PreparedCash> cashPrepared,
@@ -549,7 +535,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
                 outgoing++;
             } else if (p.kind() == Kind.FEE) {
                 if (resolved.isEmpty() && !p.allocations().isEmpty()) {
-                    // every named payer is no longer a member (not in the register): booked as their fee, not matched
                     status = "IGNORED";
                     note = FORMER_MEMBER_NOTE;
                     categoryOverride = FORMER_MEMBER_CATEGORY;
@@ -637,7 +622,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
             }
 
             if (p.kind() == Kind.CASH_WITHDRAWAL && p.amount().signum() < 0) {
-                // a withdrawal moves money from the account to the cash box: mirror it as cash income
                 int mirrored = jdbc.sql("""
                     INSERT INTO cash_operations (stable_key, import_id, operation_date, amount, category_id,
                         description, recorded_by_id, created_by_user_id)
@@ -734,7 +718,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
             List.copyOf(unknown), unresolvedFee, unresolvedAmount.setScale(2).toPlainString(), amountByKind(bankPrepared), balance(bankPrepared), shifted);
     }
 
-    /** Marks fee income whose payer(s) cannot be matched to a member; the text is a code-like constant, no names. */
     private static @Nullable String ledgerNote(@Nullable String note, boolean feeIncome, int named, int resolved) {
         String base = note == null || note.isBlank() ? null : note.strip();
         String marker = !feeIncome ? null
@@ -749,10 +732,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
         return String.join(",", months.stream().map(YearMonth::toString).toList());
     }
 
-    /**
-     * What the file expects to be covered: the person's share goes to the named months in order, at most the monthly
-     * rate per month (less what is already placed there); the surplus stays credit, as in PaymentService.
-     */
     private static void spread(Allocation a, BigDecimal rate, Map<YearMonth, BigDecimal> perMonth) {
         BigDecimal left = a.amount();
 
@@ -821,8 +800,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
                    .query(Long.class).single();
     }
 
-    // ------------------------------------------------------------------ documents
-
     private void link(
         long actor, Document d, @Nullable Long categoryId, BigDecimal gross, @Nullable Long txId,
         @Nullable Long cashId, Map<String, Long> cache, Counter counter
@@ -861,8 +838,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
             .param("doc", id).param("tx", txId).param("cash", cashId).param("amount", gross).param("actor", actor)
             .update();
     }
-
-    // ------------------------------------------------------------------ tariff, exemptions, dues
 
     private LedgerHistoryReport.Tariff tariff(long actor, Header header) {
         Optional<Long> defaultTier = jdbc.sql("SELECT id FROM fee_tiers WHERE is_default").query(Long.class).optional();
@@ -929,7 +904,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
         return result;
     }
 
-    /** @return false when an exemption of this member already overlaps the range (nothing is added or changed) */
     private boolean insertExemption(long actor, long memberId, List<YearMonth> range) {
         LocalDate from = range.getFirst().atDay(1);
         LocalDate to = range.getLast().atDay(1);
@@ -995,10 +969,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
             tally.cancelled, existingBefore);
     }
 
-    /**
-     * The standard rule starts a mid-month admission one month later; ADMISSION_MONTH wants the admission month itself
-     * billed too. The row is added in the same shape the synchronizer would create it, and only when missing.
-     */
     private boolean admissionMonthDue(FeeContext context, TMember member, YearMonth through) {
         YearMonth month = YearMonth.from(member.getMemberSince());
 
@@ -1041,12 +1011,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
         return true;
     }
 
-    // ------------------------------------------------------------------ diagnostics
-
-    /**
-     * The file names the months each payment covers; the system allocates oldest-first. Counts the members whose
-     * per-month coverage by this import's payments differs from what the file says (information, not an error).
-     */
     private int shiftedMembers(long importId, Map<String, Map<YearMonth, BigDecimal>> explicit,
                                Map<String, Long> memberIds) {
         if (explicit.isEmpty()) {
@@ -1101,7 +1065,6 @@ class DefaultLedgerHistoryImportService implements LedgerHistoryImportService {
         return result;
     }
 
-    /** Walks the rows in file order: every row with a balance must equal the previous balance plus its amount. */
     private static LedgerHistoryReport.Balance balance(List<Prepared> bank) {
         BigDecimal previous = null;
         BigDecimal implied = null;

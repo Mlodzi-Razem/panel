@@ -38,10 +38,6 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 
-/**
- * One membership act (grant, removal, reinstatement). Append-only: the database rejects UPDATE and DELETE,
- * so the register keeps every resolution that ever changed the membership of a person.
- */
 @Getter
 @Setter
 @Entity
@@ -73,13 +69,11 @@ public class TMemberMembershipAct extends TBaseEntity {
     @Column(name = "previous_status", nullable = false, updatable = false, columnDefinition = "member_status")
     private MemberStatus previousStatus;
 
-    /** Null only for a grant that created a new person: there was no membership type before it. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "previous_membership_type", updatable = false, columnDefinition = "membership_type")
     private @Nullable MembershipType previousMembershipType;
 
-    /** Type after a MEMBERSHIP_TYPE_CHANGE act; null for every other kind. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "membership_type_after", updatable = false, columnDefinition = "membership_type")

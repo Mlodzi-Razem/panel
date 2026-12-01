@@ -18,9 +18,5 @@
 package org.mlodzirazem.panel.services.panelapi.audit;
 
 public interface AuditLog {
-    /**
-     * Writes an audit row in the caller's transaction (rolled back together with the change it describes).
-     * The payload carries ids and field names only, never values.
-     */
     void record(String operationId, AuditPayload payload);
 }

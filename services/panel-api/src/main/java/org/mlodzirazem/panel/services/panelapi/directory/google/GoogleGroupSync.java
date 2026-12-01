@@ -34,14 +34,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Reconciles the plain MEMBER entries of the Google groups with the active mandates of the register (the Panel is the
- * source of truth). Exists only when both {@code panel.google.directory.enabled} and
- * {@code panel.google.group-sync.enabled} are true. A group that Google does not have is reported and skipped, never
- * created; OWNER and MANAGER entries and the configured ignored addresses are never touched; removals need
- * {@code removals-enabled}; a plan beyond {@code max-changes} is refused whole. Google Chat spaces follow their groups
- * (a space lists the group as a member); space managers are per person and are not handled here.
- */
 @Slf4j
 @Component
 @EnableConfigurationProperties(GroupSyncProperties.class)
@@ -61,12 +53,10 @@ public class GoogleGroupSync {
         this.clock = clock;
     }
 
-    /** The differences between the register and Google, without changing anything. */
     public GroupSyncReport plan() {
         return plan(null);
     }
 
-    /** The same for the named groups only (one organ), or for all when {@code only} is null. */
     public GroupSyncReport plan(@Nullable Collection<String> only) {
         Map<String, Set<String>> desired = new java.util.LinkedHashMap<>(source.desiredMembership(LocalDate.now(clock)));
 
@@ -112,12 +102,10 @@ public class GoogleGroupSync {
         return new GroupSyncReport(List.copyOf(diffs), true, 0, null);
     }
 
-    /** Plans and, unless this is a dry run, applies additions (and removals when enabled). */
     public GroupSyncReport run() {
         return run(null);
     }
 
-    /** The same for the named groups only (one organ), or for all when {@code only} is null. */
     public GroupSyncReport run(@Nullable Collection<String> only) {
         GroupSyncReport plan = plan(only);
 

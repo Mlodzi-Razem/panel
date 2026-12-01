@@ -17,10 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.fees;
 
-/**
- * Configured with {@code panel.fees.bank-account}, {@code panel.fees.recipient-name} and
- * {@code panel.fees.title-template} (placeholder {@code {reference}}).
- */
 public interface PaymentInstructionsService {
     PaymentInstructions of(long memberId);
 }

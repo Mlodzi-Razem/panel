@@ -20,10 +20,8 @@ package org.mlodzirazem.panel.services.panelapi.community;
 import java.time.Instant;
 import java.util.List;
 
-/** The association calendar in Google Calendar: disabled (default), demo or Google (Calendar API v3, read-only). */
 public interface CalendarClient {
     ChatMode mode();
 
-    /** Events starting at or after {@code from} (or still running), soonest first, at most {@code limit}. */
     List<CalendarEvent> upcoming(Instant from, int limit);
 }

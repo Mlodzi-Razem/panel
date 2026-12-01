@@ -46,7 +46,6 @@ class DeclarationPropertiesTest {
 
     @Test
     void formRouteIsARouteThatPanelWebServes() {
-        // the link used to point at the API path, which panel-web answers with 404
         assertThat(Path.of("../panel-web/app/(public)" + DeclarationProperties.FORM_ROUTE + "[token]/page.tsx"))
             .exists();
     }

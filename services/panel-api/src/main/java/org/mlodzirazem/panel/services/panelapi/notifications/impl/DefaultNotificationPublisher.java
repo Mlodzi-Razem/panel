@@ -43,12 +43,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 
-/**
- * Writes the notifications of one event: audience resolved now, parameters validated, one row per recipient (the
- * UNIQUE {@code dedup_key} skips a recipient already told within the period), and the outward deliveries the
- * recipient's preferences ask for. A member who switched the panel channel of an optional category off is not told in
- * that category at all. Joins the caller's transaction.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -137,7 +131,6 @@ class DefaultNotificationPublisher implements NotificationPublisher {
         return id.isPresent() ? 1 : 0;
     }
 
-    /** Returns whether something is to be sent at once (the Modulith event then starts the first attempt). */
     private boolean scheduleDeliveries(long notificationId, Map<NotificationChannel, DeliveryMode> modes) {
         boolean instant = false;
 

@@ -17,13 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.admin;
 
-/**
- * One problem of one CSV row (or of the file itself, with {@code rowLabel = "file"}). Carries
- * identifiers and codes only: the member number points at the CSV row, the column name says which
- * cell is wrong, and the code says why (statutory violations keep the codes of
- * {@code BodyMembershipService.check()}, e.g. INCOMPATIBLE_MEMBERSHIP of art. 18 ust. 1 pkt 6).
- * No names, no free-text messages — the check's own texts are not always PII-free.
- */
 public record MandateImportProblem(String rowLabel, String column, String code, boolean error) {
     public String render() {
         return rowLabel + ": " + column + " → " + code;

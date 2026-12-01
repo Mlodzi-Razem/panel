@@ -20,11 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.recruitment.eform;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
-/**
- * Test fixture: synthetic, mathematically valid PESEL numbers (real checksum, chosen birth dates,
- * never claimed to belong to an actual person — test data only, synthetic GDPR-safe names in the
- * e-form suite).
- */
 public final class SyntheticPesel {
     private static final int[] WEIGHTS = {1, 3, 7, 9, 1, 3, 7, 9, 1, 3};
 
@@ -59,7 +54,6 @@ public final class SyntheticPesel {
         return ten + checksum;
     }
 
-    /** Age in completed years at the given date (same idiom as MemberRules.ageOn). */
     public static int ageAt(LocalDate birthDate, LocalDate at) {
         return (int) ChronoUnit.YEARS.between(birthDate, at);
     }

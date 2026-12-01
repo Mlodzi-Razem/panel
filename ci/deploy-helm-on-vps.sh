@@ -1,30 +1,4 @@
 #!/bin/sh
-# ci/deploy-helm-on-vps.sh — the VPS half of the STAGE release for variant K
-# (microk8s; run ON the VPS over ssh, by the GitHub Actions workflow or by hand).
-#
-# Contract: images are already built and pushed to GHCR by CI
-# (.github/workflows/stage.yml); this script runs `microk8s helm upgrade
-# --install` with the stage overlay + the owner's secrets values, waits for the
-# rollout, healthchecks through the public gateway and records "last-stable".
-#
-# PREREQS (all owner-side, RUNBOOK §11):
-#   - user in the `microk8s` group (`microk8s helm` works without sudo);
-#   - docker-registry Secret `ghcr-pull` in the target namespace (dockerconfigjson
-#     for ghcr.io / the owner's PAT with read:packages);
-#   - values.stage-secrets.yaml next to this script's bundle (created from
-#     values.stage-secrets.example.yaml; never committed).
-#
-# Usage:
-#   ci/deploy-helm-on-vps.sh --api-image <ref> --web-image <ref> [options]
-#     --api-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-api:sha-6a9b6ff
-#     --web-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-web:sha-6a9b6ff
-#     --stage-dir    default /opt/panel-stage (contains chart/, microk8s/)
-#     --release      default panel-stage
-#     --namespace    default stage
-#     --skip-upgrade only healthcheck what is running
-#
-# Rollback: `microk8s helm rollback <release> -n <namespace>` (previous revision)
-# or re-run this script with an older --*-image (every run is a new revision).
 set -eu
 
 STAGE_DIR="/opt/panel-stage"
@@ -63,7 +37,6 @@ if [ ! -d cloud/chart ]; then
     exit 66
 fi
 
-# `microk8s helm`/`microk8s kubectl` — bez sudo dla grupy microk8s.
 HELM="microk8s helm"
 KUBECTL="microk8s kubectl"
 
@@ -75,9 +48,6 @@ $HELM version --short
 
 if [ "$SKIP_UPGRADE" != "1" ]; then
     echo "== deploy-helm: upgrade --install ${RELEASE} → ${API_IMAGE} / ${WEB_IMAGE} =="
-    # --atomic = failed upgrade rolls back the release automatically.
-    # Shell-exported image refs land in --set, the canonical override for a
-    # single release pointer.
     $HELM upgrade --install "$RELEASE" cloud/chart \
         --namespace "$NS" --create-namespace \
         -f cloud/chart/values.yaml \
@@ -111,7 +81,6 @@ else
     echo "UWAGA: brak curl na hoście — pomięto publiczny healthcheck." >&2
 fi
 
-# Kryterium "stable": rollout zdrowy (HPA/pody) + health api przez ClusterIP.
 API_POD="$($KUBECTL -n "$NS" get pods -l org.mlodzirazem.panel.component=panel-api -o jsonpath='{.items[0].metadata.name}')"
 if [ -z "$API_POD" ]; then
     echo "deploy-helm: nie znalazłem poda panel-api." >&2

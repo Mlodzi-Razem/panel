@@ -19,7 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.notifications;
 
 import java.time.Instant;
 
-/** A notification as shown to its recipient: the rendered title (no personal data) and a Panel link. */
 public record NotificationView(
     long id,
     NotificationCategory category,

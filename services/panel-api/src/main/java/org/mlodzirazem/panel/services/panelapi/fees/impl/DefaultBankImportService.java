@@ -383,7 +383,6 @@ class DefaultBankImportService implements BankImportService {
         if (t.counterpartyIban() != null) {
             Optional<Long> byIban = senderIbans.memberOf(t.counterpartyIban());
 
-            // a title naming somebody else (paying for another member, several numbers) is the treasurer's call
             if (byIban.isPresent()
                 && references.membersNamed(t.title() == null ? "" : t.title())
                              .stream()

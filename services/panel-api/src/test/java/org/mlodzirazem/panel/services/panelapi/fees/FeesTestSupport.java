@@ -60,10 +60,6 @@ abstract class FeesTestSupport extends DomainTestSupport {
         pastRate(tierId, NOW.minusMonths(12), "30");
     }
 
-    /**
-     * A rate that has been in force since a past month. The service refuses to create one (rates start in the current
-     * month at the earliest), so the history is written directly, the way it looks after months of running.
-     */
     protected void pastRate(long tier, YearMonth validFrom, String amount) {
         jdbc.update("INSERT INTO fee_tier_rates (tier_id, monthly_amount, valid_from, resolution_reference, "
             + "created_by_user_id) VALUES (?, ?, ?, 'U/1', ?)", tier, money(amount), validFrom.atDay(1), actor.getId());

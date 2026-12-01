@@ -19,6 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.community;
 
 import org.jspecify.annotations.Nullable;
 
-/** What a space says about itself; the display name is only cached by the Panel, the name is the identity. */
 public record ChatSpaceInfo(String name, @Nullable String displayName) {
 }

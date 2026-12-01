@@ -38,10 +38,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
-/**
- * A submission of the public "I want to join" form, waiting to become a recruitment case or to be discarded.
- * Personal data is nulled by retention ({@code dataErasedAt}); the row itself stays.
- */
 @Getter
 @Setter
 @Entity
@@ -101,7 +97,6 @@ public class TRecruitmentIntake extends TBaseEntity {
     @Column(name = "data_erased_at")
     private @Nullable ZonedDateTime dataErasedAt;
 
-    /** Drops every piece of personal data; the history of what happened to the submission stays. */
     public void erasePersonalData(ZonedDateTime when) {
         firstName = null;
         lastName = null;

@@ -76,7 +76,6 @@ async function parseError(response: Response): Promise<ApiError> {
             message: response.statusText || 'Request failed',
         };
     }
-    // a suspension check carries mandatesAtStake; the assignment schema would strip it
     const raw = parsed.data.check;
     const isSuspension = typeof raw === 'object' && raw !== null && 'mandatesAtStake' in raw;
     const check = isSuspension ? suspensionCheckSchema.safeParse(raw) : assignmentCheckSchema.safeParse(raw);
@@ -114,10 +113,6 @@ export async function apiCall<T>(request: ApiRequest, schema: z.ZodType<T>): Pro
     return readResponse(response, `${request.method} ${request.path}`, schema);
 }
 
-/**
- * Multipart POST (file uploads): the body is the caller's FormData and the Content-Type header is
- * left out on purpose — fetch adds the multipart boundary itself.
- */
 export async function apiMultipartCall<T>(path: string, body: FormData, schema: z.ZodType<T>): Promise<ApiResult<T>> {
     const session = await getPanelServerSession();
     if (!session?.user?.id) {

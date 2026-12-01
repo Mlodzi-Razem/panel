@@ -27,11 +27,6 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Text helpers for the mandate CSV — a compact local twin of the register importer's {@code Text}.
- * The {@code admin} module cannot depend on the {@code importer} module (modulith boundary), and
- * this keeps the mandate importer self-contained: trivial to rebase next to A3/A4.
- */
 final class MandateText {
     private static final Pattern ISO_DATE = Pattern.compile("(\\d{4})-(\\d{1,2})-(\\d{1,2})");
     private static final Pattern DOT_DATE = Pattern.compile("(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})");
@@ -92,7 +87,6 @@ final class MandateText {
         return Optional.empty();
     }
 
-    /** The member number without leading zeros, or {@code null} when it is not purely numeric. */
     static @Nullable String numberKey(String memberId) {
         return NUMBER.matcher(memberId).matches() ? memberId.replaceFirst("^0+", "") : null;
     }

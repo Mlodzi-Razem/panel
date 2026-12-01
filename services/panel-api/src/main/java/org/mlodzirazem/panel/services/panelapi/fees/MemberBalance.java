@@ -19,10 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.fees;
 
 import java.math.BigDecimal;
 
-/**
- * @param owed    outstanding amount of all open dues
- * @param overdue the part of {@code owed} whose month has ended
- * @param credit  payments not allocated to any due; applied automatically to future dues
- */
 public record MemberBalance(long memberId, BigDecimal owed, BigDecimal overdue, BigDecimal credit) {
 }

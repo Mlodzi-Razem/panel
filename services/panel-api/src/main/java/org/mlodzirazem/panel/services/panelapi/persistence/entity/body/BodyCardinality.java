@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.body;
 
-/** How many organs of one kind (body template) may exist; enforced in the service and by a database trigger. */
 public enum BodyCardinality {
     MANY,
     ONE_PER_DISTRICT,

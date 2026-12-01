@@ -51,14 +51,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Mails of the recruitment procedure to the boards: the daily reminders to every ZO (clocks of its cases) and
- * the notifications to the ZK (candidates admitted to the initial period - statute 2026 art. 9 ust. 4 pkt 3,
- * and ZO recommendations). A mail never carries candidate data: case numbers, the due date and a link to the
- * Panel, which does its own permission check. Every mail is idempotent through {@code recruitment_notifications}
- * (the log row is written in the same transaction as the hand-over to the mail module; nothing is logged when
- * mail is switched off, so the same day is picked up once mail is on). Nothing here throws into the caller.
- */
 @Slf4j
 @Service
 @EnableConfigurationProperties(RecruitmentReminderProperties.class)
@@ -67,7 +59,6 @@ public class RecruitmentNotifier {
     static final String ZK_DIGEST = "ZK_PROBATION_DIGEST";
     static final String ZK_RECOMMENDATION = "ZK_RECOMMENDATION";
 
-    /** What a run did, for the log line and the tests. */
     public record Report(int bodiesWithDue, int scheduled, int noAddress, int alreadySent, int notSent) {
     }
 
@@ -103,8 +94,6 @@ public class RecruitmentNotifier {
         this.tx = new TransactionTemplate(transactionManager);
     }
 
-    // --- ZO: one digest per district board per day -------------------------------------------------------------
-
     public Report sendZoDailyReminders(LocalDate today) {
         Map<Long, List<Due>> byDistrict = new LinkedHashMap<>();
 
@@ -138,11 +127,6 @@ public class RecruitmentNotifier {
         return counters.report();
     }
 
-    /**
-     * The same deadlines in the notification centre, to the members of the district board who manage recruitment
-     * (permission and mandate of today decide). Independent of the board's e-mail address and of the mail switch, and
-     * never throws: the mail below is unchanged.
-     */
     private void notifyInPanel(long districtId, List<Due> items) {
         for (Due due : items) {
             try {
@@ -260,13 +244,6 @@ public class RecruitmentNotifier {
         return base + "/rekrutacja/" + caseId;
     }
 
-    // --- ZK: digest of candidates admitted to the initial period (art. 9 ust. 4 pkt 3) -----------------------
-
-    /**
-     * One digest per day to the ZK about every candidate whose initial period has started since the previous
-     * digest (the {@code ZK_NOTIFIED_PROBATION_START} timeline events). Digest rather than one mail per candidate:
-     * the statute only requires the information, and a day's batch is easier to follow.
-     */
     public Report sendZkProbationDigest(Instant now) {
         Counters counters = new Counters();
         TBody zk = nationalBoard();
@@ -316,12 +293,6 @@ public class RecruitmentNotifier {
         return counters.report();
     }
 
-    // --- ZK: immediate notification about a ZO recommendation -----------------------------------------------
-
-    /**
-     * Runs synchronously in the transaction that records the recommendation: the log row and the mail
-     * hand-over commit or roll back together with it, and a failure here never fails the workflow step.
-     */
     @EventListener
     void onZoRecommendation(ZoRecommendationRecorded event) {
         if (!properties.isEnabled()) {
@@ -352,8 +323,6 @@ public class RecruitmentNotifier {
                 e.getClass().getSimpleName());
         }
     }
-
-    // --- shared ----------------------------------------------------------------------------------------------
 
     private @Nullable TBody nationalBoard() {
         return bodies.findAllByKind(BodyKind.NATIONAL_BOARD).stream().findFirst().orElse(null);

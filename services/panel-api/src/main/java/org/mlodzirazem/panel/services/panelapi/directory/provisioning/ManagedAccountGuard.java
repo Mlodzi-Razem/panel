@@ -26,13 +26,6 @@ import org.springframework.stereotype.Component;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * SEC-3: before the Panel writes to a user, it reads that user by the object id of its own registry and refuses unless
- * the object is what the registry says: a {@code Member} user, user principal name {@code NNNNNN@<domain>} with the
- * registered number, a number in the band of the account kind, an {@code employeeId} that is empty or equal to the number
- * (never set on a trial account), and an object id outside the protected list. The azure-side administrative-unit rule is
- * configuration that can be widened by mistake; this guard does not rely on it.
- */
 @Component
 @RequiredArgsConstructor
 class ManagedAccountGuard {
@@ -41,13 +34,6 @@ class ManagedAccountGuard {
     private final GraphDirectoryClient graph;
     private final ProvisioningProperties properties;
 
-    /**
-     * Reads the account's user and checks it.
-     *
-     * @return the user as Graph has it now
-     * @throws ProvisioningException {@link ProvisioningErrorCode#ACCOUNT_NOT_MANAGED} when any check fails,
-     *                               {@link ProvisioningErrorCode#GRAPH_NOT_FOUND} when the object no longer exists
-     */
     GraphUser verify(AccountRegistry.Account account) {
         if (properties.protectedObjectIds().contains(account.objectId().toLowerCase())) {
             throw notManaged();
@@ -58,10 +44,6 @@ class ManagedAccountGuard {
         return user;
     }
 
-    /**
-     * The same checks on a user found some other way (adoption): the caller supplies the number that the user principal
-     * name must carry and the kind the account would have.
-     */
     void require(GraphUser user, String expectedNumber, AccountKind kind, String expectedObjectId) {
         if (!user.id().equalsIgnoreCase(expectedObjectId)
             || properties.protectedObjectIds().contains(user.id().toLowerCase())
@@ -84,7 +66,6 @@ class ManagedAccountGuard {
         }
     }
 
-    /** The number band of an account kind: members 000001-949999 (and 950000-969999 where the dev band is allowed), trials 990000-999999. */
     boolean inBand(AccountKind kind, String number) {
         if (!number.matches("\\d{6}")) {
             return false;

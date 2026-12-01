@@ -37,7 +37,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Made-up threads for development (no real people, no real data); threads created in the demo live in memory. */
 final class DemoChatSpaceClient implements ChatSpaceClient {
     private static final String SPACE = "spaces/DEMO";
 
@@ -99,7 +98,6 @@ final class DemoChatSpaceClient implements ChatSpaceClient {
 
     @Override
     public String directSpace(String userEmail) {
-        // a stable made-up space per user; the address itself is not kept
         return "spaces/DM" + Integer.toHexString(userEmail.hashCode()).toUpperCase(java.util.Locale.ROOT);
     }
 
@@ -108,7 +106,6 @@ final class DemoChatSpaceClient implements ChatSpaceClient {
         sentCards.add(card);
     }
 
-    /** The cards "sent" in the demo, for development and tests. */
     List<ChatCard> sentCards() {
         return List.copyOf(sentCards);
     }
@@ -123,7 +120,6 @@ final class DemoChatSpaceClient implements ChatSpaceClient {
         return "https://chat.google.com/";
     }
 
-    /** A space whose id contains GONE answers like a deleted one, so the resilience can be tried in development. */
     private static void check(String spaceName) {
         if (spaceName.contains("GONE")) {
             throw new CommunityBackendException("CHAT_HTTP_404", true);

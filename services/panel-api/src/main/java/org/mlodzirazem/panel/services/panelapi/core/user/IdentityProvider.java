@@ -22,18 +22,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * The identity provider that signed the user in to panel-web. The subject of {@link UserAuthInfo} is only unique
- * within one provider: the Google {@code sub} or the Entra object ID ({@code oid}).
- */
 public enum IdentityProvider {
     GOOGLE,
     ENTRA;
 
-    /**
-     * Reads the {@code idp} claim of a service token. A missing claim means {@link #GOOGLE}, because tokens minted
-     * before Entra sign-in existed carry no claim; an unknown value yields empty.
-     */
     public static Optional<IdentityProvider> fromClaim(@Nullable String claim) {
         if (claim == null || claim.isBlank()) {
             return Optional.of(GOOGLE);

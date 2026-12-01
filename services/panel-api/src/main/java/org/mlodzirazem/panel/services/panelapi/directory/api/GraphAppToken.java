@@ -17,26 +17,10 @@
 
 package org.mlodzirazem.panel.services.panelapi.directory.api;
 
-/**
- * The Panel MR app registration's app-only access to Microsoft Graph, shared by every Graph caller. Which
- * Graph permissions the token carries is decided on the app registration (for example {@code User.Read.All},
- * {@code Mail.Send}); callers must tolerate Graph answering 403 for a permission that was not granted.
- */
 public interface GraphAppToken {
-    /**
-     * Tenant, client and a complete credential are configured. Without it {@link #bearer()} must not be called.
-     */
     boolean configured();
 
-    /**
-     * Base URL of Microsoft Graph without a trailing path, for example {@code https://graph.microsoft.com}.
-     */
     String graphUrl();
 
-    /**
-     * A valid access token, cached until shortly before it expires.
-     *
-     * @throws IllegalStateException when the token cannot be obtained
-     */
     String bearer();
 }

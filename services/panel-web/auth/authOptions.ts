@@ -30,8 +30,6 @@ import { freshIdToken, GoogleProfileClaims, isWorkspaceProfile } from "@/auth/go
 import { DEV_LOGIN_PROVIDER, devLoginProvider } from "@/auth/devLogin";
 import { CLIENT_ASSERTION_TYPE, entraClientAssertion } from "@/auth/entraClientAssertion";
 
-// PANEL_IDENTITY_PROVIDER picks one provider family: "entra" (the default) = Microsoft 365 in the browser and Teams
-// SSO; "google" = Google Workspace. The other family is dormant: not registered, not accepted at sign-in.
 const identity = identityProvider();
 const entra = identity === 'entra' ? entraConfig() : undefined;
 const google = identity === 'google' ? googleConfig() : undefined;
@@ -40,7 +38,6 @@ export function isEntraSignInEnabled(): boolean {
     return !!(entra?.clientCertificate || entra?.clientSecret);
 }
 
-/** Google Workspace sign-in is the configured identity provider and has its OAuth client. */
 export function isGoogleSignInEnabled(): boolean {
     return !!google;
 }
@@ -49,10 +46,6 @@ export function activeIdentityProvider(): 'entra' | 'google' {
     return identity;
 }
 
-/**
- * Browser sign-in with Google Workspace. `hd` only steers the account chooser to the Workspace domain; the claims
- * are enforced in the signIn callback (isWorkspaceProfile).
- */
 function googleBrowserProvider(config: NonNullable<typeof google>): Provider {
     return GoogleProvider({
         clientId: config.clientId,
@@ -61,10 +54,6 @@ function googleBrowserProvider(config: NonNullable<typeof google>): Provider {
     });
 }
 
-/**
- * Browser sign-in with Microsoft 365. A certificate (the tenant blocks client secrets) authenticates the code
- * exchange with a signed client assertion sent in the token request body; otherwise the client secret is used.
- */
 function entraBrowserProvider(config: NonNullable<typeof entra>): Provider | undefined {
     const authorization = {params: {scope: 'openid profile email', prompt: 'select_account'}};
     const certificate = config.clientCertificate;
@@ -139,10 +128,6 @@ function providers(): Provider[] {
     return list;
 }
 
-/**
- * Inside the Teams frame panel-web is a third-party site, so the cookies that carry the sign-in must be
- * `SameSite=None` and partitioned (CHIPS) by the top-level site. Plain HTTP (local development) keeps the defaults.
- */
 function cookies(): Partial<CookiesOptions> | undefined {
     if (!(process.env.NEXTAUTH_URL ?? '').startsWith('https://')) {
         return undefined;
@@ -174,8 +159,6 @@ const authOptions = {
                 case GOOGLE_PROVIDER:
                     return !!google && isWorkspaceProfile(profile as GoogleProfileClaims | undefined, google.workspaceDomain);
                 case DEV_LOGIN_PROVIDER:
-                    // double gate: even if the provider somehow registers in a production image,
-                    // a sign-in is refused unless the dev gate is open right now
                     return process.env.NODE_ENV !== 'production'
                         && process.env.PANEL_DEV_LOGIN === 'true';
                 default:
@@ -201,11 +184,8 @@ const authOptions = {
                     }
                     token.sub = sub;
                     token.idp = 'google';
-                    // kept in the encrypted session cookie only; panel-api verifies it to link a first sign-in
                     token.googleIdToken = typeof account.id_token === 'string' ? account.id_token : undefined;
                 } else {
-                    // dev-login (non-production only): panel-api links it by the domain e-mail, the path
-                    // its 'google' identity provider still takes
                     token.sub = profile?.sub ?? user.id ?? token.sub;
                     token.idp = 'google';
                 }
@@ -233,14 +213,11 @@ export default authOptions;
 export async function getPanelServerSession(): Promise<Session | null> {
     const s = await getServerSession(authOptions);
 
-    // A session that predates the switch to Google (still valid for up to 12 hours) is not honoured: the sign-in
-    // has to be repeated with the active identity provider.
     if (identity === 'google' && s?.user?.idp === 'entra') {
         return null;
     }
 
     if (s?.user?.idp === 'google') {
-        // Server-side only: the session endpoint the browser reads never carries the ID token.
         const idToken = await googleIdTokenOfRequest();
         if (idToken) {
             s.user.googleIdToken = idToken;
@@ -250,7 +227,6 @@ export async function getPanelServerSession(): Promise<Session | null> {
     return s ?? null;
 }
 
-/** The still-fresh Google ID token stored in the session cookie of the current request, if any. */
 async function googleIdTokenOfRequest(): Promise<string | undefined> {
     try {
         const jar = await requestCookies();

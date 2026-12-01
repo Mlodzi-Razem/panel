@@ -19,9 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.suspensions;
 
 import java.util.List;
 
-/**
- * Outcome of the rules without writing anything: violations block, warnings need confirmation.
- */
 public record SuspensionCheck(
     List<Violation> violations,
     List<SuspensionWarning> warnings,

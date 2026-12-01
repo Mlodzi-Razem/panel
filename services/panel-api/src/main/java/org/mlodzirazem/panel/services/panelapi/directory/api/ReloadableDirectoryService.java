@@ -19,10 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.directory.api;
 
 import org.mlodzirazem.panel.services.panelapi.directory.beans.ReloadDirectoryEvent;
 
-/**
- * All beans of this type will be reloaded when
- * {@link ReloadDirectoryEvent} is published.
- */
 public interface ReloadableDirectoryService {
     void reload();
 

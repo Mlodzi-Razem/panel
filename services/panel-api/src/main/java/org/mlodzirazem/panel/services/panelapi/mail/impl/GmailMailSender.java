@@ -35,16 +35,6 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * {@code POST /gmail/v1/users/{sender}/messages/send} with a token that acts as the sender mailbox (service account,
- * domain-wide delegation, scope {@code gmail.send}). The message goes as a base64url RFC 5322 document: UTF-8
- * plain-text body (base64 transfer encoding) and an RFC 2047 encoded subject. Like {@link GraphMailSender} it never
- * throws for a delivery problem; the error code is Google's {@code error.status} (for example
- * {@code RESOURCE_EXHAUSTED} for 429, {@code PERMISSION_DENIED}) or {@code HTTP_<status>} / {@code UNREACHABLE} /
- * {@code TOKEN_FAILED}. Addresses are never logged or put into an error code.
- *
- * <p>{@link MailMessage} carries a plain-text body and optionally an HTML alternative (multipart/alternative); there is no attachment.
- */
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "panel.mail.provider", havingValue = "gmail")
@@ -107,9 +97,6 @@ class GmailMailSender implements MailTransport {
         }
     }
 
-    /**
-     * The RFC 5322 message, pure ASCII (every non-ASCII octet is base64 or inside an encoded word).
-     */
     static String mime(String sender, MailMessage message) {
         StringBuilder out = new StringBuilder();
         out.append("From: ").append(sender).append(CRLF);
@@ -145,10 +132,6 @@ class GmailMailSender implements MailTransport {
             .encode(content.getBytes(StandardCharsets.UTF_8)), StandardCharsets.US_ASCII)).append(CRLF);
     }
 
-    /**
-     * RFC 2047 encoded words ({@code =?UTF-8?B?...?=}, at most 75 characters each, split between code points) unless
-     * the subject is short printable ASCII; line breaks are removed so a subject can never add a header.
-     */
     static String encodeSubject(String subject) {
         String clean = subject.replaceAll("[\\r\\n]+", " ").strip();
 
@@ -207,7 +190,6 @@ class GmailMailSender implements MailTransport {
                 return status;
             }
         } catch (RuntimeException ignored) {
-            // not JSON: fall back to the status
         }
 
         return "HTTP_" + e.getStatusCode().value();

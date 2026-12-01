@@ -35,12 +35,6 @@ public interface TMemberRepository extends JpaRepository<TMember, Long> {
 
     Optional<TMember> findByMemberId(String memberId);
 
-    /**
-     * Members whose numeric member number equals {@code number} once leading zeros are ignored on both sides,
-     * so the Entra {@code employeeId} {@code 000205} matches the register's {@code 205}.
-     *
-     * @param number the member number without leading zeros
-     */
     @Query(
         value = "select * from members where member_id ~ '^[0-9]+$' and ltrim(member_id, '0') = :number",
         nativeQuery = true
@@ -52,10 +46,6 @@ public interface TMemberRepository extends JpaRepository<TMember, Long> {
     @Query("select m from TMember m where lower(m.domainEmail) = lower(:email)")
     Optional<TMember> findByDomainEmailIgnoreCase(@Param("email") String email);
 
-    /**
-     * Members whose domain address or one of its aliases equals the lower-cased {@code email}; aliases are stored
-     * lower-cased. Exact match only, never by name.
-     */
     @Query(
         value = "select * from members where lower(domain_email) = :email or domain_email_aliases @> ARRAY[CAST(:email AS text)]",
         nativeQuery = true

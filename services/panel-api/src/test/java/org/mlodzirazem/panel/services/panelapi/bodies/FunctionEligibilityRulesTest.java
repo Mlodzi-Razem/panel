@@ -34,7 +34,6 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Who may hold a function in an organ at all: hard violations that no confirmation lifts. */
 @SpringBootTest
 @PostgresTest
 class FunctionEligibilityRulesTest extends DomainTestSupport {
@@ -92,7 +91,6 @@ class FunctionEligibilityRulesTest extends DomainTestSupport {
             .containsExactly(FunctionViolation.Code.MEMBER_SUSPENDED_IN_PERIOD);
         assertThat(codes(member, board("mazowieckie"), today.plusDays(19), today.plusDays(40)))
             .containsExactly(FunctionViolation.Code.MEMBER_SUSPENDED_IN_PERIOD);
-        // both periods are half open: touching is not overlapping
         assertThat(codes(member, board("mazowieckie"), today, today.plusDays(10))).isEmpty();
         assertThat(codes(member, board("mazowieckie"), today.plusDays(20), null)).isEmpty();
     }
@@ -115,7 +113,7 @@ class FunctionEligibilityRulesTest extends DomainTestSupport {
     @Test
     void aMandateCannotStartAfterTheOrdinaryMembershipEnded() {
         TMember member = newMember("Rocznik", "Koncowy", "mazowieckie");
-        LocalDate lastDay = LocalDate.of(2029, 12, 31); // born 2003 (art. 11 ust. 1 pkt 5)
+        LocalDate lastDay = LocalDate.of(2029, 12, 31);
 
         assertThat(codes(member, board("mazowieckie"), lastDay, null)).isEmpty();
         assertThat(codes(member, board("mazowieckie"), lastDay.plusDays(1), null))

@@ -24,10 +24,6 @@ import org.mlodzirazem.panel.services.panelapi.directory.api.model.DirectoryUser
 
 import java.util.Optional;
 
-/**
- * The directory implementation backed by Google Workspace; selected by the provider only when
- * {@code panel.google.directory.enabled} is on and the mock directory is off.
- */
 public class GoogleDirectoryImplementation implements DirectoryImplementation {
     private final GoogleDirectoryClient client;
 
@@ -47,7 +43,6 @@ public class GoogleDirectoryImplementation implements DirectoryImplementation {
 
     @Override
     public void close() {
-        // nothing is held open: the token is cached in GoogleAccessToken
     }
 
     private record GoogleUserProfileFetcher(GoogleDirectoryClient client) implements DirectoryUserProfileFetcher {
@@ -61,7 +56,6 @@ public class GoogleDirectoryImplementation implements DirectoryImplementation {
             return client.getUser(email).map(GoogleUserProfileFetcher::profile);
         }
 
-        /** The Directory carries no separate preferred name for the Panel; the address stands in. */
         private static DirectoryUserProfile profile(GoogleUser user) {
             return new DirectoryUserProfile(user.id(), user.primaryEmail(), user.primaryEmail());
         }

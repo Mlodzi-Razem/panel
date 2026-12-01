@@ -46,7 +46,6 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class DefaultAdmissionBanService implements AdmissionBanService {
-    /** art. 9 ust. 5: "na okres maksymalnie 365 dni". */
     static final int MAX_DAYS = 365;
 
     private final TAdmissionBanRepository bans;
@@ -95,11 +94,8 @@ public class DefaultAdmissionBanService implements AdmissionBanService {
                 long days = ChronoUnit.DAYS.between(effectiveFrom, effectiveUntil);
 
                 if (days > MAX_DAYS) {
-                    // the period of the uchwała itself (art. 9 ust. 5: at most 365 days)
                     violations.add(AdmissionBanRule.BAN_PERIOD_OVER_365_DAYS);
                 } else if (effectiveUntil.isAfter(today.plusDays(MAX_DAYS))) {
-                    // the recording closes the uchwała cycle: a ban entered today may not run past
-                    // today + 365 days, so a future start date shortens the remaining window
                     violations.add(AdmissionBanRule.BAN_EXPIRY_OVER_365_DAYS);
                 }
 
@@ -117,7 +113,6 @@ public class DefaultAdmissionBanService implements AdmissionBanService {
     public TAdmissionBan create(NewAdmissionBan ban, @Nullable Long actorMemberId) {
         AdmissionBanCheck check = check(ban);
 
-        // history is untouchable (§0.6): the conflict never closes or shifts the recorded ban
         if (check.violations().contains(AdmissionBanRule.BAN_OVERLAPS_EXISTING)) {
             throw new ConflictException("BAN_OVERLAPS_EXISTING",
                 "A recorded admission ban of this person already covers the requested period",
@@ -147,7 +142,6 @@ public class DefaultAdmissionBanService implements AdmissionBanService {
 
         bans.saveAndFlush(admissionBan);
 
-        // field names only — the identifier and the reason never reach the audit trail (§0.5)
         auditLog.record("recruitment :: ban-create",
             AuditPayload.of("banId", admissionBan.getId())
                 .withFields(List.of("formalIdentifier", "reason", "decisionSignature",
@@ -158,7 +152,6 @@ public class DefaultAdmissionBanService implements AdmissionBanService {
     }
 
     private boolean overlapsRecorded(String identifier, LocalDate effectiveFrom, LocalDate effectiveUntil) {
-        // the e-declaration window check reads the same rows: inclusive end dates, so touching counts
         return bans.findAllByFormalIdentifier(identifier)
             .stream()
             .anyMatch(ban -> !ban.getEffectiveFrom().isAfter(effectiveUntil)
@@ -173,7 +166,6 @@ public class DefaultAdmissionBanService implements AdmissionBanService {
         TRecruitmentCase candidateCase = cases.findById(caseId)
             .orElseThrow(() -> new NotFoundException("Case", caseId));
 
-        // art. 9 ust. 5 bans the person, not the case — the two anchors must name the same person
         if (!identifier.equals(candidateCase.getCandidateFormalIdentifier())) {
             throw new ConflictException("BAN_CASE_IDENTIFIER_MISMATCH",
                 "The anchor case belongs to another person than the banned identifier",

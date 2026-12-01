@@ -17,22 +17,8 @@
 
 package org.mlodzirazem.panel.services.panelapi.directory.api;
 
-/**
- * Delegated access to Google APIs for the Panel service account (domain-wide delegation, JWT bearer grant): a token
- * that acts as one Workspace user for one scope. Shared with the Directory adapter's key material, so the service
- * account and its secret are configured once ({@code panel.google.directory.service-account-email} /
- * {@code private-key}); the Directory {@code enabled} flag does not gate it.
- */
 public interface GoogleDelegatedToken {
-    /**
-     * Service account and key are configured. Without it {@link #bearer} must not be called.
-     */
     boolean configured();
 
-    /**
-     * A valid access token acting as {@code subject} for {@code scope}, cached until shortly before it expires.
-     *
-     * @throws IllegalStateException when the token cannot be obtained (the message carries a code only)
-     */
     String bearer(String subject, String scope);
 }

@@ -56,7 +56,6 @@ export const duplicateDashboard = (id: number, name: string, shared: boolean) =>
 export const deleteDashboard = (id: number) =>
     apiCall({method: 'DELETE', path: `/finance/cockpit/dashboards/${id}`}, z.unknown());
 
-/** Data of one tile; the API validates the parameters against its catalog again. */
 export async function getWidgetData(widget: string, params: Record<string, string>): Promise<ApiResult<WidgetData>> {
     if (!isWidgetType(widget)) {
         return {ok: false, error: {status: 400, code: 'TILE_WIDGET_UNKNOWN', message: 'Unknown widget type'}};

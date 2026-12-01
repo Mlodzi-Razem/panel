@@ -21,10 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * One parameter of a widget. Values travel as strings (query string and layout alike): ENUM is one of {@code values},
- * INT lies between {@code min} and {@code max}, IDS is a comma-separated list of positive ids, ID is one positive id.
- */
 public record ParamSpec(
     String name,
     Type type,

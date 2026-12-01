@@ -29,16 +29,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * The single source of "now" in the application. Every statutory window (the recruitment 62/31/14
- * day clocks, the +7 day admission resolution deadline, token TTLs) reads it through
- * {@code LocalDate.now(clock)} etc., so the whole application lives on one clock.
- *
- * <p>{@code panel.dev.clock-offset-days} (decision D8) shifts this single clock forward for the
- * local test harness; it is refused at startup unless the {@code dev} profile is active. Production
- * profiles ({@code prod}/{@code production}) and unprofiled deployments (stage included) always
- * refuse — the offset never reaches production.</p>
- */
 @Configuration
 @EnableConfigurationProperties(DevClockProperties.class)
 public class TimeConfiguration {

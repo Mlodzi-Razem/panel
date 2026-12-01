@@ -212,7 +212,6 @@ class MembersApiTest extends ApiTestSupport {
         TMember reloaded = memberRepository.findById(inA.getId()).orElseThrow();
         assertThat(reloaded.getPseudonym()).isEqualTo("P");
 
-        // G-10: a suspension is never set through the status field; it is recorded in the suspensions register
         Res suspendedByStatus = patch(zoA, "/members/" + inA.getId(), fields("status", "SUSPENDED"));
         assertThat(suspendedByStatus.status()).isEqualTo(422);
         assertThat(suspendedByStatus.code()).isEqualTo("USE_SUSPENSION_OPERATION");

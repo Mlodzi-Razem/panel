@@ -149,7 +149,6 @@ class PermissionServiceTest extends DomainTestSupport {
 
         assertThat(permissionService.can(coordinator.getId(), FORMAL_PERSONAL_DATA_MANAGE, target.getId())).isFalse();
         assertThat(permissionService.of(coordinator.getId()).canGlobally(BODIES_MANAGE)).isFalse();
-        // The row is the voided history — permissions lost it, the auditor must still find it.
         assertThat(jdbc.queryForObject(
             "SELECT status::text FROM body_memberships WHERE id = ?", String.class, membershipId))
             .isEqualTo("VOIDED");
@@ -171,7 +170,6 @@ class PermissionServiceTest extends DomainTestSupport {
 
     @Test
     void districtTreasurerHasAtLeastEverythingOfAPlainBoardMemberInOwnDistrictOnly() {
-        // Art. 43 ust. 3: the treasurer is a member of the ZO (owner decision: never fewer rights than one).
         TMember treasurer = newMember("Tina", "Cash", "podlaskie");
         TMember plainMember = newMember("Mia", "Member", "podlaskie");
         TMember target = newMember("Tad", "Target", "podlaskie");
@@ -182,7 +180,6 @@ class PermissionServiceTest extends DomainTestSupport {
         EffectivePermissions permissions = permissionService.of(treasurer.getId());
         Long ownDistrict = district("podlaskie").getId();
 
-        // G-10: suspensions belong to the board, not to the treasurer (the treasurer does not suspend)
         assertThat(permissions.inDistrict(ownDistrict))
             .containsAll(permissionService.of(plainMember.getId()).inDistrict(ownDistrict).stream()
                                           .filter(p -> p != SUSPENSIONS_READ && p != SUSPENSIONS_MANAGE)
@@ -198,7 +195,6 @@ class PermissionServiceTest extends DomainTestSupport {
 
     @Test
     void soleBoardMemberHoldingCoordinatorAndTreasurerGetsTheUnionOfBothGroups() {
-        // Art. 43 ust. 4: in a one-person ZO the member is the coordinator and the treasurer.
         TMember sole = newMember("Solveig", "Solo", "lubuskie");
         TMember target = newMember("Tad", "Target", "lubuskie");
         grant(sole, board("lubuskie"), "COORDINATOR");
@@ -225,8 +221,6 @@ class PermissionServiceTest extends DomainTestSupport {
 
     @Test
     void nationalCouncilSeatsGiveNoPermissions() {
-        // Owner decision: in the panel the RK is informational only, so none of its seats (nor the Presidium)
-        // carries a permission.
         TMember delegate = newMember("Dela", "Delegat", "opolskie");
         TMember presidium = newMember("Pola", "Prezydium", "opolskie");
         grant(delegate, body("national-council"), "ZO_REPRESENTATIVE");

@@ -17,18 +17,10 @@
 
 package org.mlodzirazem.panel.services.panelapi.mail.api;
 
-/**
- * What {@link TransactionalMail#sendAfterCommit} decided about a message.
- */
 public enum MailDispatch {
-    /** Accepted; will be (or has been) handed to Microsoft Graph after commit. */
     SCHEDULED,
-    /** Mail is switched off or Graph is not configured; nothing was done. */
     DISABLED,
-    /** The configured sender is outside the allowed domain or on the tenant's onmicrosoft.com domain. */
     REFUSED_SENDER,
-    /** The daily limit for external recipients is used up. */
     REFUSED_LIMIT,
-    /** The recipient is not a plain single address. */
     INVALID_RECIPIENT
 }

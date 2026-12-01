@@ -34,7 +34,6 @@ class DisabledSpaceManagerPort {
 
             @Override
             public void reconcile(long bodyId) {
-                // nothing: space managers are not synchronised yet
             }
         };
     }

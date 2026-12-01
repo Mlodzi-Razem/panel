@@ -19,11 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.admin;
 
 import java.util.List;
 
-/**
- * Report of one mandate import run, rendered to stdout for the operator (codes and counts only,
- * no member names). Mirrors the register importer's report: dry run explains what an apply would
- * write; {@code aborted} means errors were found and nothing was written (all-or-nothing).
- */
 public record MandateImportReport(
     String fileName,
     boolean apply,

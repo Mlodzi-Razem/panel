@@ -60,7 +60,6 @@ class FinanceCategoryServiceTest extends DomainTestSupport {
         assertThatThrownBy(() -> categories.categorizeCashOperation(actor.getId(), cashId, "TEST_NEW"))
             .isInstanceOf(RuleViolationException.class);
 
-        // the assignment made while it was active stays; clearing is allowed
         assertThat(jdbc.queryForObject("SELECT category_id FROM cash_operations WHERE id = ?", Long.class, cashId))
             .isEqualTo(created.id());
         categories.categorizeCashOperation(actor.getId(), cashId, null);

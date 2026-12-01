@@ -21,10 +21,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember
 
 import java.time.LocalDate;
 
-/**
- * Extension point for Art. 14 (unjustified fee arrears longer than 3 months). Without a bean of this type nobody
- * is treated as having arrears.
- */
 @FunctionalInterface
 public interface FeeArrearsPolicy {
     boolean hasUnjustifiedArrears(TMember member, LocalDate on);

@@ -35,11 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Listeners of the events of other modules. They only read the event and publish a notification; they run in the
- * transaction of the change, so the notification commits (or rolls back) with it, and a failure here is logged and
- * never fails the change. Recruitment and the deadlines are published from the recruitment module itself.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -47,7 +42,6 @@ class NotificationSources {
     private final NotificationPublisher notifications;
     private final JdbcClient jdbc;
 
-    /** The holder is told about the own mandate (mandatory category); the rest of the organ about the changed composition. */
     @EventListener
     void onMandateChanged(BodyMembershipChanged event) {
         try {
@@ -81,7 +75,6 @@ class NotificationSources {
         }
     }
 
-    /** A reply in the Panel that mentions {@code @handle}: the mentioned members (not the author) are told. */
     @EventListener
     void onMention(CommunityMention event) {
         try {

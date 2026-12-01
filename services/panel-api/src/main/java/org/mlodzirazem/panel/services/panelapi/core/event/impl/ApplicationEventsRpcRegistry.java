@@ -37,7 +37,6 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 public class ApplicationEventsRpcRegistry {
-    /** correlationId -> request */
     private final Map<UUID, RpcResponseRequest> responseRequests = new ConcurrentHashMap<>(1024);
 
     private final Scheduler reactorScheduler;
@@ -107,12 +106,6 @@ public class ApplicationEventsRpcRegistry {
     ) {
     }
 
-    /**
-     * Makes sure that there are no orphaned RPC response requests. This method iterates over all registered RPC
-     * response requests and removes those that have timed out.
-     * <p>
-     * This method is scheduled to run every 5 minutes
-     */
     @Scheduled(fixedRate = 5, timeUnit = TimeUnit.MINUTES)
     public void vacuum() {
         responseRequests.entrySet()

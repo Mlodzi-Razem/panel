@@ -15,20 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Rasterises "Start" Teams app icons from the source SVGs into the exact
-// pixel sizes Microsoft Teams requires (same rules as teams/README.md):
-//
-//   color.png    192x192  plum #720546 rounded badge, white house glyph
-//   outline.png   32x32   the same house glyph, white on transparency —
-//                        only white pixels with varying opacity are allowed
-//
-// Run from services/panel-web (so the local node_modules is used):
-//
-//   cd services/panel-web && node teams-start/scripts/generate-assets.mjs
-//
-// No new dependencies: sharp (already in services/panel-web/node_modules)
-// renders the SVGs. macOS qlmanage is NOT used — it renders these SVGs at
-// the wrong scale (see ../README.md).
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +31,6 @@ const TARGETS = [
   { svg: 'outline.svg', png: 'outline.png', size: 32 },
 ];
 
-/** PNG options tuned for small flat-colour artwork (entra-branding pattern). */
 const smallPng = { compressionLevel: 9, palette: true, quality: 100 };
 
 async function main() {
@@ -58,7 +43,6 @@ async function main() {
       .png(smallPng)
       .toFile(pngPath);
 
-    // Teams rejects icons of any other size; re-read dimensions from the file.
     const meta = await sharp(pngPath).metadata();
     if (meta.width !== size || meta.height !== size) {
       throw new Error(`${png} is ${meta.width}x${meta.height}, Teams needs ${size}x${size}`);
@@ -67,22 +51,17 @@ async function main() {
     const { data, info } = await sharp(pngPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const bytes = info.width * info.height * info.channels;
     if (png === 'outline.png') {
-      // The outline icon may contain only white pixels (with transparency).
       for (let i = 0; i < bytes; i += info.channels) {
         if (data[i + 3] > 0 && (data[i] < 250 || data[i + 1] < 250 || data[i + 2] < 250)) {
           throw new Error(`${png} has a non-white pixel — only white with transparency is allowed`);
         }
       }
     } else {
-      // The colour badge is a plum rounded square with a white house, like
-      // teams/color.png — its corners are transparent by design. Truth-probe
-      // the geometry at points deep inside flat regions, so exact colours are
-      // expected within anti-aliasing tolerance.
       const px = (x, y) => {
         const i = (y * info.width + x) * info.channels;
         return [data[i], data[i + 1], data[i + 2], data[i + 3]];
       };
-      const plum = [114, 5, 70];  // #720546
+      const plum = [114, 5, 70];
       const white = [255, 255, 255];
       const probes = [
         { x: 96, y: 4, rgb: plum, a: 255, what: 'badge top edge' },

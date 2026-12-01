@@ -21,6 +21,5 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
-/** A reply in a Chat thread; {@code id} is the full message name and is what the best-answer mark stores. */
 public record ChatReply(String id, String text, @Nullable String senderName, Instant createdAt, int reactionCount) {
 }

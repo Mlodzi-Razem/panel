@@ -89,10 +89,6 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Persistence through JdbcClient: the register has no JPA entity, and its sequence does not match one. Mandates are
- * touched only through {@link BodyMembershipService#end}, never directly.
- */
 @Service
 @RequiredArgsConstructor
 class DefaultSuspensionService implements SuspensionService {
@@ -603,8 +599,6 @@ class DefaultSuspensionService implements SuspensionService {
                       .toList();
     }
 
-    // ---- rules shared by check, suspend and the views ----
-
     private SuspensionCheck evaluate(SuspendMember request) {
         TMember member = members.findById(request.memberId())
                                 .orElseThrow(() -> new NotFoundException("Member", request.memberId()));
@@ -647,7 +641,6 @@ class DefaultSuspensionService implements SuspensionService {
             violation(violations, "START_TOO_FAR_IN_FUTURE", "The suspension starts too far in the future");
         }
 
-        // Data uchwały (W4): a resolution exists for ARREARS and BY_ORGAN only; it cannot be later than the start
         LocalDate decisionDate = request.decisionDate();
 
         if (kind == SuspensionKind.VOLUNTARY) {

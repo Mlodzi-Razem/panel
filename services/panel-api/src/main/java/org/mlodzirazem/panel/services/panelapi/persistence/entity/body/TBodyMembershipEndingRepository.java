@@ -24,6 +24,5 @@ import java.util.Optional;
 
 @Repository
 public interface TBodyMembershipEndingRepository extends JpaRepository<TBodyMembershipEnding, Long> {
-    /** The newest ending of a mandate (endings are only ever inserted, so the highest id is the latest). */
     Optional<TBodyMembershipEnding> findFirstByMembershipIdOrderByIdDesc(long membershipId);
 }

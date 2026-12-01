@@ -49,16 +49,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/**
- * Google Chat API v1. Reads {@code spaces.messages.list} (the last {@value #WINDOW_DAYS} days for the feed, the whole
- * history for the import), groups messages into threads by {@code thread.name} (a message with {@code threadReply} is
- * a reply, the rest start threads; reactions come from {@code emojiReactionSummaries}), checks a space with
- * {@code spaces.get} and writes {@code spaces.messages.create} with
- * {@code messageReplyOption=REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD}. Without a delegated user the calls are made as the
- * Chat app ({@code chat.bot} scope) and the Panel signs the post with the author's label; with one they are made as
- * that user ({@code chat.messages} scope). HTTP 403, 404 and 410 mean the space is gone for the Panel
- * ({@link CommunityBackendException#isGone()}); everything else is a transient failure.
- */
 @Slf4j
 final class GoogleChatSpaceClient implements ChatSpaceClient {
     static final String SCOPE_APP = "https://www.googleapis.com/auth/chat.bot";
@@ -186,7 +176,6 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
     @Override
     public String directSpace(String userEmail) {
         if (tokens.delegated()) {
-            // a delegated user would make the direct message come from that user, not from the app
             throw new CommunityBackendException("CHAT_DM_NEEDS_APP_AUTH");
         }
 
@@ -207,7 +196,6 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
             if (!e.isGone()) {
                 throw e;
             }
-            // 404: no direct message yet, set one up below
         }
 
         Map<String, Object> request = Map.of(
@@ -248,7 +236,7 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
                 .retrieve().body(String.class));
         } catch (CommunityBackendException e) {
             if (e.code().equals("CHAT_HTTP_409")) {
-                return; // the same message id: already posted
+                return;
             }
 
             throw e;
@@ -271,7 +259,6 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
             time(m.path("createTime").asString("")), reactions(m));
     }
 
-    /** Groups Chat messages into threads; the oldest non-reply message of a thread is its start. */
     static List<ChatThread> group(List<JsonNode> nodes) {
         Map<String, List<ChatMessage>> byThread = new LinkedHashMap<>();
 
@@ -290,7 +277,6 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
             ChatMessage start = sorted.stream().filter(m -> !m.threadReply()).findFirst().orElse(null);
 
             if (start == null) {
-                // the start is older than the window: the replies alone are not a thread worth showing
                 continue;
             }
 

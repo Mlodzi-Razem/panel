@@ -19,22 +19,9 @@ package org.mlodzirazem.panel.services.panelapi.directory.api.provisioning;
 
 import java.util.Optional;
 
-/**
- * Who is calling: lets provisioning check {@code DIRECTORY_USERS_MANAGE} / {@code DIRECTORY_GROUPS_MANAGE} without
- * the directory module depending on {@code members} (which already depends on the directory module). Implemented by
- * the {@code members} module. Additive to the published contract.
- */
 public interface ProvisioningActorSource {
-    /**
-     * The member behind the current request, with what they may do globally; empty for system calls (jobs, listeners).
-     */
     Optional<Actor> current();
 
-    /**
-     * @param memberId     {@code members.id} of the caller
-     * @param manageUsers  holds {@code DIRECTORY_USERS_MANAGE} with GLOBAL scope
-     * @param manageGroups holds {@code DIRECTORY_GROUPS_MANAGE} with GLOBAL scope
-     */
     record Actor(long memberId, boolean manageUsers, boolean manageGroups) {
     }
 }

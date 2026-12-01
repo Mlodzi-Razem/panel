@@ -15,11 +15,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/** Provider ID of the Teams single sign-on: TeamsJS hands panel-web an Entra access token for this app. */
 export const TEAMS_SSO_PROVIDER = 'teams-sso';
 
-/** Provider ID of the browser sign-in with a Microsoft 365 account. */
 export const ENTRA_PROVIDER = 'azure-ad';
 
-/** Provider ID of the browser sign-in with a Google Workspace account (identity provider "google"). */
 export const GOOGLE_PROVIDER = 'google';

@@ -15,10 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/**
- * The treasurer's finance cockpit: read-only aggregations over the ledger and the fees, and dashboards (user-defined
- * layouts of widget tiles) validated against a widget catalog.
- */
 @NullMarked
 @ApplicationModule(
     displayName = "Finance cockpit",

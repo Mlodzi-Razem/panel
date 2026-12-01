@@ -123,8 +123,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
     static class CapturedEvents {
         final List<RecruitmentCaseAnonymized> afterCommit = new CopyOnWriteArrayList<>();
 
-        // AFTER_COMMIT semantics without @TransactionalEventListener: Spring Modulith would route that listener
-        // through its JDBC event registry (table event_publication, absent in this test schema)
         @EventListener
         void on(RecruitmentCaseAnonymized event) {
             if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -139,7 +137,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
             }
         }
 
-        // accessor, not the field: the bean may be a proxy whose own fields are not initialised
         List<RecruitmentCaseAnonymized> afterCommit() {
             return afterCommit;
         }
@@ -156,8 +153,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         now = ZonedDateTime.now(clock);
         captured.afterCommit().clear();
     }
-
-    // ---- boundaries of the artifact purge: 89 / 90 / 91 days -------------------------------------------------
 
     @Test
     void artifactsAreKeptAt89DaysAndPurgedFrom90() {
@@ -176,7 +171,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         assertThat(artifactsPurged(at90)).isTrue();
         assertThat(artifactsPurged(at91)).isTrue();
 
-        // purged: files gone, rows keep the trace but neither the file reference nor the signer's name
         assertThat(jdbc.queryForObject(
             "SELECT COUNT(*) FROM declaration_artifacts WHERE case_id = ? AND purged_at IS NOT NULL"
                 + " AND storage_ref IS NULL AND signer_name IS NULL AND content_sha256 IS NOT NULL",
@@ -184,15 +178,12 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         assertThat(filesOf(at90)).isEmpty();
         assertThat(filesOf(at89)).hasSize(2);
 
-        // the personal data is untouched until the case itself is due
         TRecruitmentCase reloaded = cases.findById(at90.getId()).orElseThrow();
         assertThat(reloaded.getCandidateFirstName()).isEqualTo(PII_MARK);
         assertThat(reloaded.getCandidateFormalIdentifier()).isNotNull();
         assertThat(reloaded.getAnonymizedAt()).isNull();
         assertThat(reloaded.getArtifactsPurgedAt()).isNotNull();
     }
-
-    // ---- boundaries of the anonymization: 364 / 365 / 366 days -------------------------------------------------
 
     @Test
     void caseIsKeptAt364DaysAndAnonymizedFrom365() {
@@ -226,7 +217,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
             assertThat(reloaded.getCandidatePronouns()).isNull();
             assertThat(reloaded.getCandidateFormalIdentifier()).isNull();
 
-            // the non-personal skeleton of the case stays
             assertThat(reloaded.getStatus()).isEqualTo(RecruitmentCaseStatus.REJECTED);
             assertThat(reloaded.getRejectionReason()).isEqualTo(RecruitmentRejectionReason.NOT_FIT);
             assertThat(reloaded.getClosedAt()).isNotNull();
@@ -235,8 +225,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
             assertThat(filesOf(anonymized)).isEmpty();
         }
     }
-
-    // ---- open, accepted and unrelated cases stay untouched -----------------------------------------------------
 
     @Test
     void openAndAcceptedCasesAreNeverTouched() {
@@ -261,8 +249,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         assertThat(artifactsPurged(open)).isFalse();
         assertThat(captured.afterCommit()).isEmpty();
     }
-
-    // ---- history stays, only possible-PII free text is redacted ------------------------------------------------
 
     @Test
     void eventsAndDecisionsStayAndFreeTextIsRedacted() {
@@ -294,8 +280,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
             .doesNotContain("reason\":").doesNotContain("Nazwisko Sekretne");
     }
 
-    // ---- publication after commit only -----------------------------------------------------------------------
-
     @Test
     void eventIsPublishedAfterCommitWithTheTrialAccountNumber() {
         TRecruitmentCase target = rejectedCase(400);
@@ -325,8 +309,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         assertThat(auditCount("recruitment :: anonymize")).isZero();
         assertThat(eventTypes(target)).doesNotContain("CASE_ANONYMIZED");
     }
-
-    // ---- idempotency, audit, batching, isolation ---------------------------------------------------------------
 
     @Test
     void secondPassChangesNothingAndTheAuditIsNamesOnly() {
@@ -400,8 +382,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
             .containsExactly(good.getId());
     }
 
-    // ---- shared content-addressed files, bans, closed-case rules -----------------------------------------------
-
     @Test
     void aFileSharedWithAnotherCaseSurvivesUntilTheLastReferenceIsPurged() throws IOException {
         TRecruitmentCase older = rejectedCase(100);
@@ -469,8 +449,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         properties.setArtifactDays(0);
         assertThatThrownBy(properties::validate).isInstanceOf(IllegalStateException.class);
     }
-
-    // ---- fixtures ----------------------------------------------------------------------------------------------
 
     private TRecruitmentCase rejectedCase(int closedDaysAgo) {
         TRecruitmentCase target = baseCase("ID-R", closedDaysAgo);
@@ -564,7 +542,6 @@ class RecruitmentRetentionTest extends DomainTestSupport {
         return event;
     }
 
-    /** ACCEPTED needs both collegial decisions (schema trigger) and a member row; closed two years ago. */
     private long acceptedCase() {
         TMember member = newMember("Przyjeta", "Czlonkini", "mazowieckie");
         LocalDate received = now.toLocalDate().minusDays(900);

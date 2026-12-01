@@ -17,10 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment;
 
-/**
- * Resolution kinds of the admission flow (statute jednolity 2026, art. 9 ust. 2 pkt 2).
- * Accepting a case requires both {@code ZK_APPROVAL} and {@code ZO_ADMISSION_RESOLUTION}.
- */
 public enum RecruitmentDecisionKind {
     ZO_ASSESSMENT_POSITIVE,
     ZO_ASSESSMENT_NEGATIVE,

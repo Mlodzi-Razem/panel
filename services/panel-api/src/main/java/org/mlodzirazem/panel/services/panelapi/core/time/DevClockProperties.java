@@ -20,26 +20,12 @@ package org.mlodzirazem.panel.services.panelapi.core.time;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/**
- * Test-only deviation of the single application clock (decision D8 of the workflow plan: clock
- * shifting is allowed only outside production, and a production profile refuses to start with it).
- *
- * <p>The offset is applied inside the {@link Clock} bean — the one source of "today" every statutory
- * window (recruitment 62/31/14 days, the +7 admission resolution deadline, token TTLs) already
- * reads through {@code LocalDate.now(clock)}. No second source of time is introduced.</p>
- *
- * <p>Environment variable: {@code PANEL_DEV_CLOCK_OFFSET_DAYS} (see {@code panel.yml}).</p>
- */
 @ConfigurationProperties(prefix = "panel.dev")
 public record DevClockProperties(@Nullable Integer clockOffsetDays) {
-
-    /** Enough headroom for any statutory window (a decade); anything larger is a misconfiguration. */
     public static final int MAX_OFFSET_DAYS = 3660;
 
-    /** The Spring profile that opts a deployment into allowing a shifted clock. */
     public static final String DEVIATION_PROFILE = "dev";
 
-    /** Spring profiles that mean production; they always refuse a shifted clock (decision D8). */
     public static final java.util.Set<String> PRODUCTION_PROFILES = java.util.Set.of("prod", "production");
 
     public DevClockProperties {

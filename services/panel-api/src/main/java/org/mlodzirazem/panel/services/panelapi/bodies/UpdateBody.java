@@ -19,8 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.bodies;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * A null component leaves the value unchanged; an empty e-mail clears it.
- */
 public record UpdateBody(@Nullable String name, @Nullable String email) {
 }

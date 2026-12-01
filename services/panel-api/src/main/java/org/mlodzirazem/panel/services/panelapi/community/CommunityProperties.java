@@ -20,26 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.community;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/**
- * {@code panel.community.*}: the Google Chat provider, the Google Calendar and the archive. Everything is off by
- * default; the credentials are a service account key file mounted from a secret (the path is configuration, the key
- * is never in the repository). Which Chat space stands for which community is data (chat_channel_bindings), not
- * configuration.
- *
- * <ul>
- *     <li>{@code chat-mode} / {@code calendar-mode} - {@code disabled} (default), {@code demo} or {@code google}.</li>
- *     <li>{@code community-code} - the community whose binding is "Kawiarnia Centralna" (default KAWIARNIA).</li>
- *     <li>{@code space-url-template} - link opening a space; placeholder {@code {space}} (space id).</li>
- *     <li>{@code thread-url-template} - link to a thread, placeholders {@code {space}} and {@code {thread}}; default
- *     is the link to the space (Chat has no documented stable thread link).</li>
- *     <li>{@code calendar-id} - Google Calendar id.</li>
- *     <li>{@code credentials-file} - service account JSON key.</li>
- *     <li>{@code delegated-user} - optional: with domain-wide delegation, act as this Workspace user.</li>
- *     <li>{@code history-import-enabled} - allows the admin "import history" task (default false).</li>
- *     <li>{@code archive-retention-days} - messages older than this are purged from the archive nightly; 0 (default)
- *     keeps them without limit.</li>
- * </ul>
- */
 @ConfigurationProperties("panel.community")
 public record CommunityProperties(
     @Nullable String chatMode,
@@ -68,7 +48,6 @@ public record CommunityProperties(
         return communityCode == null || communityCode.isBlank() ? DEFAULT_COMMUNITY_CODE : communityCode.strip();
     }
 
-    /** The space id without the {@code spaces/} prefix. */
     public static String spaceId(String spaceName) {
         return spaceName.startsWith("spaces/") ? spaceName.substring("spaces/".length()) : spaceName;
     }

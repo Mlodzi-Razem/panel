@@ -24,10 +24,6 @@ export type FieldDef = {
     kind: FieldKind;
     autoComplete?: string;
     required?: boolean;
-    /**
-     * Changed only by a membership act (statute art. 9, 11, 12), never by a plain edit; the panel API answers 409
-     * MEMBERSHIP_ACT_REQUIRED. Such fields are not rendered as inputs and are left out of payloads.
-     */
     readOnly?: boolean;
 };
 

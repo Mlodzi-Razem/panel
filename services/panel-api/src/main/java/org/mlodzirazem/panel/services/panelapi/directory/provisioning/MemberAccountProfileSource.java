@@ -26,10 +26,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-/**
- * The profile of a member for the worker: member number, preferred names, domain address and the primary district,
- * read when a task executes. A member without a numeric member number has no profile (it cannot be provisioned).
- */
 @Component
 @RequiredArgsConstructor
 class MemberAccountProfileSource implements AccountProfileSource {

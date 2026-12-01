@@ -35,11 +35,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/**
- * The Panel's copy of the messages of a binding. Filled on every live read, by the history import and by the
- * PANEL_NATIVE provider; the community view is always read from here. Rows are upserted by (binding, message name);
- * the author member of a row is only ever set when the Panel itself created the message.
- */
 @Component
 @RequiredArgsConstructor
 @Transactional
@@ -47,7 +42,6 @@ public class ChatArchive {
     public static final String ANONYMOUS_LABEL = "—";
     private static final Pattern TRAILING_SIGNATURE = Pattern.compile("\\n*— [^\\n]{1,60}\\s*$");
 
-    /** A thread rebuilt from the archive plus the Panel member who started it (null when unknown or anonymised). */
     public record Archived(ChatThread thread, @Nullable Long authorMemberId) {
     }
 
@@ -99,7 +93,6 @@ public class ChatArchive {
         return messages.save(row);
     }
 
-    /** A message written by the PANEL_NATIVE provider; returns the new thread (or the thread of the reply). */
     public ChatThread appendNative(TChatBinding binding, @Nullable String threadName, String text, long authorMemberId) {
         String thread = threadName != null ? threadName : "native/" + binding.getId() + "/threads/" + UUID.randomUUID();
         String name = "native/" + binding.getId() + "/messages/" + UUID.randomUUID();
@@ -137,7 +130,6 @@ public class ChatArchive {
         return messages.findThread(binding.getId(), threadName).stream().anyMatch(m -> m.getDeletedAt() == null && m.isThreadStart());
     }
 
-    /** Removes the author from the messages of an anonymised member: id, label and the signature line of the text. */
     public int anonymizeMember(long memberId) {
         List<TChatMessage> own = messages.findByAuthorMemberId(memberId);
 

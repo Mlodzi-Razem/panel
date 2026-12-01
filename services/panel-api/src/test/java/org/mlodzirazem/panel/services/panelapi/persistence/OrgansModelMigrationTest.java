@@ -32,11 +32,6 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The statute 2026 model migration (decision D12) on a database that already holds data: the way it runs on
- * stage. It needs its own container, because the Spring tests always migrate an empty database to the latest
- * version in one go.
- */
 class OrgansModelMigrationTest {
     private static final String BEFORE = "0.0.11.01";
     private static final String GUARD_MESSAGE = "cannot remove the 2024 organs and functions";
@@ -88,7 +83,6 @@ class OrgansModelMigrationTest {
 
         flyway(null).migrate();
 
-        // The ZK IT proxy mandate (the one live on stage) is untouched, like every other surviving mandate.
         assertThat(count("SELECT COUNT(*) FROM body_memberships")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM body_memberships bm JOIN bodies b ON b.id = bm.body_id "
             + "WHERE b.code = 'national-it-proxy'")).isEqualTo(1);
@@ -117,7 +111,6 @@ class OrgansModelMigrationTest {
 
     @Test
     void abortsWhenOnlyAClosedHistoricalMandateIsLeft() {
-        // History is never removed or rewritten: an ended mandate blocks the migration like an open one.
         mandate(member(), "national-board", "NATIONAL_BOARD", "VICE_CHAIR");
         jdbc.update("UPDATE body_memberships SET valid_to = DATE '2026-02-01'");
 
@@ -127,7 +120,6 @@ class OrgansModelMigrationTest {
 
     @Test
     void abortsWhenAnotherBodyHangsUnderADistrictTreasurerOrgan() {
-        // Any reference counts, not only mandates: here a subordinate body (the guard walks every foreign key).
         jdbc.update("INSERT INTO bodies (body_template_id, parent_body_id, name, code) "
             + "SELECT t.id, p.id, 'Test circle', 'test-circle' FROM body_templates t, bodies p "
             + "WHERE t.kind = 'LOCAL_CIRCLE' AND p.code = 'district-opolskie-treasurer'");
@@ -140,7 +132,6 @@ class OrgansModelMigrationTest {
             .isInstanceOf(FlywayException.class)
             .hasMessageContaining(GUARD_MESSAGE);
 
-        // One transaction: a refused migration leaves the 2024 model exactly as it was.
         assertThat(count("SELECT COUNT(*) FROM bodies WHERE code LIKE 'district-%-treasurer'")).isEqualTo(17);
         assertThat(count("SELECT COUNT(*) FROM bodies WHERE code = 'national-council'")).isZero();
         assertThat(types("NATIONAL_BOARD")).contains("VICE_CHAIR");

@@ -1,14 +1,3 @@
-{{- /* Issuer for the panel TLS certificate.
-       panel.gateway.tls.issuer selects the mechanism:
-
-       "origin-ca"  - Cloudflare Origin CA (origin-ca-issuer controller,
-                      API token in panel-cloudflare-api-token). Upstream
-                      default; the zone is proxied by Cloudflare.
-       "letsencrypt" - cert-manager ACME ClusterIssuer; the HTTP-01 challenge
-                      is solved through the extra port-80 listener that
-                      panel.gateway.yaml attaches to the panel Gateway.
-                      Needs cert-manager >= 1.16 with Gateway API support.
-*/ -}}
 {{- if and .Values.panel.gateway.install (eq (default "origin-ca" (dig "tls" "issuer" "" .Values.panel.gateway)) "origin-ca") -}}
 apiVersion: cert-manager.k8s.cloudflare.com/v1
 kind: OriginIssuer
@@ -40,10 +29,6 @@ spec:
       name: panel-le-acme-account-key
     solvers:
       - http01:
-          # cert-manager >= 1.18 Gateway API solver (experimental): cert-manager
-          # creates its own HTTPRoute attached to the parent Gateway below. The
-          # sectionName targets the HTTP:80 listener that panel.gateway.yaml
-          # attaches when tls.issuer is letsencrypt.
           gatewayHTTPRoute:
             parentRefs:
               - group: gateway.networking.k8s.io

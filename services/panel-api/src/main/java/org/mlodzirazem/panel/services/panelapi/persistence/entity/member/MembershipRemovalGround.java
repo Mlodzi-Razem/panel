@@ -16,7 +16,6 @@
  */
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.member;
 
-/** Grounds of ending membership (art. 11 ust. 1 pkt 1-6 statutu) plus revocation of honorary membership (art. 12). */
 public enum MembershipRemovalGround {
     DEATH,
     INCAPACITATION,

@@ -37,12 +37,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Bindings of Panel owners to Chat spaces, and what keeps them honest: connecting by the immutable space name,
- * marking a binding MISSING when the space is gone, reconnecting to another space, archiving, switching to the
- * Panel's own store and importing the history into the archive. All of it is for admins (BODIES_MANAGE); audit
- * payloads carry ids and field names only. A Chat outage never changes a binding's state.
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(noRollbackFor = ConflictException.class)
@@ -113,7 +107,6 @@ public class ChatBindingService {
         return view(binding);
     }
 
-    /** "Połącz z inną przestrzenią": a new space for the same owner; the archived history stays with the binding. */
     public BindingView reconnect(CommunityActor actor, long id, @Nullable String spaceName) {
         requireAdmin(actor);
         TChatBinding binding = require(id);
@@ -142,7 +135,6 @@ public class ChatBindingService {
         return view(binding);
     }
 
-    /** Leaves Google Chat: the binding keeps its archived history and continues in the Panel's own store. */
     public BindingView switchToNative(CommunityActor actor, long id) {
         requireAdmin(actor);
         TChatBinding binding = require(id);
@@ -156,7 +148,6 @@ public class ChatBindingService {
         return view(binding);
     }
 
-    /** Copies the whole history of the space into the archive (behind panel.community.history-import-enabled). */
     public int importHistory(CommunityActor actor, long id) {
         requireAdmin(actor);
 
@@ -203,7 +194,6 @@ public class ChatBindingService {
         return count;
     }
 
-    /** The live binding of the community chosen in the configuration ("Kawiarnia Centralna"), if any. */
     @Transactional(readOnly = true)
     public java.util.Optional<TChatBinding> kawiarnia() {
         return bindings.findLive(OWNER_COMMUNITY, properties.community(), "GENERAL");

@@ -17,13 +17,7 @@
 
 package org.mlodzirazem.panel.services.panelapi.bodies;
 
-/**
- * Removing one's own function (ending or voiding one's own mandate) takes two separate confirmations;
- * a request that carries fewer than both writes nothing.
- */
 public enum SelfRemovalConfirmation {
-    /** "I want to remove my own function." */
     SELF_REMOVAL,
-    /** The second, final confirmation, given after the consequences were shown. */
     SELF_REMOVAL_FINAL
 }

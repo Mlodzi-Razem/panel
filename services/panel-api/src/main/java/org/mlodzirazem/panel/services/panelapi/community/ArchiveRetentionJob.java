@@ -28,7 +28,6 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
-/** Nightly purge of archived messages older than panel.community.archive-retention-days (0 = keep without limit). */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -20,16 +20,9 @@ package org.mlodzirazem.panel.services.panelapi.finance.ksef;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Port to the National e-Invoice System. No implementation calls the real service yet: {@link DisabledKsefClient} is
- * the only one, and a real adapter replaces it by providing its own {@code KsefClient} bean once the owner has issued
- * credentials (see docs/adoc/features/ksef.adoc).
- */
 public interface KsefClient {
-    /** Purchase invoices (the association is the buyer) issued between the dates, both inclusive. */
     List<KsefInvoiceRef> listPurchaseInvoices(String buyerNip, LocalDate from, LocalDate to);
 
-    /** The FA(3) XML of one invoice. */
     String fetchInvoiceXml(String ksefNumber);
 
     KsefSessionStatus sessionStatus();

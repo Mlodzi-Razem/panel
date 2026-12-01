@@ -71,7 +71,6 @@ class DefaultOrganAdminService implements OrganAdminService {
     static final int MAX_NAME_LENGTH = 200;
     static final int MAX_NEW_FUNCTIONS = 20;
 
-    /** Permissions without which the panel could not be administered any more: the last holder is never removed. */
     private static final List<PermissionType> LOCKOUT_GUARDED = List.of(PermissionType.ORGANS_ADMIN,
         PermissionType.BODIES_MANAGE);
 
@@ -156,7 +155,6 @@ class DefaultOrganAdminService implements OrganAdminService {
                 sourceDefault);
 
             for (TBodyFunctionPermission cell : cells) {
-                // "okręg organu" has no meaning for a national organ: such cells are not copied
                 if (applicable(kind, cell.getScope()) && catalog.allows(cell.getPermission(), cell.getScope())) {
                     matrix.save(new TBodyFunctionPermission(created.getId(), cell.getPermission(), cell.getScope()));
                 }
@@ -435,8 +433,6 @@ class DefaultOrganAdminService implements OrganAdminService {
         return new MatrixPreview(!dryRun, List.copyOf(changes), affected);
     }
 
-    // ---------------------------------------------------------------------------------------------------------
-
     private long holders(PermissionType permission) {
         return memberships.countCurrentHoldersOf(PermissionScope.GLOBAL, permission, MemberStatus.REMOVED,
             BodyMembershipStatus.ACTIVE, today());
@@ -500,7 +496,6 @@ class DefaultOrganAdminService implements OrganAdminService {
         }
     }
 
-    /** District scope means "the district of the organ": national organs have none. */
     private static boolean applicable(TBodyTemplate kind, PermissionScope scope) {
         return !(scope == PermissionScope.LOCAL && kind.getScope() == BodyScope.GLOBAL);
     }

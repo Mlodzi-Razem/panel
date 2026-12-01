@@ -33,7 +33,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Plain unit tests: the startup validation (SEC-52) and the permission check of the token (SEC-2). */
 class ProvisioningConfigurationTest {
     private static final String GUID = "11111111-1111-1111-1111-111111111111";
     private static final EntraProperties ENTRA = new EntraProperties("t", "c", "s", null, null, null, null);

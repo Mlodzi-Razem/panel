@@ -36,14 +36,6 @@ import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.function.Supplier;
 
-/**
- * Server-side rendering of the declaration PDF, paper-faithful layout of the versioned template
- * "MR-deklaracja-2026.2" (owner decisions of 2026-11-22): no correspondence address block, the
- * under-16 parent block dropped, the fill date canonic and server-set, no miejscowość field; 2026.2
- * adds the information-duty acknowledgement line.
- * The supporting-membership variant is a template marker only (outside the workflow engine).
- * The RODO information duty lives in the footer of the rendered document.
- */
 @Component
 class OpenPdfDeclarationRenderer implements DeclarationPdfRenderer {
     private static final int FONT_BODY = 10;
@@ -136,10 +128,6 @@ class OpenPdfDeclarationRenderer implements DeclarationPdfRenderer {
         }
     }
 
-    /**
-     * The information duty of the Zgoda document (admin, IOD, processors) in the footer — the
-     * full duty text is shown on the form landing page; the PDF keeps the canonical clause.
-     */
     private void addRodoFooter(Document document, Font small, Font body) throws DocumentException {
         document.add(emptyLine(body));
         Paragraph rule = new Paragraph(

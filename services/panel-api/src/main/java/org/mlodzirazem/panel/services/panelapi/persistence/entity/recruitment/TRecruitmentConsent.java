@@ -38,11 +38,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 
 import java.time.ZonedDateTime;
 
-/**
- * A consent given with the declaration (Zgoda form, the 16+ block of the 2026 template).
- * The under-16 parent branch was dropped per the owner's decision; withdrawn_at is reserved
- * for the future image-consent withdrawal flow.
- */
 @Getter
 @Setter
 @Entity
@@ -66,7 +61,6 @@ public class TRecruitmentConsent extends TBaseEntity {
     @Column(name = "consent_kind", nullable = false, columnDefinition = "recruitment_consent_kind")
     private RecruitmentConsentKind consentKind;
 
-    /** self for the 2026 template (no parent flow); parent is reserved. */
     @Column(name = "granted_by", nullable = false)
     private String grantedBy;
 

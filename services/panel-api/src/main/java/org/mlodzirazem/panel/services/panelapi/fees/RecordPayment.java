@@ -23,9 +23,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.PaymentSou
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * @param bankTransactionId only for {@link PaymentSource#BANK}; a bank transaction may be split over several payments
- */
 public record RecordPayment(
     long memberId,
     BigDecimal amount,

@@ -17,9 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.mail;
 
-/**
- * Outcome of one mail delivery attempt, as stored in {@code mail_deliveries.status}.
- */
 public enum MailDeliveryStatus {
     SENT,
     FAILED,

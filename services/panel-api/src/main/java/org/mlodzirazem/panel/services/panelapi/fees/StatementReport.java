@@ -22,11 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * @param importId        set only when the statement was saved
- * @param alreadyImported the very same file was imported before (a preview reports everything as duplicates then)
- * @param format          CAMT_053 or MT940
- */
 public record StatementReport(
     @Nullable Long importId,
     String fileName,

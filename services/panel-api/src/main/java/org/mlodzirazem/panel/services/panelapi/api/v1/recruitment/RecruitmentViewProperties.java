@@ -21,11 +21,9 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** {@code panel.api.recruitment.views.*}: thresholds of the predefined list views. */
 @Getter
 @Setter
 @ConfigurationProperties("panel.api.recruitment.views")
 public class RecruitmentViewProperties {
-    /** A case waiting for the declaration longer than this many days counts as "probably no declaration". */
     private int awaitingDeclarationDays = 21;
 }

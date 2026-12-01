@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** The urgent notice (the newest live announcement still urgent today, or none) and the live announcements. */
 public record AnnouncementFeed(@Nullable Announcement urgent, List<Announcement> items) {
     public AnnouncementFeed {
         items = List.copyOf(items);

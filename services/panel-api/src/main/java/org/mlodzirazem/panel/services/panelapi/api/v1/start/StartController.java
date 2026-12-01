@@ -47,10 +47,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Data of the start page that no other endpoint has: quick links, organ announcements and the calendar. Everything is
- * for members only (the caller must be linked to a member); publishing needs a mandate in the organ or BODIES_MANAGE.
- */
 @RestController
 @RequestMapping("/start")
 @RequiredArgsConstructor

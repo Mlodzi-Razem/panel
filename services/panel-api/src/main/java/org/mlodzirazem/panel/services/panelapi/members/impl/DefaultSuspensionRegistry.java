@@ -30,7 +30,6 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 class DefaultSuspensionRegistry implements SuspensionRegistry {
-    /** LEAST ignores NULLs: the earlier of the end and the lift date, NULL while neither is set. */
     private static final String COMPETENCE_SUSPENDED = """
         SELECT suspended_user_id FROM suspensions
         WHERE status = 'ACTIVE'

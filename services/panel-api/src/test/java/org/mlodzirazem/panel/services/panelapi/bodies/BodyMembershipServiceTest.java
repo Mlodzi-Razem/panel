@@ -191,7 +191,6 @@ class BodyMembershipServiceTest extends DomainTestSupport {
 
         assertThat(check.conflicts()).isEmpty();
         assertThat(check.needsConfirmation()).isTrue();
-        // two members in the district: a second person on the board is also more than art. 43 allows
         assertThat(check.warnings()).extracting(FunctionWarning::code).containsExactlyInAnyOrder(
             FunctionWarning.Code.SINGLE_PERSON_EXEMPTION_LOST,
             FunctionWarning.Code.DISTRICT_BOARD_SIZE_EXCEEDS_STATUTE);
@@ -208,16 +207,11 @@ class BodyMembershipServiceTest extends DomainTestSupport {
         grant(coordinator, board("lubuskie"), "COORDINATOR", today.minusMonths(3), null);
         TMember joiner = newMember("Ewa", "Joiner", "lubuskie");
 
-        // only the art. 43 size warning: nobody on this board holds a function an exemption covers
         assertThat(service.check(assign(joiner, board("lubuskie"), "MEMBER", today, null)).warnings())
             .extracting(FunctionWarning::code)
             .containsExactly(FunctionWarning.Code.DISTRICT_BOARD_SIZE_EXCEEDS_STATUTE);
     }
 
-    /**
-     * H1 diagnosis (art. 18 ust. 1 pkt 6): a backdated assignment overlapping an ENDED incompatible mandate
-     * must be reported, not only overlaps with mandates that are open today.
-     */
     @Test
     void backdatedAssignmentIsCheckedAgainstAnEndedIncompatibleMandate() {
         TMember member = newMember("Dora", "Wsteczna", "mazowieckie");
@@ -273,7 +267,6 @@ class BodyMembershipServiceTest extends DomainTestSupport {
         assertThatThrownBy(() -> service.assign(third)).isInstanceOf(ConfirmationRequiredException.class);
         assertThat(membershipCount(member)).isEqualTo(2);
 
-        // confirming only one of the two warnings is not enough
         assertThatThrownBy(() -> service.assign(third.withConfirmedWarnings(Set.of(FunctionWarning.Code.TERM_LIMIT_EXCEEDED))))
             .isInstanceOf(ConfirmationRequiredException.class);
 
@@ -465,7 +458,6 @@ class BodyMembershipServiceTest extends DomainTestSupport {
 
         TBodyMembership voided = service.voidMembership(membership.getId(), "  wpis omyłkowy  ", null);
 
-        // Void is not end: the mandate never closed, it simply never existed.
         assertThat(voided.getValidTo()).isNull();
         assertThat(voided.isVoided()).isTrue();
         assertThat(voided.getVoidReason()).isEqualTo("wpis omyłkowy");
@@ -480,7 +472,6 @@ class BodyMembershipServiceTest extends DomainTestSupport {
             assertThat(e.change()).isEqualTo(BodyMembershipChanged.Change.VOIDED);
             assertThat(e.bodyMembershipId()).isEqualTo(membership.getId());
         });
-        // Unlike an ended mandate, a voided one disappears from the function history too.
         assertThat(service.historyOf(member.getId())).isEmpty();
         assertThat(service.activeOf(member.getId())).isEmpty();
 
@@ -544,7 +535,6 @@ class BodyMembershipServiceTest extends DomainTestSupport {
             .isInstanceOf(ConflictException.class)
             .hasMessageContaining("one organ of a kind");
 
-        // Unlimited kinds stay unlimited — this is also what the stage hygiene (D11) relies on.
         assertThat(bodyService.create(new NewBody(template(BodyKind.TEAM).getId(), "Zespół jeden", null, null,
             "test-team-one")).getId()).isNotNull();
         assertThat(bodyService.create(new NewBody(template(BodyKind.TEAM).getId(), "Zespół dwa", null, null,

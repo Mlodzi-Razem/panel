@@ -47,11 +47,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 
-/**
- * Test fixture signer: a self-signed certificate with the serialNumber RDN (the mObywatel-style
- * subject attribute the validator's PESEL-match policy reads) and a PAdES-B-Baseline signature,
- * exactly the shape the DSS validator accepts. Synthetic credentials only.
- */
 public final class PadesSignatures {
     private PadesSignatures() {
     }
@@ -88,7 +83,6 @@ public final class PadesSignatures {
     public static byte[] sign(byte[] pdf, byte[] p12, char[] password) throws Exception {
         try (Pkcs12SignatureToken token = new Pkcs12SignatureToken(p12,
             new KeyStore.PasswordProtection(password))) {
-
             DSSPrivateKeyEntry keyEntry = token.getKeys().getFirst();
             CertificateToken certificate = keyEntry.getCertificate();
 

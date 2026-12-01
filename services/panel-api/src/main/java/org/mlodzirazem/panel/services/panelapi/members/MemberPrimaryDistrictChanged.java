@@ -17,9 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.members;
 
-/**
- * Published (in the changing transaction; listen after commit) when a member's primary district is set or moved, so
- * that what follows from the district (the office in the Google directory) can be brought in step.
- */
 public record MemberPrimaryDistrictChanged(long memberId) {
 }

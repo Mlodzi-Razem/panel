@@ -32,10 +32,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
 
-/**
- * Signed "this form was opened at" stamps. The key lives only in this instance (the API runs as one replica): after
- * a restart an open form is refused as expired and the page asks the candidate to send it again.
- */
 @Component
 class IntakeFormTokens {
     private static final String ALGORITHM = "HmacSHA256";
@@ -55,7 +51,6 @@ class IntakeFormTokens {
         return issuedAt + "." + sign(issuedAt);
     }
 
-    /** How long ago the form was opened, or empty for a missing or forged token. */
     Optional<Duration> age(@Nullable String token) {
         if (token == null) {
             return Optional.empty();

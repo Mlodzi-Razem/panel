@@ -45,9 +45,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Holds (SEC-35, SEC-40, SEC-41), the permissions guard of the worker (SEC-2) and two workers on one database (SEC-32).
- */
 class ProvisioningHoldsAndConcurrencyTest extends EnabledProvisioningTest {
     @Autowired
     ProvisioningGate gate;
@@ -148,7 +145,6 @@ class ProvisioningHoldsAndConcurrencyTest extends EnabledProvisioningTest {
 
     @Test
     void aTokenWithATenantWidePermissionStopsTheWorkerBeforeAnyGraphCall() {
-        // a token of its own: the shared application token caches its JWT for an hour
         org.mlodzirazem.panel.services.panelapi.directory.api.GraphAppToken broad = new org.mlodzirazem.panel.services.panelapi.directory.api.GraphAppToken() {
             @Override
             public boolean configured() {

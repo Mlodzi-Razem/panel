@@ -41,10 +41,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The switch is off (the default), although Entra is configured and a fake Graph is listening: tasks are recorded, and not
- * one HTTP request is made, the token endpoint included (SEC-35).
- */
 @SpringBootTest(properties = {
     "panel.entra.tenant-id=tenant-dummy",
     "panel.entra.client-id=client-dummy",

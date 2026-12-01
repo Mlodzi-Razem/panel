@@ -52,12 +52,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Announcements of the organs (ZK, ZO, KR) shown on the start page. Everyone signed in reads them; a member
- * holding a current mandate in the organ publishes for it, and so does an admin (BODIES_MANAGE). Nothing is
- * edited or deleted: a mistaken or outdated announcement is withdrawn. The audit trail carries ids and field
- * names only.
- */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -77,7 +71,6 @@ public class AnnouncementService {
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
 
-    /** Organs the member may publish for: the organs of their current mandates; every organ for an admin. */
     @Transactional(readOnly = true)
     public List<AnnouncementBody> publishableBodies(long memberId, boolean admin) {
         Map<Long, AnnouncementBody> result = new LinkedHashMap<>();
@@ -154,7 +147,6 @@ public class AnnouncementService {
         return view(row, body.getName(), today);
     }
 
-    /** The author, a member with a current mandate in the same organ, or an admin withdraws; once only. */
     public void withdraw(long memberId, boolean admin, long announcementId) {
         TAnnouncement row = announcements.findById(announcementId)
             .orElseThrow(() -> new NotFoundException("Announcement", announcementId));

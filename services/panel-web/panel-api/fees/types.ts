@@ -56,7 +56,6 @@ export const adjustmentSchema = z.object({
     resolutionReference: nullable,
     revokedFrom: nullable,
     revoked: z.boolean(),
-    // sent by the API only to fee managers and to the member themself
     reasonCategory: z.enum(ADJUSTMENT_REASONS).nullish(),
     justification: nullable,
 });

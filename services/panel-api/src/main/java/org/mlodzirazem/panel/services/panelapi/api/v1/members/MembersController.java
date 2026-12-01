@@ -183,7 +183,6 @@ public class MembersController {
         TMember member = memberService.get(id);
         Map<MemberField, @Nullable Object> changes = parser.parse(request.fields());
 
-        // art. 10: a suspension is recorded as an entry with a resolution, never by changing the status
         if (changes.get(MemberField.STATUS) == MemberStatus.SUSPENDED && member.getStatus() != MemberStatus.SUSPENDED) {
             throw new RuleViolationException("USE_SUSPENSION_OPERATION",
                 "A suspension is recorded in the suspensions register, not by changing the status");

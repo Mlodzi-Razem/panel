@@ -32,9 +32,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.ZonedDateTime;
 
-/**
- * One row of the mail delivery log. Names only: the recipient's domain, never the address, subject or body.
- */
 @Getter
 @Setter
 @Entity

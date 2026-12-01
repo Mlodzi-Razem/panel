@@ -27,13 +27,11 @@ import org.springframework.stereotype.Component;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Reads the member's choices over the defaults of the categories. A missing row means the default. */
 @Component
 @RequiredArgsConstructor
 class NotificationPreferences {
     private final JdbcClient jdbc;
 
-    /** The effective mode per channel for one category. The panel channel of a mandatory category is always on. */
     Map<NotificationChannel, DeliveryMode> effective(long memberId, NotificationCategory category) {
         Map<NotificationChannel, DeliveryMode> modes = defaults(category);
 

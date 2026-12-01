@@ -32,10 +32,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 
-/**
- * Chooses the Chat and Calendar implementations from {@code panel.community.*}. A misconfigured {@code google} mode
- * (no space, calendar or key file) stops the startup with a clear message instead of failing on first use.
- */
 @Slf4j
 @Configuration
 @EnableConfigurationProperties(CommunityProperties.class)

@@ -30,12 +30,6 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
-/**
- * A mandate that was voided (status VOIDED, panel A3) never counts as a function: every query
- * that describes what a member or a body looks like — history, composition, permissions, statutory
- * checks — reads only live rows. The status is always a bound parameter: Hibernate 7 turns a
- * fully-qualified enum literal in the query text into a bogus SQL type name.
- */
 @Repository
 public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership, Long> {
     @Query("""
@@ -106,7 +100,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
         @Param("notStatus") BodyMembershipStatus notStatus
     );
 
-    /** Every mandate the body ever had, ended ones included: statutory limits also apply to past periods. */
     default List<TBodyMembership> findAllByBodyId(Long bodyId) {
         return findByBodyIdAndStatusNot(bodyId, BodyMembershipStatus.VOIDED);
     }
@@ -202,7 +195,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
         @Param("notStatus") BodyMembershipStatus notStatus
     );
 
-    /** Every live or ended (never voided) mandate in the district's bodies of one kind. */
     default List<TBodyMembership> findAllByParentBodyAndKind(Long parentId, BodyKind kind) {
         return findByParentBodyAndKindAndStatusNot(parentId, kind, BodyMembershipStatus.VOIDED);
     }
@@ -224,7 +216,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
         return countOtherMembersActiveOnAndStatus(bodyId, excludedMemberId, date, BodyMembershipStatus.ACTIVE);
     }
 
-    /** People (not mandates) who hold one of the functions today. Status is a bound parameter, see the class note. */
     @Query("""
         select count(distinct m.id) from TBodyMembership bm
           join bm.member m
@@ -241,7 +232,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
         @Param("today") LocalDate today
     );
 
-    /** People who hold, today, a function that gives the permission in the scope. */
     @Query("""
         select count(distinct m.id) from TBodyMembership bm
           join bm.member m
@@ -260,7 +250,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
         @Param("today") LocalDate today
     );
 
-    /** Mandates of a function that are current or planned (not ended). */
     @Query("""
         select count(bm) from TBodyMembership bm
         where bm.memberType.id = :functionId and bm.status = :membershipStatus
@@ -272,7 +261,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
         @Param("today") LocalDate today
     );
 
-    /** Mandates in the organs of a kind that are current or planned (not ended). */
     @Query("""
         select count(bm) from TBodyMembership bm
         where bm.body.bodyTemplate.id = :templateId and bm.status = :membershipStatus
@@ -332,10 +320,6 @@ public interface TBodyMembershipRepository extends JpaRepository<TBodyMembership
     @Query(value = "select 1 from (select pg_advisory_xact_lock(:key)) l", nativeQuery = true)
     int lockTransactionally(@Param("key") long key);
 
-    /**
-     * Open-ended mandates of a member (valid_to NULL, live status). A membership act refuses an honorary grant
-     * while any exist, instead of ending them silently.
-     */
     @Query("""
         select count(bm) from TBodyMembership bm
         where bm.member.id = :memberId

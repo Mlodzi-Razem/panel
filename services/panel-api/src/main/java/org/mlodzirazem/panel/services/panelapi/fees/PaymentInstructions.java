@@ -19,9 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.fees;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * How a member pays: the association account (null while not configured), the recipient and the transfer title with
- * the personal reference already filled in.
- */
 public record PaymentInstructions(String reference, @Nullable String accountIban, String recipientName, String title) {
 }

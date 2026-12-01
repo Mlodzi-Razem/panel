@@ -28,11 +28,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * Wires the Chat events endpoint, only when {@code panel.chat.events.enabled=true}. The endpoint has its own security
- * chain that lets the request through to the controller, which refuses everything without a token Google signed for this
- * app ({@link ChatEventVerifier}); the Panel's own service-token chain would turn Google's token down.
- */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(ChatEventsProperties.class)
 @ConditionalOnProperty(name = "panel.chat.events.enabled", havingValue = "true")

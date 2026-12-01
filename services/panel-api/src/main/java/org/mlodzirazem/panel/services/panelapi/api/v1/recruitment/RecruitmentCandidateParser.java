@@ -29,11 +29,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Binds the JSON candidate object of a create/update request into the
- * {@link RecruitmentCandidateField} map, following {@code MemberFieldParser}: unknown keys and
- * wrong value types are rejected, JSON null and blank text clear the field.
- */
 @Component
 public class RecruitmentCandidateParser {
     public Map<RecruitmentCandidateField, @Nullable Object> parse(@Nullable Map<String, JsonNode> raw) {

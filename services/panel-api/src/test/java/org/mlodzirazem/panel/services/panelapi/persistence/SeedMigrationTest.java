@@ -51,7 +51,6 @@ class SeedMigrationTest extends DomainTestSupport {
 
     @Test
     void districtTreasurersAreFunctionsOfTheDistrictBoardNotOrgansOfTheirOwn() {
-        // Statute 2026, art. 43 ust. 3 + decision D12: the 2024 model's 17 separate treasurer organs are gone.
         assertThat(count("SELECT COUNT(*) FROM bodies WHERE code LIKE 'district-%-treasurer'")).isZero();
         assertThat(count("SELECT COUNT(*) FROM body_templates WHERE name = 'Osoba Skarbnicza Okręgu'")).isZero();
         assertThat(jdbc.queryForList("SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
@@ -73,8 +72,6 @@ class SeedMigrationTest extends DomainTestSupport {
             .containsExactlyInAnyOrder("GENERAL_ASSEMBLY", "NATIONAL_BOARD", "NATIONAL_COUNCIL", "PEER_COURT",
                 "AUDIT_COMMISSION", "ELECTORAL_COMMISSION", "PRESS_SPOKESPERSON", "NATIONAL_IT_PROXY", "TEAM",
                 "DISTRICT", "DISTRICT_ASSEMBLY", "DISTRICT_BOARD", "DISTRICT_COMMISSIONER", "LOCAL_CIRCLE");
-        // Art. 44 ust. 3: at most 186 days, once. Six calendar months (181-184 days) without extensions keep the
-        // limit enforced inside the statute; the 2024 "3 months, 2 extensions" (about 275 days) is gone (D12).
         assertThat(jdbc.queryForObject("SELECT max_term_months FROM body_templates WHERE kind = 'DISTRICT_COMMISSIONER'",
             Integer.class)).isEqualTo(6);
         assertThat(jdbc.queryForObject("SELECT max_extensions FROM body_templates WHERE kind = 'DISTRICT_COMMISSIONER'",
@@ -85,14 +82,11 @@ class SeedMigrationTest extends DomainTestSupport {
 
     @Test
     void seedsMemberTypesOfTheSpec() {
-        // Art. 22 ust. 1: two co-chairs, a secretary, a treasurer and three members; no vice-chair (D12).
         assertThat(memberTypes("NATIONAL_BOARD")).containsExactlyInAnyOrder("CO_CHAIR", "SECRETARY", "TREASURER",
             "MEMBER");
-        // Art. 24: the seats that follow from another organ and the five-person Presidium.
         assertThat(memberTypes("NATIONAL_COUNCIL")).containsExactlyInAnyOrder("ZO_REPRESENTATIVE", "ZK_MEMBER",
             "AFFILIATE_REPRESENTATIVE", "PRESIDIUM_CO_CHAIR", "PRESIDIUM_MEMBER");
         assertThat(memberTypes("PEER_COURT")).containsExactlyInAnyOrder("CHAIR", "VICE_CHAIR", "SECRETARY", "MEMBER");
-        // Art. 43 ust. 2-3: coordinator, treasurer (both chosen by the ZO from its members) and plain members.
         assertThat(memberTypes("DISTRICT_BOARD")).containsExactlyInAnyOrder("COORDINATOR", "TREASURER", "MEMBER");
         assertThat(memberTypes("DISTRICT_COMMISSIONER")).containsExactly("COMMISSIONER");
         assertThat(memberTypes("GENERAL_ASSEMBLY")).containsExactly("DELEGATE");
@@ -109,8 +103,6 @@ class SeedMigrationTest extends DomainTestSupport {
         assertThat(permissions("District board")).containsExactlyInAnyOrder("CONTACT_PERSONAL_DATA_READ",
             "CONTACT_PERSONAL_DATA_MANAGE", "FORMAL_PERSONAL_DATA_READ", "FORMAL_PERSONAL_DATA_MANAGE",
             "RECRUITMENT_READ", "RECRUITMENT_MANAGE", "FEES_READ", "SUSPENSIONS_READ", "SUSPENSIONS_MANAGE");
-        // Art. 43 ust. 3: the treasurer is a ZO member, so never less than "District board" (owner decision).
-        // G-10: suspensions are the board's competence, not the treasurer's (the treasurer does not suspend).
         assertThat(permissions("District treasurer"))
             .containsAll(permissions("District board").stream().filter(p -> !p.startsWith("SUSPENSIONS_")).toList())
             .contains("FEES_READ")
@@ -167,8 +159,6 @@ class SeedMigrationTest extends DomainTestSupport {
             + "ON t.id = b.body_template_id WHERE b.code = 'national-council'", String.class)).isEqualTo("GLOBAL");
         assertThat(jdbc.queryForObject("SELECT seeded FROM bodies WHERE code = 'national-council'", Boolean.class))
             .isTrue();
-        // Owner decision: in the panel the RK is informational only. Every function it has, present or future,
-        // sits in the BODY group "No permissions", and that group grants nothing.
         assertThat(jdbc.queryForList("SELECT DISTINCT g.scope::text || '/' || g.name FROM body_template_member_types mt "
             + "JOIN body_templates t ON t.id = mt.body_template_id "
             + "JOIN permission_group g ON g.id = mt.permission_group_id WHERE t.kind = 'NATIONAL_COUNCIL'",
@@ -180,9 +170,6 @@ class SeedMigrationTest extends DomainTestSupport {
 
     @Test
     void seedsIncompatibilitiesOfArticle21() {
-        // Art. 18 ust. 1 pkt 6: ZK, KSK, KKR, KKW, ZO — 10 pairs. The RK is outside that group (pkt 7 is a rule
-        // inside the RK), so the new organ adds no pair. G-2: only the three KSK/KKR/KKW x ZO pairs keep the
-        // single-member exemption; ZK x ZO has none.
         assertThat(count("SELECT COUNT(*) FROM body_template_incompatibilities")).isEqualTo(10);
         assertThat(count("SELECT COUNT(*) FROM body_template_incompatibilities i JOIN body_templates a "
             + "ON a.id IN (i.body_template_id, i.other_body_template_id) WHERE a.kind = 'NATIONAL_COUNCIL'")).isZero();

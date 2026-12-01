@@ -22,17 +22,8 @@ import org.mlodzirazem.panel.services.panelapi.directory.beans.impl.DirectoryImp
 
 import java.util.List;
 
-/**
- * Created to provide some compile-time safety for <code>injectService</code> methods.
- * <p>
- * It is sealed to prevent The drawback is that it forbids us from using child packages.
- *
- * @see DirectoryImplementation
- * @see DirectoryImplementationComplianceValidator
- */
 public sealed interface DirectoryInjectableComponent
     permits DirectoryUserProfileFetcher {
-
     @SuppressWarnings("unchecked")
     static List<Class<? extends DirectoryInjectableComponent>> permittedSubclasses() {
         return List.of((Class<? extends DirectoryInjectableComponent>[]) DirectoryInjectableComponent.class.getPermittedSubclasses());

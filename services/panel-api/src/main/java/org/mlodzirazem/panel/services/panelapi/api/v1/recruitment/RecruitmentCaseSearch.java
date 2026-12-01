@@ -34,10 +34,6 @@ import java.util.Map;
 import java.util.EnumMap;
 import java.util.Set;
 
-/**
- * Paged case listing for the intake board, following the idiom of {@code MemberSearch}:
- * a small scope record plus explicit WHERE fragments, so district permissions stay in SQL.
- */
 @Component
 @RequiredArgsConstructor
 @org.springframework.boot.context.properties.EnableConfigurationProperties(RecruitmentViewProperties.class)
@@ -45,7 +41,6 @@ class RecruitmentCaseSearch {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final RecruitmentViewProperties viewProperties;
-    /** Single source of the retention period of rejected cases, shared with the anonymisation job (C1). */
     private final RetentionProperties retention;
 
     record Scope(boolean global, Set<Long> readDistricts) {
@@ -63,7 +58,6 @@ class RecruitmentCaseSearch {
         Filter(@Nullable Long district, @Nullable RecruitmentCaseStatus status, @Nullable Boolean open) {
             this(district, status, open, null);
         }
-
     }
 
     record Result(List<Long> ids, long total) {
@@ -114,7 +108,6 @@ class RecruitmentCaseSearch {
         return new Result(ids, total);
     }
 
-    /** Case count per predefined view within the caller's scope (and the optional district). */
     Map<RecruitmentCaseView, Long> viewCounts(Scope scope, @Nullable Long district) {
         Map<RecruitmentCaseView, Long> counts = new EnumMap<>(RecruitmentCaseView.class);
 
@@ -125,7 +118,6 @@ class RecruitmentCaseSearch {
         return counts;
     }
 
-    /** SQL condition of one view; the cutoffs come from the single Clock bean. */
     private String viewCondition(RecruitmentCaseView view, Map<String, Object> params) {
         Instant now = clock.instant();
 
@@ -142,7 +134,6 @@ class RecruitmentCaseSearch {
             case RECOMMENDED -> "c.status = 'ZO_RECOMMENDED'";
             case ZK_VOTING -> "c.status = 'ZK_VOTING'";
             case TO_DELETE -> {
-                // same day arithmetic as RecruitmentRetention.runAt: closed_at + days <= today (clock zone)
                 params.put("toDeleteBefore", LocalDate.ofInstant(now, clock.getZone())
                     .minusDays(retention.getRejectedCaseDays()));
                 yield "c.status = 'REJECTED' AND c.anonymized_at IS NULL AND c.closed_at <= :toDeleteBefore";

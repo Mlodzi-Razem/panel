@@ -21,12 +21,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.Map;
 
-/**
- * Translates SQL 23505/23514 (unique/check violations) into domain errors by looking for the
- * concrete index/constraint name in the driver message — the same pattern the recruitment
- * module uses for its open-case e-mail index. Unmatched violations are rethrown untouched,
- * so nothing is silently swallowed.
- */
 public final class ConstraintConflicts {
     private ConstraintConflicts() {
     }

@@ -25,14 +25,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * The association's transfer title: {@code <number> SKŁADKA CZŁONKOWSKA STOWARZYSZENIE MŁODZI RAZEM}, where the
- * number is the six-digit member number, alone or as the Entra ID {@code <number>@mlodzirazem.org}.
- * <p>
- * There is no check digit, so the match is strict: the title has to start with the number, the phrase has to follow
- * it and nothing but the name of the association (possibly cut off by the bank) may come after. Case, Polish
- * diacritics, punctuation and spaces inserted by banks are ignored. Anything else is left to the treasurer.
- */
 final class TransferTitle {
     private static final String ASSOCIATION = "STOWARZYSZENIEMLODZIRAZEM";
     private static final Pattern TEMPLATE = Pattern.compile(
@@ -42,9 +34,6 @@ final class TransferTitle {
     private TransferTitle() {
     }
 
-    /**
-     * The member number of a title that follows the template, if it does.
-     */
     static Optional<String> templateNumber(String title) {
         Matcher matcher = TEMPLATE.matcher(compact(title));
 
@@ -53,9 +42,6 @@ final class TransferTitle {
             : Optional.empty();
     }
 
-    /**
-     * Every standalone six-digit group, whatever the rest of the title says.
-     */
     static Set<String> numbersNamed(String title) {
         Set<String> numbers = new LinkedHashSet<>();
         Matcher matcher = NUMBER.matcher(title);

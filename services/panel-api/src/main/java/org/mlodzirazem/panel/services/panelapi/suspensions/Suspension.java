@@ -22,10 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/**
- * One row of the append-only register. {@code end} is exclusive and never changes; {@code liftedOn} and the
- * appeal and void fields are written once.
- */
 public record Suspension(
     long id,
     long memberId,
@@ -54,7 +50,6 @@ public record Suspension(
         return SuspensionRules.state(this, today);
     }
 
-    /** The earlier of the end and the lift date; null while the suspension has neither. */
     public @Nullable LocalDate effectiveEnd() {
         return SuspensionRules.effectiveEnd(end, liftedOn);
     }

@@ -185,7 +185,6 @@ class FeesApiTest extends ApiTestSupport {
         assertThat(get(coordinator, "/fees/arrears?districtId=" + slaskie).status()).isEqualTo(403);
         assertThat(get(coordinator, "/fees/overview?districtId=" + mazowieckie).status()).isEqualTo(200);
 
-        // the only member with a due belongs to Mazowieckie
         assertThat(currentMonthMembers(coordinator)).isOne();
         assertThat(currentMonthMembers(otherCoordinator)).isZero();
         assertThat(currentMonthMembers(treasurer)).isOne();

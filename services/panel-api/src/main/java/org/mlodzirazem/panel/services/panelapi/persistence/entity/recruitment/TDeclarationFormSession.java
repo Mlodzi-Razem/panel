@@ -39,10 +39,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 
 import java.time.ZonedDateTime;
 
-/**
- * One magic-link session of the e-declaration form. Only the SHA-256 hash of the token is stored;
- * the plaintext exists once, in the link response visible to the case manager.
- */
 @Getter
 @Setter
 @Entity
@@ -78,9 +74,6 @@ public class TDeclarationFormSession extends TBaseEntity {
     @Column(name = "signed_at")
     private @Nullable ZonedDateTime signedAt;
 
-    /**
-     * Names of the submitted form fields (names-only GDPR rule — the values live on the case row).
-     */
     @ColumnTransformer(write = "?::jsonb")
     @Column(name = "submitted_fields", columnDefinition = "jsonb")
     private @Nullable String submittedFields;

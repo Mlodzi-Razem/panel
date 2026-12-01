@@ -41,11 +41,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
-/**
- * One recruitment case of an okręg: candidate to ordinary membership, from
- * the intake ("wpada zgłoszenie") until PRZYJĘTA or ODRZUCONA.
- * Candidate data stays here — never in members/member_emails before acceptance.
- */
 @Getter
 @Setter
 @Entity
@@ -82,32 +77,24 @@ public class TRecruitmentCase extends TBaseEntity {
     @Column(name = "candidate_birth_date")
     private @Nullable LocalDate candidateBirthDate;
 
-    /** Official name ("w dowodzie", paper form A.1/A.2) — carries over into members at PRZYJĘTA. */
     @Column(name = "candidate_formal_first_name")
     private @Nullable String candidateFormalFirstName;
 
     @Column(name = "candidate_formal_last_name")
     private @Nullable String candidateFormalLastName;
 
-    /** Preferred name (paper form A.3/A.4), optional. */
     @Column(name = "candidate_preferred_first_name")
     private @Nullable String candidatePreferredFirstName;
 
     @Column(name = "candidate_preferred_last_name")
     private @Nullable String candidatePreferredLastName;
 
-    /** Pronouns used by the candidate (paper form A.6), optional. */
     @Column(name = "candidate_pronouns")
     private @Nullable String candidatePronouns;
 
-    /** Candidate PESEL (paper form A.5), same idiom as members.formal_identifier; GDPR Art. 9. */
     @Column(name = "candidate_formal_identifier")
     private @Nullable String candidateFormalIdentifier;
 
-    /**
-     * Provisional trial-account number (97xxxx-99xxxx, dev/README §7.3), UPN/employeeId marker only;
-     * provisioning, PRZYJĘTA rename and REJECTED cleanup belong to M6. NULL until DEKLARACJA DOSZŁA.
-     */
     @Column(name = "trial_account_number")
     private @Nullable Long trialAccountNumber;
 
@@ -126,7 +113,6 @@ public class TRecruitmentCase extends TBaseEntity {
     @Column(name = "rejection_reason", columnDefinition = "recruitment_rejection_reason")
     private @Nullable RecruitmentRejectionReason rejectionReason;
 
-    /** Free text of the closing decision: required for {@code OTHER}, optional otherwise; wiped at anonymization. */
     @Column(name = "rejection_note")
     private @Nullable String rejectionNote;
 
@@ -180,7 +166,6 @@ public class TRecruitmentCase extends TBaseEntity {
     @Column(name = "anonymized_at")
     private @Nullable ZonedDateTime anonymizedAt;
 
-    /** Retention (M8): when the declaration artifacts of the rejected case were purged. */
     @Column(name = "artifacts_purged_at")
     private @Nullable ZonedDateTime artifactsPurgedAt;
 }

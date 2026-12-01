@@ -20,7 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.community;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** The kind of a community post, coded in the first line of the Chat message as {@code [Label]}. */
 public enum PostKind {
     DISCUSSION("Dyskusja"),
     QUESTION("Pytanie"),
@@ -42,7 +41,6 @@ public enum PostKind {
         return Arrays.stream(values()).filter(k -> k.label.equalsIgnoreCase(label)).findFirst();
     }
 
-    /** Kinds a member may start from the Panel (announcements are posted by moderators in Chat). */
     public boolean composable() {
         return this != ANNOUNCEMENT;
     }

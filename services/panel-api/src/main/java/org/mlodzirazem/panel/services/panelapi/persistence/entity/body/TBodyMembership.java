@@ -67,35 +67,17 @@ public class TBodyMembership extends TBaseEntity {
     @Column(name = "valid_to")
     private @Nullable LocalDate validTo;
 
-    /**
-     * The appointing resolution; name only — never its contents. Written once: ending a mandate keeps its
-     * own resolution in {@link TBodyMembershipEnding} (rows ended before that table may hold it here).
-     */
     @Column(name = "decision_reference")
     private @Nullable String decisionReference;
 
-    /**
-     * Mandate status. VOIDED marks a mandate recorded by mistake ("wpis omyłkowy"): it stops
-     * counting as a function everywhere, but the row is never deleted — the history of the
-     * correction itself stays in the table and in the audit log.
-     */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "status", nullable = false)
     private BodyMembershipStatus status = BodyMembershipStatus.ACTIVE;
 
-    /**
-     * Why the mandate was voided; present only on VOIDED rows (enforced by the checks in the
-     * A3 migration). Free text written by a bodies manager — kept in this table, not in the audit
-     * log, whose payloads carry field names only.
-     */
     @Column(name = "void_reason")
     private @Nullable String voidReason;
 
-    /**
-     * Resolution that voids this mandate; present only on VOIDED rows. Kept apart from
-     * {@link #decisionReference}, which holds the appointing resolution and is never overwritten.
-     */
     @Column(name = "void_decision_reference")
     private @Nullable String voidDecisionReference;
 

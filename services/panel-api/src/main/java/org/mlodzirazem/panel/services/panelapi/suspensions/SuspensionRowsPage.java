@@ -19,6 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.suspensions;
 
 import java.util.List;
 
-/** One page of the register rows with the total count of the filtered set. */
 public record SuspensionRowsPage(List<SuspensionRow> items, long totalItems) {
 }

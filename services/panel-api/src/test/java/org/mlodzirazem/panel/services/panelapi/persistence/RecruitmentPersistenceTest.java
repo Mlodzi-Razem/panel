@@ -244,7 +244,6 @@ class RecruitmentPersistenceTest extends DomainTestSupport {
     void admissionBanPeriodIsBoundedTo365DaysAndReasonIsMandatory() {
         LocalDate from = LocalDate.of(2026, 1, 1);
 
-        // art. 9 ust. 5: "na okres maksymalnie 365 dni" — the 365th day still fits, the 366th does not
         TAdmissionBan maximal = new TAdmissionBan();
         maximal.setFormalIdentifier("29999954321");
         maximal.setDecisionSignature("ZK/BAN/81/26");
@@ -302,10 +301,6 @@ class RecruitmentPersistenceTest extends DomainTestSupport {
         return caseRepository.saveAndFlush(candidateCase);
     }
 
-    /**
-     * A case that reached the assessment stage: declaration recorded, statutory clock set,
-     * ZO recommendation entered with its resolution deadline.
-     */
     private TRecruitmentCase dressedCase(TRecruitmentCase candidateCase) {
         LocalDate received = LocalDate.now().minusDays(63);
         candidateCase.setStatus(RecruitmentCaseStatus.DECLARATION_RECEIVED);

@@ -26,7 +26,6 @@ import java.text.Normalizer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RecruitmentCandidateNamesTest {
-
     private static TRecruitmentCase caseWith(String intakeFirst, String intakeLast,
                                              String preferredFirst, String preferredLast,
                                              String formalFirst, String formalLast) {
@@ -88,7 +87,6 @@ class RecruitmentCandidateNamesTest {
 
     @Test
     void comparisonIgnoresCaseWhitespaceAndUnicodeForm() {
-        // "ą" as a precomposed character versus a base letter followed by a combining ogonek
         String precomposed = "Zażółć";
         String decomposed = Normalizer.normalize(precomposed, Normalizer.Form.NFD);
         RecruitmentCandidateNames.Comparison same = RecruitmentCandidateNames.compare(

@@ -25,6 +25,5 @@ import java.util.List;
 
 @Repository
 public interface TAdmissionBanRepository extends JpaRepository<TAdmissionBan, Long> {
-    /** Bans anchored to a formal identifier; activity range is filtered by the caller (art. 9 ust. 5). */
     List<TAdmissionBan> findAllByFormalIdentifier(String formalIdentifier);
 }

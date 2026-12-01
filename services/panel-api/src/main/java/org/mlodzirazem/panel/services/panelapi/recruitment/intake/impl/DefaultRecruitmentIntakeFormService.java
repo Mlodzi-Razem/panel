@@ -58,7 +58,6 @@ class DefaultRecruitmentIntakeFormService implements RecruitmentIntakeFormServic
     private static final int NAME_MAX = 100;
     private static final int EMAIL_MAX = 254;
     private static final LocalDate EARLIEST_BIRTH_DATE = LocalDate.of(1900, 1, 1);
-    /** Any constant works; it only has to be the same for every submission of every instance. */
     private static final long SUBMISSION_LOCK = 0x50414E454C494E54L;
 
     private final IntakeProperties properties;
@@ -94,7 +93,6 @@ class DefaultRecruitmentIntakeFormService implements RecruitmentIntakeFormServic
                 "The form is not accepting submissions", List.of());
         }
 
-        // a caught automated sender is told the same as everybody else
         if (!isBlank(submission.website())) {
             return;
         }
@@ -109,7 +107,6 @@ class DefaultRecruitmentIntakeFormService implements RecruitmentIntakeFormServic
 
         TRecruitmentIntake intake = validated(submission);
 
-        // one submission at a time: the limits and the "one waiting submission per e-mail" rule are then exact
         jdbc.query("SELECT pg_advisory_xact_lock(?)", rs -> { }, SUBMISSION_LOCK);
 
         Instant now = clock.instant();
@@ -121,7 +118,6 @@ class DefaultRecruitmentIntakeFormService implements RecruitmentIntakeFormServic
             throw busy();
         }
 
-        // from here on a repeat and a new submission differ only in what is stored, never in what is answered
         Long intakeId = null;
 
         if (!intakes.existsPendingByEmail(intake.getEmail())) {
@@ -194,7 +190,6 @@ class DefaultRecruitmentIntakeFormService implements RecruitmentIntakeFormServic
         return intake;
     }
 
-    /** Depends on the submitted date alone, so refusing it reveals nothing. Nothing is stored when refused. */
     private LocalDate admissibleBirthDate(String text) {
         LocalDate birthDate;
 

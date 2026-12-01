@@ -24,9 +24,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
-/**
- * @param allocated the part allocated to dues; the rest of a non-reversed payment is credit
- */
 public record Payment(
     long id,
     long memberId,

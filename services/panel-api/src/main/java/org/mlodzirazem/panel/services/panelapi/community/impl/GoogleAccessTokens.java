@@ -42,12 +42,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * OAuth access tokens for Google APIs from a service account key (JWT bearer grant, RFC 7523): signs a short JWT
- * with the key, exchanges it at the token endpoint and caches the token per scope set. With a delegated user the
- * token acts as that Workspace user (domain-wide delegation). The key file is read once at startup; its contents
- * are never logged.
- */
 final class GoogleAccessTokens {
     private static final String DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
     private static final long SKEW_SECONDS = 60;

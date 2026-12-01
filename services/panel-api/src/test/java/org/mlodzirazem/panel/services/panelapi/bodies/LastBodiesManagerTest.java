@@ -112,12 +112,8 @@ class LastBodiesManagerTest extends DomainTestSupport {
         TMember future = newMember("Fiona", "Future", "slaskie");
         grant(future, body("national-board"), "TREASURER", today.plusDays(10), null);
 
-        // The move to KSK is blocked by the statute first: an incompatible mandate is never
-        // silently closed anymore, so the check reports INCOMPATIBLE_MEMBERSHIP (not the guard).
         assertThat(service.check(toKsk(last)).violations()).extracting(FunctionViolation::code)
                                                            .containsExactly(FunctionViolation.Code.INCOMPATIBLE_MEMBERSHIP);
-        // The last-manager guard still ignores successors that are removed, not open-ended or
-        // not yet active — ending the last mandate stays refused and nothing is mutated.
         assertLastManagerRefusal(() -> service.end(lastSeat.getId(), null, null));
         assertThat(validTo(lastSeat)).isNull();
         assertThat(auditCount("bodies :: membership-end")).isZero();
@@ -211,15 +207,12 @@ class LastBodiesManagerTest extends DomainTestSupport {
 
         assertThat(service.check(toKsk(ksk, "CHAIR")).violations()).isEmpty();
 
-        // Nobody holds BODIES_MANAGE, so nothing blocks creating the first manager (bootstrap).
         TMember bootstrap = newMember("Borys", "Bootstrap", "slaskie");
         service.assign(new AssignMembership(bootstrap.getId(), body("national-board").getId(),
             memberType(BodyKind.NATIONAL_BOARD, "SECRETARY").getId(), today, null)
             .withConfirmedWarnings(Set.of(FunctionWarning.Code.FULL_LEGAL_CAPACITY_REQUIRED)));
         assertThat(membershipCount(bootstrap)).isEqualTo(1);
 
-        // Kasia holding an open KSK seat makes a cross-body ZK assignment a statutory violation
-        // (never auto-closed anymore) — but the guard itself does not add a LAST_BODIES_MANAGER.
         assertThat(service.check(new AssignMembership(ksk.getId(), body("national-board").getId(),
             memberType(BodyKind.NATIONAL_BOARD, "TREASURER").getId(), today, null)).violations())
             .extracting(FunctionViolation::code)

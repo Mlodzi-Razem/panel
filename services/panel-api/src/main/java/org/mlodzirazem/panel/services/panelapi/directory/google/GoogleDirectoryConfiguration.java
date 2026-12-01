@@ -30,14 +30,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 
-/**
- * The Google Directory beans exist only when {@code panel.google.directory.enabled=true}; without it the application
- * (and the stage) contains nothing of Google and needs none of its secrets.
- */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({GoogleDirectoryProperties.class, GoogleWorkloadIdentityProperties.class})
 public class GoogleDirectoryConfiguration {
-    /** Buildings API; needed only by the business-card sync, and added to the domain-wide delegation by the owner. */
     static final String BUILDINGS_SCOPE = "https://www.googleapis.com/auth/admin.directory.resource.calendar";
 
     @Bean
@@ -45,7 +40,6 @@ public class GoogleDirectoryConfiguration {
     GoogleDirectoryClient googleDirectoryClient(GoogleDirectoryProperties properties, GoogleJwtSigner signer, Clock clock) {
         RestClient restClient = restClient();
 
-        // Buildings need their own scope; a token of its own keeps users and groups working where the delegation lacks it.
         GoogleDirectoryProperties buildingsScope = new GoogleDirectoryProperties(properties.enabled(), properties.writeEnabled(),
             properties.workspaceDomain(), properties.customer(), properties.serviceAccountEmail(), properties.privateKey(),
             properties.delegatedAdmin(), properties.apiUrl(), properties.tokenUrl(), List.of(BUILDINGS_SCOPE));
@@ -54,10 +48,6 @@ public class GoogleDirectoryConfiguration {
             new GoogleAccessToken(buildingsScope, signer, restClient, clock), restClient);
     }
 
-    /**
-     * How the Panel service account signs: keyless through workload identity when
-     * {@code panel.google.workload-identity.enabled}, otherwise with {@code panel.google.directory.private-key}.
-     */
     @Bean
     GoogleJwtSigner googleJwtSigner(GoogleDirectoryProperties properties, GoogleWorkloadIdentityProperties workloadIdentity,
                                     Clock clock) {
@@ -66,10 +56,6 @@ public class GoogleDirectoryConfiguration {
             : new PrivateKeyJwtSigner(properties.privateKey());
     }
 
-    /**
-     * Always present (it holds no connection and contacts nothing until asked); {@code configured()} is false without a
-     * service account key or workload identity. Used by the mail module for the Gmail sender.
-     */
     @Bean
     GoogleDelegatedToken googleDelegatedToken(GoogleDirectoryProperties properties, GoogleJwtSigner signer, Clock clock) {
         return new GoogleDelegatedTokens(properties, signer, restClient(), clock);

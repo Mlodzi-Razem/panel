@@ -57,7 +57,6 @@ export const listStatementImports = (page: number) =>
 export const listTransactions = (status: TransactionStatus, page: number) =>
     apiCall({method: 'GET', path: '/fees/transactions', query: {status, page, size: 25}}, transactionPageSchema);
 
-/** The response of a write is not used: pages re-read what they show. */
 export const feeWrite = (path: string, body: object, method: 'POST' | 'PATCH' = 'POST') =>
     apiCall({method, path: `/fees${path}`, body}, z.unknown());
 

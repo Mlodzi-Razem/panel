@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
 
-/** A hint for the monthly review of the ZO (art. 42 ust. 2 pkt 8). Read only: it suspends nobody. */
 public record ArrearsCandidate(long memberId, @Nullable Long districtId, int months, @Nullable LocalDate since,
                                int overdueDues) {
 }

@@ -15,23 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/**
- * In-panel mock of the public declaration-form contract (M4a backend, see the page README).
- * Enabled with PANEL_RECRUITMENT_DECLARATION_MOCK=1 — never in production.
- *
- * The mock is a deterministic state machine keyed by the whole token: it keeps a process-lifetime
- * Map<String, Draft>, never logs token values, and mirrors the contract's error semantics:
- *
- *   GET  CREATED → FILLED (after a valid submit) → SIGNED (after an accepted upload)
- *   token containing "expired"   → TOKEN_EXPIRED (422 contract shape)
- *   token containing "closed"    → case closed (409, no body required)
- *   token containing "invalid"   → link unavailable (404)
- *   token containing "filled"    → a FILLED draft, so step 3 (PDF + upload) opens directly
- *   any other token              → a fresh CREATED draft with the seeded greeting "Anna K."
- *
- * A signed-PDF upload whose file name contains "invalid" yields SIGNATURE_INVALID, so both
- * upload outcomes can be exercised in the UI. All drafts are syntetic blank forms; no PII.
- */
 import {isValidPesel, peselBirthDate} from "@/util/pesel";
 import type {SubmissionValues} from "@/panel-api/recruitment/declarationForm";
 
@@ -68,7 +51,6 @@ export type MockCaseOutcome =
     | {kind: "expired"}
     | {kind: "closed"};
 
-/** Pre-flight token check shared by every endpoint: unavailable (404), expired (422) or closed (409). */
 export function mockCaseFor(token: string): MockCaseOutcome {
     if (token.includes("invalid")) {
         return {kind: "unavailable"};
@@ -94,8 +76,6 @@ export function mockSubmitForm(token: string, values: SubmissionValues): MockDra
     if (current.status !== "CREATED") {
         return {"error": "already-filled"};
     }
-    // The same FE checks the real backend will own (M4a): required fields, PESEL checksum,
-    // required confirmations. Age-derived checks (ADMISSION_AGE) belong to the backend.
     if (!values.formalFirstName.trim() || !values.formalLastName.trim()) {
         return {"error": "FIELD_REQUIRED:formalFirstName"};
     }
@@ -142,7 +122,6 @@ export function mockDeclarationPdf(token: string): Uint8Array | null {
     ]);
 }
 
-/** A minimal but structurally valid single-page PDF, assembled with correct xref offsets. */
 function minimalPdf(lines: readonly string[]): Uint8Array {
     const escape = (text: string) => text.replace(/([()\\])/g, "\\$1");
     const contentLines = lines.map((text, index) => `BT /F1 ${index === 0 ? 16 : 12} Tf 72 ${740 - index * 24} Td (${escape(text)}) Tj ET`);

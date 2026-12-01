@@ -23,26 +23,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * {@code panel.google.directory.*}: the Admin SDK Directory adapter for the association's Google Workspace. Off unless
- * {@link #enabled()}; nothing here is read when it is off, so a deployment without Google secrets starts as before.
- *
- * <p>Access is a service account with domain-wide delegation: the account signs a JWT (RS256) that names
- * {@link #delegatedAdmin()} as {@code sub}; the delegated admin should be a dedicated custom-role administrator, not a
- * super admin. The private key comes only from a Kubernetes Secret (env {@code PANEL_GOOGLE_SERVICE_ACCOUNT_KEY}) and
- * never appears in {@link #toString()} or logs.
- *
- * @param enabled        master switch: no token request and no Directory call without it
- * @param writeEnabled   additionally required for every write (user patch, alias, group member add/remove)
- * @param workspaceDomain the primary domain; addresses outside it are refused
- * @param customer       the Directory {@code customer} id, {@code my_customer} for the delegated admin's own account
- * @param serviceAccountEmail the service account's e-mail ({@code iss} of the assertion)
- * @param privateKey     the service account's private key, PKCS#8 PEM
- * @param delegatedAdmin the administrator the service account acts as
- * @param apiUrl         Admin SDK base URL
- * @param tokenUrl       OAuth token endpoint
- * @param scopes         requested scopes; the defaults cover users and groups, nothing wider
- */
 @ConfigurationProperties("panel.google.directory")
 public record GoogleDirectoryProperties(
     @DefaultValue("false") boolean enabled,
@@ -67,7 +47,6 @@ public record GoogleDirectoryProperties(
         delegatedAdmin = delegatedAdmin.strip();
     }
 
-    /** Service account, key and delegated admin are all present (the key-based setup; see GoogleWorkloadIdentityProperties). */
     public boolean configured() {
         return !serviceAccountEmail.isBlank() && !privateKey.isBlank() && !delegatedAdmin.isBlank();
     }

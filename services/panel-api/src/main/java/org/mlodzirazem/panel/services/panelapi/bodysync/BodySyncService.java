@@ -40,12 +40,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Keeps the Google groups of an organ in step with its mandates. The register stays the source of truth; this class
- * only projects it, records the outcome in {@code body_sync_status} (one overwritten row per organ) and retries with a
- * growing delay. Nothing here throws to a caller: a failure becomes a status. Everything sits behind the existing
- * flags of the directory: with them off the outcome is DISABLED and the report shows only what would be kept.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -78,7 +72,6 @@ public class BodySyncService {
             : port.mode() == Mode.DISABLED ? "DISABLED" : "PENDING", null, 0, null, null, null, null, null, null));
     }
 
-    /** Marks the organ as waiting for a synchronisation (the mandates changed). */
     public void markPending(long bodyId) {
         jdbc.sql("INSERT INTO body_sync_status (body_id, state, pending_since) VALUES (:id, 'PENDING', :now) "
                 + "ON CONFLICT (body_id) DO UPDATE SET state = 'PENDING', "
@@ -86,7 +79,6 @@ public class BodySyncService {
             .param("id", bodyId).param("now", Timestamp.from(clock.instant())).update();
     }
 
-    /** Synchronises the organ now and records the outcome. */
     public SyncStatus sync(long bodyId) {
         Instant now = clock.instant();
         List<String> groups = resources.groupAddresses(bodyId);
@@ -130,7 +122,6 @@ public class BodySyncService {
         return status(bodyId);
     }
 
-    /** The differences for the organ, computed now (this contacts Google when the directory is enabled). */
     public SyncReport report(long bodyId) {
         List<String> groups = resources.groupAddresses(bodyId);
         Plan plan = groups.isEmpty() ? new Plan(port.mode(), List.of()) : port.plan(groups);
@@ -145,7 +136,6 @@ public class BodySyncService {
         return new SyncReport(plan.mode(), compared, lines);
     }
 
-    /** The nightly full reconciliation: every organ that owns a group. */
     public void reconcileAll() {
         List<Long> ids = jdbc.sql("SELECT DISTINCT body_id FROM (SELECT id AS body_id FROM bodies "
                 + "WHERE email IS NOT NULL AND btrim(email) <> '' UNION SELECT body_id FROM body_linked_resources "
@@ -156,7 +146,6 @@ public class BodySyncService {
         }
     }
 
-    /** Retries what failed and is due, and what stayed pending for long. */
     public void retryDue() {
         List<Long> due = jdbc.sql("SELECT body_id FROM body_sync_status WHERE next_attempt_at IS NOT NULL AND next_attempt_at <= :now")
             .param("now", Timestamp.from(clock.instant())).query(Long.class).list();

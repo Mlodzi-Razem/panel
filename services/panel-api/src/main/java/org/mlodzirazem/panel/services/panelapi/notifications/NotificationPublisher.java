@@ -17,27 +17,8 @@
 
 package org.mlodzirazem.panel.services.panelapi.notifications;
 
-/**
- * The only way the rest of the Panel tells members about something. It joins the caller's transaction (the notification
- * commits or rolls back with the event) and never fails it for a delivery reason: the outward channels are sent after
- * commit, through the Spring Modulith event registry, and retried with a growing delay.
- */
 public interface NotificationPublisher {
-    /**
-     * Resolves the audience now, writes one notification per recipient (skipping those already told within the dedup
-     * period) and schedules the outward deliveries the recipients' preferences ask for.
-     *
-     * @return the number of notifications created
-     * @throws IllegalArgumentException when a parameter is not one the kind's template names, or is not plain
-     *                                  non-personal text
-     */
     int publish(NotificationRequest request);
 
-    /**
-     * Queues the event for the Chat space bound to the organ (nothing happens while the Chat channel is off), once per
-     * organ, kind and object per day.
-     *
-     * @return 1 when queued, 0 when the channel is off or the event was already queued today
-     */
     int postToOrganSpace(OrganPost post);
 }

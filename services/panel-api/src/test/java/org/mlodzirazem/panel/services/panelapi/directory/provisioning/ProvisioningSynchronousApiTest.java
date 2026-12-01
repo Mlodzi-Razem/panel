@@ -42,10 +42,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The synchronous methods: the Temporary Access Pass (the canary test of SEC-10), group checks and listings, and the
- * address availability.
- */
 @ExtendWith(OutputCaptureExtension.class)
 class ProvisioningSynchronousApiTest extends EnabledProvisioningTest {
     private static final String CANARY = "CANARY-TAP-7f3a9c";

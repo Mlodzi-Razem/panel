@@ -27,11 +27,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-/**
- * Tells directory provisioning who is calling and whether that member holds {@code DIRECTORY_USERS_MANAGE} or
- * {@code DIRECTORY_GROUPS_MANAGE} globally. Lives here because {@code members} already depends on the directory
- * module, not the other way round.
- */
 @Component
 @RequiredArgsConstructor
 class ProvisioningActorAdapter implements ProvisioningActorSource {

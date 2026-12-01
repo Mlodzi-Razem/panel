@@ -21,9 +21,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.support.ContextPropagatingTaskDecorator;
 
-/**
- * Make sure that span IDs are propagated in async tasks.
- */
 @Configuration
 public class ContextPropagationConfiguration {
     @Bean

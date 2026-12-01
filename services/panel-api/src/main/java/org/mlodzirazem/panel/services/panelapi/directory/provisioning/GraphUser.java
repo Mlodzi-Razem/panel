@@ -22,10 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.Set;
 
-/**
- * What the guard and the executor need to know about an Entra user; read by object id, never stored. Personal data
- * (the user principal name, the {@code employeeId}) lives only in memory for the duration of one task.
- */
 record GraphUser(
     String id,
     @Nullable String userPrincipalName,

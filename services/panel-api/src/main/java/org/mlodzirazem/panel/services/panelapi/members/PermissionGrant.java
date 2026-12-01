@@ -21,10 +21,6 @@ import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionScope;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
 
-/**
- * A permission granted by an active body membership. {@code targetId} is null for GLOBAL, the district body id
- * for LOCAL and the body id for BODY; {@code viaBodyId} is the body the member holds the function in.
- */
 public record PermissionGrant(
     PermissionType permission,
     PermissionScope scope,

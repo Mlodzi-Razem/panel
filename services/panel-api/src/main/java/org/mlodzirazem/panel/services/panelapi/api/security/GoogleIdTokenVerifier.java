@@ -38,16 +38,8 @@ import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * Verifies a Google ID token that panel-web forwards in the service token ({@code idt} claim): RS256 signature
- * against Google's JWKS (cached by the decoder), {@code iss}, {@code aud} = the Panel OAuth client, {@code exp}, the
- * hosted domain {@code hd} and the e-mail domain = the Workspace domain, {@code email_verified}, and {@code sub} equal
- * to the subject the service token carries. Failures yield empty and log the reason code only, never the token or its
- * claims.
- */
 @Slf4j
 public class GoogleIdTokenVerifier {
-    /** What a verified token vouches for. */
     public record Verified(String subject, String email, String hostedDomain) {
         @Override
         public String toString() {
@@ -58,7 +50,6 @@ public class GoogleIdTokenVerifier {
     private final JwtDecoder decoder;
     private final String workspaceDomain;
 
-    /** Production: Google's published signing keys. */
     public GoogleIdTokenVerifier(IdentityProperties.Google properties) {
         this(NimbusJwtDecoder.withJwkSetUri(properties.jwksUri())
                              .jwsAlgorithm(SignatureAlgorithm.RS256)
@@ -66,14 +57,12 @@ public class GoogleIdTokenVerifier {
             properties);
     }
 
-    /** For tests and alternative key sources: the decoder must already verify the signature. */
     public GoogleIdTokenVerifier(NimbusJwtDecoder decoder, IdentityProperties.Google properties) {
         this.decoder = configure(decoder, properties);
         this.workspaceDomain = properties.workspaceDomain();
     }
 
     private static NimbusJwtDecoder configure(NimbusJwtDecoder decoder, IdentityProperties.Google properties) {
-        // Google also issues the bare "accounts.google.com", which is not a URL: keep iss a plain string
         decoder.setClaimSetConverter(MappedJwtClaimSetConverter.withDefaults(
             Map.of(JwtClaimNames.ISS, value -> value == null ? null : value.toString())));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(List.of(
@@ -92,10 +81,6 @@ public class GoogleIdTokenVerifier {
             : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Invalid claim: " + name, null));
     }
 
-    /**
-     * @param idToken         the compact ID token
-     * @param expectedSubject the {@code sub} of the service token; the ID token must be of the same account
-     */
     public Optional<Verified> verify(@Nullable String idToken, String expectedSubject) {
         if (idToken == null || idToken.isBlank()) {
             return Optional.empty();

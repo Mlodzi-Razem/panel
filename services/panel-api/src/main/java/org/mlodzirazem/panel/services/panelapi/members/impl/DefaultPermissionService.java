@@ -70,7 +70,6 @@ class DefaultPermissionService implements PermissionService {
             return EffectivePermissions.none();
         }
 
-        // art. 10 ust. 3: while competences are suspended the function-based permissions are not exercised
         if (suspensions.competencesSuspended(memberId, LocalDate.now(clock))) {
             return EffectivePermissions.none();
         }
@@ -79,7 +78,6 @@ class DefaultPermissionService implements PermissionService {
 
         List<TBodyMembership> active = bodyMemberships.findActiveByMemberId(memberId, LocalDate.now(clock));
 
-        // what each function holds is the permission matrix (body_function_grants), one query for all of them
         Map<Long, List<TBodyFunctionPermission>> matrix = functionPermissions
             .findByMemberTypeIdIn(active.stream().map(m -> m.getMemberType().getId()).distinct().toList())
             .stream()
@@ -103,7 +101,6 @@ class DefaultPermissionService implements PermissionService {
                     }
                 }
             }
-
         }
 
         if (grants.isEmpty()) {

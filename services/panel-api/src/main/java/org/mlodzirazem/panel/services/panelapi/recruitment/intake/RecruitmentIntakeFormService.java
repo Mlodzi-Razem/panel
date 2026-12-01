@@ -19,12 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.recruitment.intake;
 
 import java.util.List;
 
-/** The anonymous side of the intake. */
 public interface RecruitmentIntakeFormService {
-    /**
-     * Version of the consent and privacy notice shown by panel-web. DRAFT until the national board and the data
-     * protection officer approve the text; change it together with the text.
-     */
     String CONSENT_VERSION = "intake-2026-11-draft-1";
 
     record District(long id, String name) {
@@ -35,11 +30,5 @@ public interface RecruitmentIntakeFormService {
 
     Form open();
 
-    /**
-     * Accepts a submission. Returning normally means only "received": a repeat of a waiting e-mail and a caught
-     * automated sender return the same way, and nothing about members, cases or bans is consulted.
-     *
-     * @throws IntakeFormException when the form is off, busy or the values are not acceptable
-     */
     void submit(IntakeSubmission submission);
 }

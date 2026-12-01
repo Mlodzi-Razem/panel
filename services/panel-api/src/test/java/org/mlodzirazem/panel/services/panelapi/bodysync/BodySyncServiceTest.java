@@ -148,11 +148,9 @@ class BodySyncServiceTest extends DomainTestSupport {
         assertThat(first.attempts()).isEqualTo(1);
         assertThat(first.nextAttemptAt()).isEqualTo(T0.plus(Duration.ofMinutes(1)));
 
-        // not yet due
         service(T0.plusSeconds(30)).retryDue();
         assertThat(port.applyCalls).isEqualTo(1);
 
-        // due: second attempt fails, the delay doubles
         service(T0.plus(Duration.ofMinutes(2))).retryDue();
         SyncStatus second = service(T0).status(bodyId);
         assertThat(port.applyCalls).isEqualTo(2);

@@ -23,7 +23,6 @@ import org.mlodzirazem.panel.services.panelapi.recruitment.intake.RecruitmentInt
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Daily retention of intake submissions (03:30 Europe/Warsaw). It also runs while the public form is off. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,7 +34,6 @@ class IntakeRetentionJob {
         try {
             queue.applyRetention();
         } catch (RuntimeException e) {
-            // only the type: a database message may quote row values
             log.error("recruitment intake retention failed: {}", e.getClass().getSimpleName());
         }
     }

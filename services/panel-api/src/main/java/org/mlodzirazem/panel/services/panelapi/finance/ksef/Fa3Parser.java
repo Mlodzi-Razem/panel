@@ -34,17 +34,6 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.regex.Pattern;
 
-/**
- * Reads an FA(3) structured invoice with the JDK parser only. Element names are matched by local name, so the
- * namespace of the schema version does not matter; DOCTYPE is refused (no XXE, no entity expansion).
- * <ul>
- * <li>number = {@code Fa/P_2}, issue date = {@code Fa/P_1}, currency = {@code Fa/KodWaluty};</li>
- * <li>seller = {@code Podmiot1}, buyer = {@code Podmiot2} (NIP from {@code DaneIdentyfikacyjne/NIP});</li>
- * <li>gross = {@code Fa/P_15}; net = sum of {@code P_13_1..P_13_11}; VAT = sum of {@code P_14_1..P_14_5}
- * (the {@code *W} fields are PLN conversions of a foreign-currency VAT and are not added);</li>
- * <li>{@code RodzajFaktury} KOR, KOR_ZAL, KOR_ROZ give a corrective invoice, anything else an invoice.</li>
- * </ul>
- */
 public final class Fa3Parser {
     private static final Pattern NET = Pattern.compile("P_13_(?:[1-9]|10|11)");
     private static final Pattern VAT = Pattern.compile("P_14_[1-5]");

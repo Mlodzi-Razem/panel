@@ -172,7 +172,6 @@ final class BanCsv {
         }
     }
 
-    /** The delimiter of the header line — comma, semicolon or tab, as the file was saved. */
     static char detectDelimiter(String content) {
         int[] counts = new int[3];
         char[] candidates = {',', ';', '\t'};

@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 
-/** Ends the chosen mandates on the day the positions were lost. Nothing is ended unless it is listed here. */
 public record EndSuspendedMandates(Set<Long> membershipIds, @Nullable String decisionReference) {
     public EndSuspendedMandates {
         membershipIds = membershipIds == null ? Set.of() : Set.copyOf(membershipIds);

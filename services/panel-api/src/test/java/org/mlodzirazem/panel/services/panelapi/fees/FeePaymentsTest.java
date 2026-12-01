@@ -129,7 +129,6 @@ class FeePaymentsTest extends FeesTestSupport {
     @Test
     void aBankTransactionCanBeSplitAcrossMembers() {
         setUpTierWithRate();
-        // V0.0.12.02 enforces fee_payments_bank_transaction_fk, so the shared transaction must exist.
         jdbc.update("INSERT INTO bank_statement_imports (id, file_name, file_sha256, format, account_iban, currency,"
             + " transactions_total, transactions_new, transactions_duplicate, transactions_matched,"
             + " transactions_unmatched, transactions_outgoing, imported_by_id)"

@@ -30,11 +30,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A3 — hygiene of bodies and mandates: duplicate bodies of a limited kind are rejected, a mistaken
- * mandate is voided (never deleted, never confused with ending), a mistaken body can be deleted
- * only when nothing depends on it. The seeded structure is untouchable.
- */
 class BodyHygieneApiTest extends ApiTestSupport {
     TMember secretary;
     TMember plain;
@@ -140,7 +135,6 @@ class BodyHygieneApiTest extends ApiTestSupport {
             Map.of("reason", "wpis omyłkowy", "decisionReference", "ZO/MZ/02/2026"));
         assertThat(voided.status()).isEqualTo(200);
 
-        // The row stays — status VOIDED, the history untouched; the mandate never closed though.
         assertThat(jdbc.queryForMap("SELECT status::text AS status, void_reason, void_decision_reference,"
             + " decision_reference, valid_to FROM body_memberships WHERE id = ?", membershipId))
             .containsEntry("status", "VOIDED")
@@ -149,18 +143,15 @@ class BodyHygieneApiTest extends ApiTestSupport {
             .containsEntry("decision_reference", null)
             .containsEntry("valid_to", null);
 
-        // Gone from the composition, the body's memberships and the member's functions…
         assertThat(get(secretary, "/bodies/" + teamId).body().path("composition")).hasSize(0);
         assertThat(get(secretary, "/bodies/" + teamId + "/memberships").body()).hasSize(0);
         assertThat(get(secretary, "/members/" + plain.getId()).body().path("bodyFunctions")).hasSize(0);
 
-        // …but the audit entry exists, with field names only — never the reason text.
         assertThat(auditCount("bodies :: membership-void")).isEqualTo(1);
         assertThat(auditPayloads("bodies :: membership-void"))
             .contains("\"fields\"")
             .doesNotContain("wpis omyłkowy");
 
-        // A voided mandate is never touched again: neither voided twice nor ended.
         Res again = post(secretary, "/bodies/" + teamId + "/memberships/" + membershipId + "/void",
             Map.of("reason", "drugi raz"));
         assertThat(again.status()).isEqualTo(409);
@@ -178,7 +169,6 @@ class BodyHygieneApiTest extends ApiTestSupport {
         assertThat(templateOption(before, BodyKind.NATIONAL_BOARD).path("creatable").asBoolean(true)).isFalse();
         assertThat(templateOption(before, BodyKind.NATIONAL_COUNCIL).path("creatable").asBoolean(true)).isFalse();
         assertThat(templateOption(before, BodyKind.TEAM).path("creatable").asBoolean(false)).isTrue();
-        // every district is seeded with its board
         assertThat(templateOption(before, BodyKind.DISTRICT_BOARD).path("creatable").asBoolean(true)).isFalse();
         assertThat(templateOption(before, BodyKind.DISTRICT_COMMISSIONER).path("unavailableParentIds")).isEmpty();
 
@@ -266,7 +256,6 @@ class BodyHygieneApiTest extends ApiTestSupport {
 
         long membershipId = jdbc.queryForObject(
             "SELECT id FROM body_memberships WHERE body_id = ?", Long.class, teamId);
-        // Ended is not voided: a mandate that happened is history and still blocks the delete.
         assertThat(delete(secretary, "/bodies/" + teamId + "/memberships/" + membershipId).status()).isEqualTo(200);
         assertThat(delete(secretary, "/bodies/" + teamId).code()).isEqualTo("BODY_HAS_MEMBERSHIPS");
 

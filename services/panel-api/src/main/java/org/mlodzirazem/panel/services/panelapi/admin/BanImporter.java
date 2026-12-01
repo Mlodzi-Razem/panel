@@ -42,22 +42,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Imports the ZK uchwały o zakazie przyjmowania (statut jednolity 2026, art. 9 ust. 5) — the G1
- * audit §7 item 5 gap: the Panel enforced the ban but offered no path to record one. Every statutory
- * rule (the PESEL checksum of the e-declaration form, the mandatory reason and signature of the
- * uchwała, the 365-day bounds, the overlap with a recorded ban) is evaluated by
- * {@link AdmissionBanService} — this importer never re-implements them, so the CLI and the back
- * office surface to come enforce the same rules.
- *
- * <p>Nothing is ever rewritten: an identical re-run of a row changes nothing (Unchanged — the
- * idempotency key is the recorded identifier and the whole period), a differing signature or
- * reason of the same period is a row error, an overlapping ban is a row error — history is
- * untouchable (§0.6). An apply with row errors writes nothing (all-or-nothing in one transaction).
- *
- * <p>The report names line numbers and problem codes only — zero values of the file (§0.5:
- * the PESEL and the reason never reach logs, reports or the audit trail).
- */
 @RequiredArgsConstructor
 class BanImporter {
     static final String AUDIT_OPERATION = "recruitment :: ban-import";
@@ -70,7 +54,6 @@ class BanImporter {
     private final Clock clock;
 
     BanImportReport run(Path file, boolean apply) {
-        // unreadable file is fatal before any transaction: nothing to roll back
         BanCsv table = BanCsv.read(file);
         String fileName = String.valueOf(file.getFileName());
 
@@ -80,7 +63,6 @@ class BanImporter {
         try {
             return Objects.requireNonNull(transaction.execute(status -> process(table, apply, fileName)));
         } catch (AbortedImport abort) {
-            // thrown from inside the transaction: every ban written so far rolled back with it
             return abort.report();
         }
     }
@@ -115,7 +97,6 @@ class BanImporter {
             }
         }
 
-        // all-or-nothing: row errors found during planning abort the apply before anything is written
         if (apply && rowErrors > 0) {
             return new BanImportReport(fileName, true, true, plans.size(), candidates, matches, rowErrors,
                 problems);
@@ -147,7 +128,6 @@ class BanImporter {
                 late.violations().forEach(
                     rule -> problems.add(new BanImportProblem(plan.label, columnOf(rule), rule.name(), true)));
 
-                // already written rows must not survive: undo the transaction and report
                 throw new AbortedImport(new BanImportReport(fileName, true, true, plans.size(), candidates - 1,
                     matches, rowErrors + 1, problems));
             }
@@ -162,7 +142,6 @@ class BanImporter {
     }
 
     private Plan plan(BanCsv table, BanCsv.Row row, Seen seen) {
-        // the line number is the only identifier a problem carries — the values stay out (§0.5)
         Plan plan = new Plan("row " + row.number());
 
         String pesel = table.get(row, BanColumn.PESEL);
@@ -231,11 +210,9 @@ class BanImporter {
             return;
         }
 
-        // the same stripping the e-declaration rules apply; the service normalises canonically
         String identifier = AdmissionIdentifiers.canonicalDigits(pesel);
 
         if (identifier.length() != 11 || !AdmissionIdentifiers.isAsciiDigits(identifier)) {
-            // malformed values never reach the register lookups; the statutory check classifies them
             AdmissionBanCheck malformed = admissionBans.check(plan.request());
 
             malformed.violations().forEach(rule -> plan.add(columnOf(rule), rule.name(), true));
@@ -250,7 +227,6 @@ class BanImporter {
             return;
         }
 
-        // idempotency: the same uchwała (identifier + the whole period) already recorded
         TAdmissionBan existing = bans.findAllByFormalIdentifier(identifier)
             .stream()
             .filter(ban -> ban.getEffectiveFrom().isEqual(from) && ban.getEffectiveUntil().isEqual(effectiveUntil))
@@ -258,7 +234,6 @@ class BanImporter {
             .orElse(null);
 
         if (existing != null) {
-            // history is never rewritten: the stored uchwała stays as it is; a mismatch is a row error
             if (!Objects.equals(stripped(existing.getDecisionSignature()), resolution.strip())) {
                 plan.add(BanColumn.RESOLUTION, "DECISION_REFERENCE_DIFFERS", true);
             }
@@ -339,7 +314,6 @@ class BanImporter {
         private @Nullable String reason;
     }
 
-    /** Carries the report out of the transaction that is being rolled back with it. */
     private static final class AbortedImport extends RuntimeException {
         private final transient BanImportReport importReport;
 

@@ -1,9 +1,4 @@
 {{- if not .Values.panel.api.declarations.existingClaim -}}
-{{- /* Signed declarations and paper scans: personal data that exists nowhere
-       else (the database keeps only the references). "keep" leaves the claim
-       and its data in place on helm uninstall; a reinstall under the same
-       release name and namespace adopts it again. Deleting the namespace or
-       the claim is NOT covered (see deploy/stage/RUNBOOK.md §12). */ -}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

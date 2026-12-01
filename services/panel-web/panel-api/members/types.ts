@@ -140,7 +140,6 @@ export const bodySchema = z.object({
     templateId: z.number().nullish(),
     templateName: z.string().nullish(),
     parentBodyId: z.number().nullish(),
-    // True when the migrations seeded the body: the panel never deletes it (A3).
     seeded: z.boolean().default(false),
 });
 
@@ -173,7 +172,6 @@ export const bodyDetailSchema = z.object({
         current: z.number(),
         expected: z.string().nullish(),
     })).default([]),
-    // what the caller may do with this organ; absent in an older API answer = nothing beyond reading
     access: z.object({
         canManageComposition: z.boolean(),
         canManageLinkedResources: z.boolean(),
@@ -193,7 +191,6 @@ export const templateSchema = z.object({
     maxExtensions: z.number().nullish(),
     creatable: z.boolean().default(true),
     unavailableParentIds: z.array(z.number()).default([]),
-    // ARCHIVED | ONE_NATIONAL_TAKEN | SOME_DISTRICTS_TAKEN | ALL_DISTRICTS_TAKEN, null when everything is available
     unavailableReason: z.string().nullish(),
     cardinality: z.enum(['MANY', 'ONE_PER_DISTRICT', 'ONE_NATIONAL']).default('MANY'),
     statutory: z.boolean().default(false),

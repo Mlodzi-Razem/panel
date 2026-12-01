@@ -49,25 +49,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * The only class that writes to Microsoft Graph for provisioning (the worker, the guard and the synchronous API call
- * it; nothing else may). It uses the shared app-only token of {@link GraphAppToken}. Rules it enforces itself:
- *
- * <ul>
- *     <li>Every method first requires {@code panel.directory.provisioning.enabled}: with the switch off it throws
- *     {@link ProvisioningErrorCode#PROVISIONING_DISABLED} before any HTTP request, token request included.</li>
- *     <li>Object ids are UUIDs and are checked before they enter a URL; the only absolute URL it follows is an
- *     {@code @odata.nextLink} on the configured Graph host.</li>
- *     <li>Removing a group member is {@code DELETE /groups/{g}/members/{u}/$ref}, asserted in code: without
- *     {@code /$ref} Graph deletes the user.</li>
- *     <li>It never logs, and a failure carries only a {@link ProvisioningErrorCode}: Graph messages quote user
- *     principal names and a Temporary Access Pass response would quote the pass, so no response body, header or
- *     exception cause ever leaves this class.</li>
- * </ul>
- *
- * Permissions are assumed to be roles scoped to administrative units (D1); a 403 is reported as
- * {@link ProvisioningErrorCode#GRAPH_FORBIDDEN} and the worker decides whether it is the unit's replication delay.
- */
 @Component
 class GraphDirectoryClient {
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() {
@@ -78,21 +59,16 @@ class GraphDirectoryClient {
     private static final String PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$%&*+-=?@";
     private static final int MAX_PAGES = 100;
 
-    /**
-     * One Graph answer, reduced to what decisions need. Its {@code toString} deliberately omits the body.
-     */
     record Reply(int status, @Nullable Map<String, Object> body, @Nullable Duration retryAfter, boolean unreadable) {
         boolean ok() {
             return status >= 200 && status < 300;
         }
 
-        /** The Graph {@code error.code} when it is a short safe token, otherwise null. */
         @Nullable String errorCode() {
             return body != null && body.get("error") instanceof Map<?, ?> error
                 && error.get("code") instanceof String code && SAFE_CODE.matcher(code).matches() ? code : null;
         }
 
-        /** Whether the error message or one of its detail codes contains the text; used for matching only. */
         boolean mentions(String text) {
             if (body == null || !(body.get("error") instanceof Map<?, ?> error)) {
                 return false;
@@ -116,10 +92,6 @@ class GraphDirectoryClient {
         }
     }
 
-    /**
-     * @param department the district, when known
-     * @param employeeId set for members, never for trial accounts
-     */
     record NewUser(String userPrincipalName, String displayName, String givenName, String surname,
                    @Nullable String department, @Nullable String employeeId, @Nullable String mail) {
         @Override
@@ -146,8 +118,6 @@ class GraphDirectoryClient {
         this.restClient = restClient;
     }
 
-    // ---------------------------------------------------------------------------------------------------- users
-
     Optional<GraphUser> user(String objectId) {
         Reply reply = call(HttpMethod.GET, "/v1.0/users/{id}?" + USER_SELECT, null, null, uuid(objectId));
         return userOrEmpty(reply);
@@ -158,10 +128,6 @@ class GraphDirectoryClient {
         return userOrEmpty(reply);
     }
 
-    /**
-     * Object ids of the users that carry the given {@code employeeId} (at most two are read; one is enough to know
-     * the number is taken).
-     */
     List<String> userIdsByEmployeeId(String employeeId) {
         Reply reply = call(HttpMethod.GET, "/v1.0/users?$filter={filter}&$select=id&$top=2&$count=true",
             null, Map.of("ConsistencyLevel", "eventual"), "employeeId eq '" + employeeId.replace("'", "''") + "'");
@@ -173,11 +139,6 @@ class GraphDirectoryClient {
         return ids(reply.body());
     }
 
-    /**
-     * Creates the user (in the members administrative unit when one is configured, otherwise at tenant level for the
-     * {@code User.Create} fallback) and returns the new object id. The generated password is random, never shown and
-     * never kept: sign-in goes through a Temporary Access Pass and a passkey.
-     */
     String createUser(NewUser user) {
         Map<String, Object> body = new LinkedHashMap<>();
         String unit = properties.membersAdministrativeUnitId();
@@ -224,7 +185,6 @@ class GraphDirectoryClient {
             return id.toLowerCase();
         }
 
-        // created, but the answer is unreadable: the retry finds the account by its user principal name
         throw new ProvisioningException(ProvisioningErrorCode.GRAPH_UNAVAILABLE);
     }
 
@@ -256,14 +216,10 @@ class GraphDirectoryClient {
         }
     }
 
-    /**
-     * Ends the sign-in sessions of the user (best effort: the account is already disabled, a refusal is not an error).
-     */
     void revokeSignInSessions(String objectId) {
         try {
             call(HttpMethod.POST, "/v1.0/users/{id}/revokeSignInSessions", null, null, uuid(objectId));
         } catch (ProvisioningException ignored) {
-            // the account is disabled; revoking sessions only shortens the window
         }
     }
 
@@ -275,11 +231,6 @@ class GraphDirectoryClient {
         }
     }
 
-    // ---------------------------------------------------------------------------------------------------- groups
-
-    /**
-     * Adds a user to a group; a member already there counts as done. Returns whether Graph had to add it.
-     */
     boolean addGroupMember(String groupId, String userId) {
         String user = uuid(userId);
         Reply reply = call(HttpMethod.POST, "/v1.0/groups/{group}/members/$ref",
@@ -294,17 +245,12 @@ class GraphDirectoryClient {
         }
 
         if (reply.status() == 400 && (reply.mentions("don't exist") || reply.mentions("do not exist"))) {
-            // a freshly created group is not replicated everywhere yet
             throw new ProvisioningException(ProvisioningErrorCode.GRAPH_UNAVAILABLE);
         }
 
         throw failure(reply);
     }
 
-    /**
-     * Removes a user from a group with {@code DELETE /groups/{g}/members/{u}/$ref}. Returns whether the user had been a
-     * member (a 404 means there was nothing to remove).
-     */
     boolean removeGroupMember(String groupId, String userId) {
         String path = removeMemberPath(groupId, userId);
         Reply reply = call(HttpMethod.DELETE, path, null, null);
@@ -320,10 +266,6 @@ class GraphDirectoryClient {
         throw failure(reply);
     }
 
-    /**
-     * The only DELETE shape allowed on a group's members; the {@code /$ref} suffix is asserted because Graph deletes the
-     * user object itself when it is missing.
-     */
     static String removeMemberPath(String groupId, String userId) {
         String path = "/v1.0/groups/" + uuid(groupId) + "/members/" + uuid(userId) + "/$ref";
 
@@ -371,22 +313,14 @@ class GraphDirectoryClient {
         return GroupCheck.MANAGEABLE;
     }
 
-    /** Object ids of the direct user members, all pages. */
     Set<String> groupUserIds(String groupId) {
         return pagedIds("/v1.0/groups/{group}/members/microsoft.graph.user?$select=id&$top=999", uuid(groupId));
     }
 
-    /** Object ids of the owners, all pages. */
     Set<String> groupOwnerIds(String groupId) {
         return pagedIds("/v1.0/groups/{group}/owners?$select=id&$top=999", uuid(groupId));
     }
 
-    // ---------------------------------------------------------------------------------------------------- TAP
-
-    /**
-     * Creates a one-time Temporary Access Pass and returns it in memory only. Any failure, including an unreadable
-     * success, is reported as a bare {@link ProvisioningException} without a cause.
-     */
     TemporaryAccessPass issueTemporaryAccessPass(String objectId) {
         long minutes = properties.tapLifetime().toMinutes();
         Reply reply = call(HttpMethod.POST, "/v1.0/users/{id}/authentication/temporaryAccessPassMethods",
@@ -407,16 +341,9 @@ class GraphDirectoryClient {
             }
         }
 
-        // a pass may exist that we cannot show: the caller tries again, which replaces it
         throw new ProvisioningException(ProvisioningErrorCode.GRAPH_UNAVAILABLE);
     }
 
-    // ---------------------------------------------------------------------------------------------------- address
-
-    /**
-     * Whether an address is used as {@code mail}, user principal name or proxy address of a user or a group. Never
-     * throws: anything unexpected is {@link AddressAvailability#UNKNOWN}. The address goes to Graph only.
-     */
     AddressAvailability addressAvailability(String address) {
         String value = address.strip().toLowerCase();
 
@@ -445,12 +372,6 @@ class GraphDirectoryClient {
         }
     }
 
-    // ---------------------------------------------------------------------------------------------------- plumbing
-
-    /**
-     * Maps a non-successful answer to a failure code. 404 is {@link ProvisioningErrorCode#GRAPH_NOT_FOUND}; callers
-     * that treat it as an answer check the status before calling this.
-     */
     ProvisioningException failure(Reply reply) {
         int status = reply.status();
 
@@ -467,7 +388,6 @@ class GraphDirectoryClient {
         }
 
         if (status >= 500 || status == 401 || status == 408 || status == 409) {
-            // 409 is Directory_ConcurrencyViolation: the same request succeeds a moment later
             return new ProvisioningException(ProvisioningErrorCode.GRAPH_UNAVAILABLE);
         }
 
@@ -500,7 +420,6 @@ class GraphDirectoryClient {
             try {
                 created = Instant.parse(text);
             } catch (RuntimeException ignored) {
-                // an unreadable creation time only disables the "created by this task" shortcut
             }
         }
 
@@ -532,7 +451,6 @@ class GraphDirectoryClient {
             }
 
             if (page >= MAX_PAGES || !link.startsWith(token.graphUrl() + "/")) {
-                // never send the token to another host
                 throw new ProvisioningException(ProvisioningErrorCode.GRAPH_REJECTED);
             }
 
@@ -541,7 +459,6 @@ class GraphDirectoryClient {
             try {
                 nextPage = URI.create(link);
             } catch (IllegalArgumentException e) {
-                // D15: the message of URI.create quotes the link, which may carry $skiptoken or $filter
                 throw new ProvisioningException(ProvisioningErrorCode.GRAPH_REJECTED);
             }
 
@@ -572,7 +489,6 @@ class GraphDirectoryClient {
         } catch (ProvisioningException e) {
             throw e;
         } catch (RuntimeException e) {
-            // no cause: a transport or conversion message can quote what was sent or received
             throw new ProvisioningException(ProvisioningErrorCode.GRAPH_UNAVAILABLE);
         }
     }
@@ -673,7 +589,6 @@ class GraphDirectoryClient {
         return RestClient.builder().requestFactory(factory).build();
     }
 
-    /** UUID syntax check shared by the client and its callers. */
     static final class PrivateUuid {
         private PrivateUuid() {
         }

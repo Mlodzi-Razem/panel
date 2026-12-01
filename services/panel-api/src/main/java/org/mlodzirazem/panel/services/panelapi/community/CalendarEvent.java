@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** An upcoming event; all-day events carry dates (end exclusive) and no instants. */
 public record CalendarEvent(
     String id,
     String title,

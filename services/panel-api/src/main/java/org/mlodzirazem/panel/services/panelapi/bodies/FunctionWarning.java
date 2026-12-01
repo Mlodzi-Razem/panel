@@ -19,10 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.bodies;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * A rule the statute leaves to the people (art. 17 ust. 1, 17 ust. 3, 43): the assignment is
- * allowed, but only after the caller has explicitly confirmed this warning's {@link Code}.
- */
 public record FunctionWarning(
     Code code,
     String message,
@@ -35,15 +31,9 @@ public record FunctionWarning(
     boolean confirmed
 ) {
     public enum Code {
-        /** Art. 17 ust. 1: more than 2 consecutive terms in the same organ (G-7: warn, never block). */
         TERM_LIMIT_EXCEEDED,
         SINGLE_PERSON_EXEMPTION_LOST,
-        /**
-         * Art. 17 ust. 3 and art. 29 ust. 3: the function requires full legal capacity. The panel
-         * cannot know about an incapacitation, so the person recording the decision confirms it.
-         */
         FULL_LEGAL_CAPACITY_REQUIRED,
-        /** Art. 43 ust. 1: the board gets larger than the statute allows for the district's size. */
         DISTRICT_BOARD_SIZE_EXCEEDS_STATUTE
     }
 

@@ -50,7 +50,6 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 
-/** Membership acts (statute art. 9, 11, 12): the only write path for status, membership type and removal date. */
 @RestController
 @RequestMapping("/members")
 @RequiredArgsConstructor

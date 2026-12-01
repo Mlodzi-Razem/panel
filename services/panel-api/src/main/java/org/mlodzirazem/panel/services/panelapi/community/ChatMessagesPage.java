@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** One page of the full history of a space, oldest first; {@code nextPageToken} is null on the last page. */
 public record ChatMessagesPage(List<ChatMessage> messages, @Nullable String nextPageToken) {
     public ChatMessagesPage {
         messages = List.copyOf(messages);

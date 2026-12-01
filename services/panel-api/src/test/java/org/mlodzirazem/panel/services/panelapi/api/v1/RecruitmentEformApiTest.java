@@ -79,7 +79,6 @@ class RecruitmentEformApiTest extends ApiTestSupport {
         );
     }
 
-    /** A case at the M2/M4a boundary: qualified by the intake and waiting for the declaration. */
     private long awaitingCase(String email) {
         Map<String, Object> body = Map.of(
             "districtBodyId", district("mazowieckie").getId(),
@@ -101,7 +100,6 @@ class RecruitmentEformApiTest extends ApiTestSupport {
         long withEmail = awaitingCase("kandydat@example.org");
         Res mailOff = createLink(201, zoA, withEmail);
 
-        // mail is switched off by default: nothing is sent, the back office is told to pass the link on
         assertThat(mailOff.body().path("emailDispatch").asString()).isEqualTo("DISABLED");
         assertThat(mailOff.body().toString()).doesNotContain("kandydat@example.org");
 
@@ -166,7 +164,6 @@ class RecruitmentEformApiTest extends ApiTestSupport {
         long caseId = awaitingCase("edek-anon@example.org");
         Res link = createLink(201, zoA, caseId);
         String token = link.body().path("token").asString();
-        // the default panel-web address of a local run; deployments set PANEL_WEB_URL
         assertThat(link.body().path("formUrl").asString())
             .isEqualTo("http://localhost:3000/rekrutacja/deklaracja/" + token);
         String pesel = SyntheticPesel.of(java.time.LocalDate.of(2007, 4, 1), 21);
@@ -231,10 +228,6 @@ class RecruitmentEformApiTest extends ApiTestSupport {
             .containsExactly(409, "CASE_CLOSED");
     }
 
-    /**
-     * The FE BFF proxy fetches /pdf with {@code Accept: application/pdf}. Dead links must answer
-     * with the contract codes there too, not with a 401 from the error dispatch.
-     */
     @Test
     void pdfEndpointAnswersDeadLinksWithTheContractCodes() throws Exception {
         long caseId = awaitingCase("edek-pdf-kody@example.org");

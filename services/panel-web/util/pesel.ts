@@ -15,13 +15,10 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/** PESEL helpers shared by the declaration-form wizard (client) and panel-api validationlayers. Pure functions, no logging. */
-
 export const PESEL_LENGTH = 11;
 
 const PESEL_WEIGHTS = [1, 3, 7, 9, 1, 3, 7, 9, 1, 3] as const;
 
-/** True only for 11 digits with a valid official checksum (the last digit is `(10 - sum mod 10) mod 10`). */
 export function isValidPesel(pesel: string): boolean {
     const value = pesel.trim();
     if (!/^\d{11}$/.test(value)) {
@@ -33,10 +30,6 @@ export function isValidPesel(pesel: string): boolean {
     return digits[10] === expected;
 }
 
-/**
- * The birth date encoded in a PESEL (digits 1–6), or null for values that do not decode cleanly.
- * The month carries the century: 01–12 → 1900s, 21–32 → 2000s, 41–52 → 2100s, 81–92 → 1800s.
- */
 export function peselBirthDate(pesel: string): Date | null {
     const value = pesel.trim();
     if (!/^\d{11}$/.test(value)) {

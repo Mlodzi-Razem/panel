@@ -35,7 +35,6 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Organ announcements: who publishes, the urgent notice, withdrawal instead of deletion, an audit trail of names. */
 @SpringBootTest(properties = {"panel.community.chat-mode=demo", "panel.community.calendar-mode=demo", "panel.community.history-import-enabled=true"})
 @PostgresTest
 class AnnouncementServiceTest extends DomainTestSupport {
@@ -121,8 +120,6 @@ class AnnouncementServiceTest extends DomainTestSupport {
         assertThat(feed.urgent().id()).isEqualTo(urgent.id());
         assertThat(feed.items()).extracting(Announcement::title).containsExactly("Pilne", "Zwykłe");
 
-        // an announcement whose urgency ran out stays in the news but is no longer the banner (rows are never updated,
-        // so the expired one is inserted as such)
         jdbc.update("INSERT INTO announcements (body_id, title, urgent_until, published_by_id) VALUES (?, 'Stare pilne', ?, ?)",
             zk.getId(), java.sql.Date.valueOf(LocalDate.now().minusDays(1)), zkMember.getId());
         service.withdraw(zkMember.getId(), false, urgent.id());

@@ -55,22 +55,12 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
     private final UserAuthInfoResolver userAuthInfoResolver;
     private final AuditLog auditLog;
 
-    /**
-     * Whether numbers from the fixture band 950000–969999 (dev seed personas) may be linked to Entra. Off
-     * by default: production never links them (SEC-20b). Trial and unallocated bands are never linkable.
-     */
     @Value("${panel.members.fixture-numbers-linkable:false}")
     private boolean fixtureNumbersLinkable;
 
-    /**
-     * {@code panel.identity.provider}: with {@code google} a first Google sign-in links only on the e-mail of an ID
-     * token that panel-api verified itself (see {@link #linkVerifiedGoogleAccount}); {@code entra} keeps the earlier
-     * rule (the e-mail the web app reports), which only development sign-ins still use.
-     */
     @Value("${panel.identity.provider:entra}")
     private String identityMode;
 
-    /** Development only (refused without the dev profile at startup): link on the reported e-mail in google mode. */
     @Value("${panel.identity.google.allow-unverified-email-link:false}")
     private boolean allowUnverifiedEmailLink;
 
@@ -109,13 +99,6 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
             .map(member -> link(member, IdentityProvider.GOOGLE, userAuthInfo.userId(), "DOMAIN_EMAIL", null));
     }
 
-    /**
-     * Google Workspace link (identity mode google). The e-mail must come from an ID token panel-api verified
-     * (signature, audience, hosted domain, expiry, same {@code sub}) and match exactly one member's domain address or
-     * alias, never a name. The local part may carry the member number ({@code imie.numer.nazwisko}); when it does, the
-     * number must be the member's own. A member without a number, trial, unallocated and (unless enabled) fixture numbers never link, and a
-     * member that already has a Google identity is not re-linked: the sub stays the immutable key.
-     */
     private Optional<TMember> linkVerifiedGoogleAccount(UserAuthInfo userAuthInfo) {
         String email = userAuthInfo.verifiedEmail();
 
@@ -156,10 +139,6 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
         return Optional.of(link(member, IdentityProvider.GOOGLE, userAuthInfo.userId(), primary ? "DOMAIN_EMAIL" : "ALIAS", domain));
     }
 
-    /**
-     * A six-digit segment of the local part ({@code imie.000205.nazwisko}) must be the member's number; without such
-     * a segment nothing is demanded.
-     */
     static boolean numberInLocalPartMatches(String address, @Nullable String memberNumber) {
         String local = address.substring(0, Math.max(0, address.lastIndexOf('@')));
 
@@ -202,8 +181,6 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
             return Optional.empty();
         }
 
-        // SEC-20c: the sign-in name must be the member number itself, so an administrator who sets
-        // employeeId on his own account cannot take over someone else's record.
         if (!upnMatches(account.get().userPrincipalName(), number, member)) {
             return Optional.empty();
         }
@@ -222,7 +199,6 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
         try {
             identities.saveAndFlush(identity);
         } catch (DataIntegrityViolationException lost) {
-            // SEC-23: a concurrent first sign-in won the unique (member, provider) or (provider, subject) index.
             throw new ConflictException("IDENTITY_ALREADY_LINKED",
                 "The member already has a sign-in of this provider; retry the sign-in", List.of("identity"));
         }
@@ -234,7 +210,6 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
         return member;
     }
 
-    /** Trial numbers (990000–999999) and unallocated ones (970000–989999) never link; fixtures only when enabled. */
     private boolean linkableMemberNumber(String number) {
         long value = Long.parseLong(number);
 
@@ -245,7 +220,6 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
         return fixtureNumbersLinkable || value < 950000 || value > 969999;
     }
 
-    /** UPN {@code %06d@<member domain>}: the local part is the six-digit member number. */
     private static boolean upnMatches(@Nullable String upn, String number, TMember member) {
         if (upn == null) {
             return false;
@@ -269,10 +243,6 @@ class DefaultCurrentMemberResolver implements CurrentMemberResolver {
             && upn.substring(at + 1).equalsIgnoreCase(memberDomain);
     }
 
-    /**
-     * The member number from an Entra {@code employeeId}, without leading zeros; null when it is not a positive number
-     * or is longer than the six digits a member number has.
-     */
     static @Nullable String memberNumber(@Nullable String employeeId) {
         if (employeeId == null) {
             return null;

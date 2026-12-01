@@ -19,10 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.community;
 
 import java.util.Set;
 
-/**
- * Published inside the transaction of a reply written in the Panel (PANEL_NATIVE) that mentions people with
- * {@code @handle} (the part of a Workspace address before the {@code @}). Carries the author and the handles only, not
- * the text; the notification centre resolves the handles to members.
- */
 public record CommunityMention(long authorMemberId, String threadId, Set<String> handles) {
 }

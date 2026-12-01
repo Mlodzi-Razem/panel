@@ -36,15 +36,6 @@ import javax.naming.ldap.Rdn;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Offline PAdES validation (EU DSS): structure, integrity and the signing certificate with its
- * serialNumber attribute (the candidate-PESEL match input). No trust-list provisioning in v1 —
- * a FAILED indication (e.g. HASH_FAILURE of a modified document) rejects the upload, a passing
- * or INDETERMINATE indication (no trust anchors / no revocation online) passes with the
- * qualified-status determination explicitly deferred (recorded in the report as an M4b/M6 open
- * item). The validator output keeps check and indication names only — never certificate dumps
- * or report payloads (GDPR discipline, art. 9 RODO).
- */
 @Component
 @Slf4j
 class DssSignatureValidator implements DeclarationSignatureValidator {
@@ -80,10 +71,6 @@ class DssSignatureValidator implements DeclarationSignatureValidator {
             String serialNumber = null;
             boolean anyFailed = false;
 
-            // cryptographic integrity of every found signature, straight from the diagnostic data:
-            // an offline validation without trust anchors reports a modified document as
-            // INDETERMINATE (unresolved chain), not FAILED — BasicSignature.isSignatureValid is the
-            // evidence that the signed data actually matches the the PAdES byte ranges
             for (eu.europa.esig.dss.diagnostic.jaxb.XmlSignature diagnosticSignature
                 : validator.getDiagnosticData().getSignatures()) {
                 eu.europa.esig.dss.diagnostic.jaxb.XmlBasicSignature basicSignature =
@@ -105,8 +92,6 @@ class DssSignatureValidator implements DeclarationSignatureValidator {
                     failed.add(subIndication == null
                         ? "SIGNATURE_FAILED" : "SIGNATURE_FAILED_" + subIndication.name());
                 } else if (indication != Indication.TOTAL_PASSED && indication != Indication.TOTAL_FAILED) {
-                    // INDETERMINATE stays acceptable in the offline v1 verdict (no trust/revocation
-                    // sources); the qualified determination is deferred and reviewed separately
                     failed.add(subIndication == null ? indication.name() : subIndication.name());
                 }
 
@@ -133,7 +118,6 @@ class DssSignatureValidator implements DeclarationSignatureValidator {
             return new ValidatedSignature(valid, signerName, serialNumber, List.copyOf(performed),
                 List.copyOf(failed));
         } catch (RuntimeException analysisFailure) {
-            // a non-PDF or a corrupt PAdES container is a candidate's upload problem, not ours
             log.warn("declaration signature analysis failed: {} ({})",
                 analysisFailure.getClass().getSimpleName(), analysisFailure.getMessage());
             failed.add(CHECK_STRUCTURE);
@@ -141,13 +125,6 @@ class DssSignatureValidator implements DeclarationSignatureValidator {
         }
     }
 
-    /**
-     * The serialNumber RDN (2.5.4.5) of the subject: the personal identifier the qualified
-     * certificate of a Polish citizen reveals (candidate-PESEL match policy of the owner). The
-     * JDK X500Principal prints the RDN either in keyword form ({@code SERIALNUMBER=...}) or in
-     * distinguished form ({@code 2.5.4.5=#...} with an ASN.1 PrintableString payload) — both are
-     * handled, digits are returned without any transformation.
-     */
     private static @Nullable String serialNumberOf(CertificateToken signingCertificate) {
         try {
             String rfc2253 = signingCertificate.getSubject().getRFC2253();
@@ -176,12 +153,10 @@ class DssSignatureValidator implements DeclarationSignatureValidator {
         }
     }
 
-    /** The quoted form ({@code SERIALNUMBER=#130b...}) stays distinguished: read the OID branch. */
     private static boolean isDistinguishedValue(Rdn rdn) {
         return rdn.getValue() instanceof byte[];
     }
 
-    /** Simple ASN.1 string (PrintableString/UTF8String/IA5String, short length form). */
     private static @Nullable String decodeAsn1String(byte[] encoded) {
         if (encoded.length < 2) {
             return null;

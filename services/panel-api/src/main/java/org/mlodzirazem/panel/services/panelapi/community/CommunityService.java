@@ -42,14 +42,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * "Kawiarnia Centralna". The page is always rendered from the Panel's archive of the community's binding, so a
- * deleted or unreachable space never breaks it: a live read refreshes the archive first; a space that answers
- * 403/404/410 marks the binding MISSING (read-only copy, admin reconnects or archives it); an outage only shows a
- * banner. Threads are started through the provider (Google Chat, signed with the author's first name and initial, or
- * the Panel's own store) and the Panel keeps the best-answer mark: set by the author of the question (when the
- * thread was started through the Panel) or by a moderator, on question threads only.
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(noRollbackFor = ConflictException.class)
@@ -110,7 +102,6 @@ public class CommunityService {
             writable, writable && !google, spaceUrl, shown, sidebar(all));
     }
 
-    /** Starts a thread; questions, discussions, polls and praise only. */
     public CommunityThread createThread(CommunityActor actor, @Nullable PostKind kind, @Nullable String topic,
                                         @Nullable String text, List<String> options) {
         if (kind == null || !kind.composable()) {
@@ -159,7 +150,6 @@ public class CommunityService {
         return decode(created, actor, Optional.of(actor.memberId()), Map.of(), binding);
     }
 
-    /** A reply written in the Panel; only the PANEL_NATIVE provider takes them (Google Chat replies are made in Chat). */
     public void reply(CommunityActor actor, String threadId, @Nullable String text) {
         TChatBinding binding = writable();
 
@@ -236,7 +226,6 @@ public class CommunityService {
         });
     }
 
-    /** For the member anonymisation (M8): drops the author from every archived message of the member. */
     public int anonymizeMember(long memberId) {
         int n = archive.anonymizeMember(memberId);
 

@@ -30,22 +30,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * Single place of the e-declaration rules: magic-link TTL, candidate-identifier validation,
- * name-pair shaping and the hashing discipline of the form tokens (SHA-256; plaintext tokens
- * exist once, in the link response visible to RECRUITMENT_MANAGE holders only).
- */
 public final class RecruitmentEformRules {
-    /** Link lifetime: one week to fill and sign; the case manager reissues on expiry. */
     public static final int LINK_TTL_HOURS = 168;
 
-    /** Token entropy (bytes, url-safe Base64 of the raw bytes reaches the candidate). */
     public static final int TOKEN_BYTES = 32;
 
-    /** Versioned artifact of the rendered declaration (template family "MR-deklaracja-2026"). */
     public static final String TEMPLATE_VERSION = "MR-deklaracja-2026.2";
 
-    /** Marker for a future supporting-membership template variant of the same document. */
     public static final String TEMPLATE_VARIANT_SUPPORTING = "supporting";
 
     private static final int[] PESEL_WEIGHTS = {1, 3, 7, 9, 1, 3, 7, 9, 1, 3};
@@ -80,16 +71,10 @@ public final class RecruitmentEformRules {
             && content[3] == 'F';
     }
 
-    /**
-     * Declared candidacy is ordinary membership: the candidate must fit the statutory admission age
-     * (statut jednolity 2026, art. 7 ust. 1) at the declaration date. The supporting-membership
-     * variant is a template marker outside the workflow engine (owner decision 2026-11-22).
-     */
     public static void assertAdmissionAge(LocalDate birthDate, LocalDate declarationDate) {
         MemberRules.validateAdmissionAge(birthDate, MembershipType.ORDINARY, declarationDate);
     }
 
-    /** Formal/preferred names come in pairs: first without last (or the other way round) is a defect. */
     public static void assertNamePair(@Nullable String first, @Nullable String last, String code) {
         if ((first == null || first.isBlank()) != (last == null || last.isBlank())) {
             throw new RuleViolationException(code,
@@ -97,12 +82,6 @@ public final class RecruitmentEformRules {
         }
     }
 
-    /**
-     * Normalizes a PESEL to plain digits; {@code null} when blank. Throws
-     * {@code PERSONAL_ID_INVALID} for a wrong length, non-digits, a failing checksum (the official
-     * weights) or an unparseable birth date. When the case already carries a birth date, the two
-     * dates must match — a mismatch is reported with the same generic code for phishing hygiene.
-     */
     public static String normalizePersonalId(String personalId, @Nullable LocalDate knownBirthDate) {
         String digits = personalId == null ? "" : MemberRules.canonicalDigits(personalId);
 
@@ -131,7 +110,6 @@ public final class RecruitmentEformRules {
         return digits;
     }
 
-    /** Birth date encoded in the PESEL; empty when the date part is not a valid date. */
     public static Optional<LocalDate> peselBirthDate(String pesel) {
         if (pesel.length() != 11 || !MemberRules.isAsciiDigits(pesel)) {
             return Optional.empty();
@@ -141,7 +119,6 @@ public final class RecruitmentEformRules {
         int rawMonth = Integer.parseInt(pesel.substring(2, 4));
         int day = Integer.parseInt(pesel.substring(4, 6));
 
-        // month pockets: 01-12 -> 19xx, 21-32 -> 20xx, 41-52 -> 21xx, 81-92 -> 18xx
         int century = switch ((rawMonth - 1) / 20) {
             case 0 -> 1900;
             case 1 -> 2000;
@@ -166,7 +143,6 @@ public final class RecruitmentEformRules {
             "The personal identifier is not valid");
     }
 
-    /** Formatter of the canonical, server-set declaration date line of the rendered PDF. */
     public static String declarationDateLine(LocalDate date) {
         DateTimeFormatter polish = DateTimeFormatter.ofPattern("d MMMM yyyy").withLocale(Locale.of("pl"));
         return "Data wypełnienia (kanoniczna, ustawiona przez serwer): " + date.format(polish);

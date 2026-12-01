@@ -20,25 +20,18 @@ package org.mlodzirazem.panel.services.panelapi.notifications;
 import java.util.List;
 import java.util.Map;
 
-/** What a signed-in member does with their own notifications: read, mark as read, choose the channels. */
 public interface NotificationCenter {
     NotificationPage list(long memberId, int page, int size, boolean unreadOnly);
 
     long unreadCount(long memberId);
 
-    /** @throws org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException when it is not the member's own */
     void markRead(long memberId, long notificationId);
 
     int markAllRead(long memberId);
 
     List<CategoryPreference> preferences(long memberId);
 
-    /**
-     * Saves the choices. The panel channel of a mandatory category cannot be switched off, and DIGEST exists for
-     * e-mail only (both: {@code RuleViolationException}).
-     */
     List<CategoryPreference> savePreferences(long memberId, List<PreferenceChange> changes);
 
-    /** Which outward channels are switched on in this deployment, so that the screen can say so. */
     Map<NotificationChannel, Boolean> availableChannels();
 }

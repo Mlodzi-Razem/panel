@@ -15,9 +15,5 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Client-safe constants: no imports, so "use client" components can use them without pulling the API client
-// (and with it next/headers) into the browser bundle.
-
-/** The reason that needs a free-text note (the API answers REJECTION_NOTE_REQUIRED without it). */
 export const NOTE_REQUIRED_REASON = 'OTHER';
 export const REJECTION_NOTE_MAX_LENGTH = 1000;

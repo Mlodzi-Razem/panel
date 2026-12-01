@@ -32,12 +32,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The production jar is not compiled with {@code -parameters}: every request parameter must name itself, or the
- * endpoint fails at runtime with "Name for argument of type [...] not specified" (seen on stage, 2026-11-30).
- */
 class RequestParameterNamesTest {
-
     @Test
     void everyBoundRequestParameterHasAnExplicitName() throws Exception {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);

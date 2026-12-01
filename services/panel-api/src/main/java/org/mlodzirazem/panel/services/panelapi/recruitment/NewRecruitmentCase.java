@@ -22,16 +22,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.Re
 
 import java.util.Map;
 
-/**
- * A new intake case opened by a district board (M2: back-office intake, before the declaration arrives).
- * The case always starts at {@code NEW}; candidate data stays in the recruitment module and never lands
- * in {@code members} before PRZYJĘTA (GDPR minimisation).
- *
- * @param districtBodyId the district the case belongs to; the caller must hold
- *     {@code RECRUITMENT_MANAGE} there (checked in the controller)
- * @param source how the candidate reached the association
- * @param candidateFields candidate data; first and last name are required
- */
 public record NewRecruitmentCase(
     long districtBodyId,
     RecruitmentSource source,

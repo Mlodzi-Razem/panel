@@ -81,7 +81,6 @@ class LedgerHistoryImportTest extends DomainTestSupport {
 
     private LedgerHistoryImport sample() {
         List<BankEntry> bank = new ArrayList<>();
-        // one transfer for two people: A overpays (12 for one month), B underpays (3 for one month)
         bank.add(fee("k1", "15.00", List.of(share("000101", "12.00", "2022-04"), share("000102", "3.00", "2022-04")),
             new Document("INVOICE", "FV/1")));
         bank.add(fee("k2", "5.00", List.of(), null));
@@ -134,18 +133,14 @@ class LedgerHistoryImportTest extends DomainTestSupport {
         assertThat(report.tariff().tierCreated()).isTrue();
         assertThat(report.tariff().rateCreated()).isTrue();
 
-        // A: admitted 10 Mar 2022 -> first due April; May exempt -> April and June only
         assertThat(jdbc.queryForList("SELECT to_char(due_month, 'YYYY-MM') FROM fee_dues WHERE member_id = ? "
             + "ORDER BY due_month", String.class, a.getId())).containsExactly("2022-04", "2022-06");
-        // B: admitted on the 1st -> March counts (standard rule), through June = 4 dues
         assertThat(jdbc.queryForObject("SELECT count(*) FROM fee_dues WHERE member_id = ?", Long.class, b.getId()))
             .isEqualTo(4);
 
-        // overpayment: 12.00 paid, oldest dues first (April 5 + June 5), 2.00 stays credit
         assertThat(jdbc.queryForObject("SELECT sum(a.amount) FROM fee_payment_allocations a JOIN fee_payments p "
             + "ON p.id = a.payment_id WHERE p.member_id = ?", java.math.BigDecimal.class, a.getId()))
             .isEqualByComparingTo("10.00");
-        // underpayment: 3.00 against the first due of B is a partial allocation
         assertThat(jdbc.queryForObject("SELECT sum(a.amount) FROM fee_payment_allocations a JOIN fee_payments p "
             + "ON p.id = a.payment_id WHERE p.member_id = ?", java.math.BigDecimal.class, b.getId()))
             .isEqualByComparingTo("3.00");

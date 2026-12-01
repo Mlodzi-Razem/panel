@@ -22,18 +22,11 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 
 import java.time.LocalDate;
 
-/**
- * Pure rules of art. 10 (no database, no clock: the caller passes the day). Every rule of the register is written
- * down once, here.
- */
 public final class SuspensionRules {
-    /** Art. 10 ust. 1 pkt 1 and art. 42 ust. 2 pkt 8: arrears of at least this many full calendar months. */
     public static final int ARREARS_MIN_MONTHS = 3;
 
-    /** Art. 10 ust. 3 zd. 2 and art. 18 ust. 1 pkt 2: a passive right suspended for more than this many days. */
     public static final int PASSIVE_LIMIT_DAYS = 62;
 
-    /** Latest start of an organ or fees suspension, counted from today. */
     public static final int MAX_START_AHEAD_DAYS = 365;
 
     public static final int MAX_REFERENCE_LENGTH = 200;
@@ -42,7 +35,6 @@ public final class SuspensionRules {
     private SuspensionRules() {
     }
 
-    /** Result of the art. 10 ust. 3 analysis: whether positions can be lost, and from which day ({@code null}: not yet known). */
     public record LossDate(boolean applicable, @Nullable LocalDate dueOn) {
         static final LossDate NOT_APPLICABLE = new LossDate(false, null);
     }
@@ -73,11 +65,6 @@ public final class SuspensionRules {
         return liftedOn == null || end.isBefore(liftedOn) ? end : liftedOn;
     }
 
-    /**
-     * {@code dueOn} is the first day on which the mandates are lost: for a passive right the day after the 62nd
-     * (counted with the start day as day 1, end exclusive); for a full suspension the end of the appeal period,
-     * which is recorded by hand. Until it is recorded the date stays unknown.
-     */
     public static LossDate positionLossDueOn(Suspension s) {
         if (s.voided() || s.scope() == SuspensionScope.PARTIAL_OTHER) {
             return LossDate.NOT_APPLICABLE;
@@ -103,11 +90,6 @@ public final class SuspensionRules {
             : LossDate.NOT_APPLICABLE;
     }
 
-    /**
-     * Art. 10 ust. 1 pkt 1 and art. 42 ust. 2 pkt 8: the ZO of the person's district. Art. 10 ust. 2: ZK or the
-     * same ZO for a voluntary suspension. Art. 25 ust. 2 pkt 4: the peer court for an organ suspension. The
-     * {@code ownDistrictBoard} flag says whether a DISTRICT_BOARD body is the board of the person's primary district.
-     */
     public static boolean competent(SuspensionKind kind, @Nullable BodyKind bodyKind, boolean ownDistrictBoard) {
         if (bodyKind == null) {
             return false;

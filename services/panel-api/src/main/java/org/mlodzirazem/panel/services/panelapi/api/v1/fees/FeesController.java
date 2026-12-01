@@ -42,9 +42,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Reading side for FEES_READ holders; district roles see members of their district (primary affiliation) only.
- */
 @RestController
 @RequestMapping("/fees")
 @RequiredArgsConstructor
@@ -77,9 +74,6 @@ public class FeesController {
                     .toList());
     }
 
-    /**
-     * @param longerThan only arrears lasting longer than this many months (0 lists every overdue member)
-     */
     @GetMapping("/arrears")
     public List<FeeResponses.ArrearsRow> arrears(
         @RequestParam(name = "longerThan", defaultValue = "0") int longerThan,

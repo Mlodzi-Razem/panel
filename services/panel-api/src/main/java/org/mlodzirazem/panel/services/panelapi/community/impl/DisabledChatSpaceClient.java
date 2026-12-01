@@ -27,7 +27,6 @@ import org.mlodzirazem.panel.services.panelapi.community.CommunityBackendExcepti
 
 import java.util.List;
 
-/** The default: the Chat provider is off. Every call is "unavailable"; the Panel serves the archive instead. */
 final class DisabledChatSpaceClient implements ChatSpaceClient {
     @Override
     public ChatMode mode() {

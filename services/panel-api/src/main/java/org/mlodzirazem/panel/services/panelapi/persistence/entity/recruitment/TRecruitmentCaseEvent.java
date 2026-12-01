@@ -37,10 +37,6 @@ import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 
-/**
- * Immutable timeline entry of a recruitment case. The payload keeps field names (audit
- * convention), never the values.
- */
 @Getter
 @Setter
 @Entity

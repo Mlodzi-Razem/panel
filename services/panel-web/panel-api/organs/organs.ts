@@ -73,6 +73,5 @@ export const archiveFunction = (id: number): Promise<ApiResult<KindDetail>> =>
 export const restoreFunction = (id: number): Promise<ApiResult<KindDetail>> =>
     apiCall({method: 'POST', path: `/organs/functions/${id}/restore`, body: {}}, kindDetailSchema);
 
-/** With dryRun nothing is saved: the answer says what would change and for how many people. */
 export const putMatrix = (id: number, cells: CellChange[], dryRun: boolean): Promise<ApiResult<MatrixPreview>> =>
     apiCall({method: 'PUT', path: `/organs/kinds/${id}/matrix?dryRun=${dryRun}`, body: {cells}}, matrixPreviewSchema);

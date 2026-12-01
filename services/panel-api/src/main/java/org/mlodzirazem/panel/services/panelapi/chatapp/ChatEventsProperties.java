@@ -21,18 +21,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.Locale;
 
-/**
- * {@code panel.chat.events.*}: the endpoint the Google Chat app (Panel MR) calls with its events. Off by default; when it
- * is on, {@code audience} (the Google Cloud project number or the endpoint URL, as configured in the Chat app) is
- * required, so that a token meant for something else is never accepted.
- *
- * <ul>
- *     <li>{@code issuer} - {@code chat@system.gserviceaccount.com}; {@code jwksUri} - Google's keys of that account.</li>
- *     <li>{@code workspaceDomain} - only users of this domain are served.</li>
- *     <li>{@code commandPanel/commandCases/commandFees} - the command ids set in the Chat app configuration
- *     ({@code /panel}, {@code /sprawy}, {@code /skladki}); a message that starts with the command name is served too.</li>
- * </ul>
- */
 @ConfigurationProperties("panel.chat.events")
 public record ChatEventsProperties(
     boolean enabled,

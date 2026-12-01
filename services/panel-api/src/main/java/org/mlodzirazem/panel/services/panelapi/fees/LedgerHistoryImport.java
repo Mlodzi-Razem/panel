@@ -20,10 +20,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * Body of the historical ledger import (format version 1, see GWFIN contract). Every field is nullable and checked by
- * the service, so a bad file produces a report of codes rather than a deserialisation error.
- */
 public record LedgerHistoryImport(
     @Nullable Integer formatVersion,
     @Nullable String source,

@@ -25,16 +25,11 @@ import java.time.LocalDate;
 import java.time.Period;
 
 public final class MemberRules {
-    /** Statute jednolity 2026, art. 7 ust. 1 pkt 1. */
     public static final int ORDINARY_MIN_AGE = 16;
-    /** Statute jednolity 2026, art. 7 ust. 1 pkt 2 — admission before the year of the 26th birthday ends. */
     public static final int ORDINARY_MAX_AGE = 26;
-    /** Statute jednolity 2026, art. 8 ust. 1 pkt 1 (under-16 supporting memberships are only transitional, art. 48 ust. 1). */
     public static final int SUPPORTING_MIN_AGE = 16;
-    /** Statute jednolity 2026, art. 11 ust. 1 pkt 5. */
     public static final int MEMBERSHIP_END_AGE = 26;
 
-    /** Reserved for test fixtures only (PO-7); the number allocator never produces values in this band. */
     public static final int RESERVED_TEST_MEMBER_NUMBER_FROM = 950_000;
     public static final int RESERVED_TEST_MEMBER_NUMBER_TO = 999_999;
 
@@ -53,15 +48,10 @@ public final class MemberRules {
         return birthDate.getYear() + MEMBERSHIP_END_AGE == year;
     }
 
-    /** NFKC-folded text: full-width and other compatibility digits become ASCII (BAN-1). */
     public static String fold(String raw) {
         return java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKC);
     }
 
-    /**
-     * Canonical PESEL/member-number digits: NFKC-folded, spaces and hyphens removed. Only ASCII
-     * '0'..'9' pass {@link #isAsciiDigits}: Character.isDigit and parseInt accept other scripts (BAN-1).
-     */
     public static String canonicalDigits(String raw) {
         return fold(raw).replaceAll("[\\s-]", "");
     }
@@ -115,10 +105,6 @@ public final class MemberRules {
                             ORDINARY_MAX_AGE));
                 }
 
-                // Statute jednolity 2026, art. 7 ust. 1 pkt 2: candidacy is admissible only until the end of
-                // the calendar year of the 26th birthday (the same bound membership ends on, art. 11 ust. 1
-                // pkt 5). Completed age alone is not enough: someone born late in December is still 26 on
-                // the next 1 January, when the admissible year has already ended.
                 if (admissionDate.isAfter(membershipEndDate(birthDate))) {
                     throw new RuleViolationException("ADMISSION_AGE",
                         "Ordinary candidacy ends with the calendar year of the 26th birthday");

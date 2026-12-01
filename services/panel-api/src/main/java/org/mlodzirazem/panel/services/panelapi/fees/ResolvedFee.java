@@ -22,11 +22,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.Adjustment
 
 import java.math.BigDecimal;
 
-/**
- * @param rate       the tier rate valid for the month
- * @param amount     what the member is charged after adjustments; zero when exempt
- * @param adjustment the exemption or discount that applies, or null
- */
 public record ResolvedFee(long tierId, BigDecimal rate, BigDecimal amount, @Nullable AdjustmentKind adjustment) {
     public boolean exempt() {
         return adjustment == AdjustmentKind.EXEMPTION;

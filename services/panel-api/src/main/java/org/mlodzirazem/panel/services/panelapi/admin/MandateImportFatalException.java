@@ -17,9 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.admin;
 
-/**
- * A file-level failure (unreadable file, no header, missing columns) — nothing was imported.
- */
 public class MandateImportFatalException extends RuntimeException {
     private final String code;
 

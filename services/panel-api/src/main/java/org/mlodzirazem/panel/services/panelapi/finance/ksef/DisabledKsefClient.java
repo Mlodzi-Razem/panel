@@ -20,7 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.finance.ksef;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Default: KSeF is off, nothing leaves the process. */
 public class DisabledKsefClient implements KsefClient {
     private final KsefEnvironment environment;
 

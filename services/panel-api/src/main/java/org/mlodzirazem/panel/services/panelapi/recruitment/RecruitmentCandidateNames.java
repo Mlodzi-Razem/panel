@@ -22,23 +22,10 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TR
 import java.text.Normalizer;
 import java.util.Locale;
 
-/**
- * Which first and last name the Panel uses for a candidate, and how the name captured at intake compares
- * with the one from the declaration (PN-1..PN-4).
- *
- * <p>Precedence for display and for the member row: the declared preferred name, then the case name (the
- * intake name, editable on the case), then the formal name. A name counts only as a complete pair: both
- * parts non-blank. Formal data is never part of the comparison card and is never shown there.
- *
- * <p>Pure: no persistence, no logging. Values are returned stripped; comparison ignores case and
- * surrounding whitespace and normalizes to NFC, without removing diacritics.
- */
 public final class RecruitmentCandidateNames {
-
     private RecruitmentCandidateNames() {
     }
 
-    /** Where the displayed name comes from. {@code NONE} means no complete pair exists on the case. */
     public enum Source {
         DECLARATION_PREFERRED,
         CASE,
@@ -46,33 +33,27 @@ public final class RecruitmentCandidateNames {
         NONE
     }
 
-    /** Stage of the recruitment chain a name was captured at. */
     public enum Stage {
         CASE,
         DECLARATION_PREFERRED,
         DECLARATION_FORMAL
     }
 
-    /** Result of comparing the intake (case) name with the declared preferred name. */
     public enum Match {
         SAME,
         DIFFERENT,
-        /** One side is missing (not declared yet, or the case has no complete name). */
         INCOMPLETE
     }
 
-    /** Displayed name; first and last are null when the source is {@link Source#NONE}. */
     public record Display(@Nullable String first, @Nullable String last, Source source) {
     }
 
-    /** A name as captured at one stage; first and last are null when that stage has no complete pair. */
     public record NameAtStage(Stage stage, @Nullable String first, @Nullable String last) {
     }
 
     public record Comparison(NameAtStage caseName, NameAtStage declarationPreferred, Match match) {
     }
 
-    /** Display rule: preferred declared pair, then case pair, then formal pair, else nothing. */
     public static Display display(TRecruitmentCase candidateCase) {
         Pair preferred = complete(candidateCase.getCandidatePreferredFirstName(),
             candidateCase.getCandidatePreferredLastName());
@@ -97,10 +78,6 @@ public final class RecruitmentCandidateNames {
         return new Display(null, null, Source.NONE);
     }
 
-    /**
-     * Compares the case name (the one the candidate gave at intake, as it stands now) with the declared
-     * preferred name. Match is {@link Match#INCOMPLETE} when either side has no complete pair.
-     */
     public static Comparison compare(TRecruitmentCase candidateCase) {
         Pair intake = complete(candidateCase.getCandidateFirstName(), candidateCase.getCandidateLastName());
         Pair preferred = complete(candidateCase.getCandidatePreferredFirstName(),

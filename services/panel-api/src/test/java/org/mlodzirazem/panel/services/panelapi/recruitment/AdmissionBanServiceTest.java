@@ -50,7 +50,6 @@ class AdmissionBanServiceTest extends DomainTestSupport {
             today, today.plusDays(365), "ZK/BAN/41/26", "uchwała ZK o zakazie przyjmowania", null))
         ).matches(AdmissionBanCheck::allowed);
 
-        // a backdated resolution: the uchwała started earlier, its period still fits the bounds
         assertThat(admissionBans.check(new NewAdmissionBan(
             SyntheticPesel.of(LocalDate.of(2007, 4, 1), 61),
             today.minusDays(30), today.plusDays(300), "ZK/BAN/41/26", "uchwała ZK o zakazie przyjmowania", null))
@@ -68,12 +67,10 @@ class AdmissionBanServiceTest extends DomainTestSupport {
         assertThat(ban.getFormalIdentifier()).isEqualTo(pesel);
         assertThat(ban.getDecisionSignature()).isEqualTo("ZK/BAN/41/26");
         assertThat(ban.getReason()).isEqualTo("negatywna ocena ZK w okresie wstępnym");
-        assertThat(ban.getEffectiveFrom()).isEqualTo(today); // the uchwała takes effect on the recording day
+        assertThat(ban.getEffectiveFrom()).isEqualTo(today);
         assertThat(ban.getEffectiveUntil()).isEqualTo(today.plusDays(300));
         assertThat(ban.getId()).isNotNull();
 
-        // §0.5: the audit row carries ids and field names, never the values — the PESEL and the
-        // reason of the ban are personal data that stays inside the database row
         String payloads = auditPayloads(BAN_CREATE_OPERATION);
 
         assertThat(auditCount(BAN_CREATE_OPERATION)).isEqualTo(1);
@@ -122,7 +119,6 @@ class AdmissionBanServiceTest extends DomainTestSupport {
         ).extracting(AdmissionBanCheck::violations).asList()
             .containsExactly(AdmissionBanRule.BAN_PERIOD_REQUIRED);
 
-        // the period is inclusive: today is already over, not a single day backwards
         assertThat(admissionBans.check(new NewAdmissionBan(
             pesel, today, today, "ZK/BAN/41/26", "uchwała ZK o zakazie przyjmowania", null))
         ).extracting(AdmissionBanCheck::violations).asList()
@@ -133,13 +129,11 @@ class AdmissionBanServiceTest extends DomainTestSupport {
         ).extracting(AdmissionBanCheck::violations).asList()
             .containsExactly(AdmissionBanRule.BAN_PERIOD_OVER_365_DAYS);
 
-        // the period fits 365 days exactly but starts in the future, so it would run past today + 365
         assertThat(admissionBans.check(new NewAdmissionBan(
             pesel, today.plusDays(10), today.plusDays(375), "ZK/BAN/41/26", "uchwała ZK o zakazie przyjmowania", null))
         ).extracting(AdmissionBanCheck::violations).asList()
             .containsExactly(AdmissionBanRule.BAN_EXPIRY_OVER_365_DAYS);
 
-        // creation reports the first offended rule with its statutory code
         assertThatThrownBy(() -> admissionBans.create(new NewAdmissionBan(
             wrongChecksum, today, today.plusDays(30), "ZK/BAN/41/26", "uchwała ZK o zakazie przyjmowania", null), null))
             .isInstanceOf(RuleViolationException.class)
@@ -172,13 +166,10 @@ class AdmissionBanServiceTest extends DomainTestSupport {
             .isInstanceOf(ConflictException.class)
             .extracting("code").isEqualTo("BAN_OVERLAPS_EXISTING");
 
-        // a ban touching the recorded one from the outside is fine — history is never closed early,
-        // and the period still fits the creation year (the recording-day bound)
         assertThat(admissionBans.check(new NewAdmissionBan(
             pesel, today.plusDays(201), today.plusDays(365), "ZK/BAN/43/26", "kolejna uchwała", null))
         ).matches(AdmissionBanCheck::allowed);
 
-        // §0.6: nothing was rewritten or closed silently — the recorded row stays as it was written
         assertThat(banCount()).isEqualTo(1);
         assertThat(jdbc.queryForObject(
             "SELECT effective_until FROM admission_bans WHERE id = ?", java.sql.Date.class, recorded.getId())

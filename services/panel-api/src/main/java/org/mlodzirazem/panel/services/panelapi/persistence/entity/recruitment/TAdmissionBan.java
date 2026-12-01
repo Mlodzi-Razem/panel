@@ -34,11 +34,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.TBaseEntity;
 
 import java.time.LocalDate;
 
-/**
- * ZK resolution banning a person from being admitted for up to 365 days
- * (statute jednolity 2026, art. 9 ust. 5). Identified by the formal identifier,
- * so it works across cases.
- */
 @Getter
 @Setter
 @Entity
@@ -63,7 +58,6 @@ public class TAdmissionBan extends TBaseEntity {
     @Column(name = "decision_signature", nullable = false)
     private String decisionSignature;
 
-    /** The statutory reason of the uchwała (art. 9 ust. 5); back-office only, never public. */
     @Column(name = "reason", nullable = false)
     private String reason;
 

@@ -33,11 +33,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 
-/**
- * Filesystem artifact store: deterministic content-addressed references (sha256) in one flat directory.
- * Deployments mount a persistent volume there; the files hold personal data, so they are owner-only.
- * The directory is probed at startup: an unwritable one must stop the boot, not the candidate's submit.
- */
 @Component
 @RequiredArgsConstructor
 class FilesystemDeclarationArtifactStore implements DeclarationArtifactStore {
@@ -65,8 +60,6 @@ class FilesystemDeclarationArtifactStore implements DeclarationArtifactStore {
         String ref = RecruitmentEformRules.sha256Hex(content) + ".pdf";
 
         try {
-            // written aside and renamed, so a reader (or the backup job) never sees a partial *.pdf;
-            // createTempFile makes the file owner-only (rw-------) on POSIX file systems
             Path partial = Files.createTempFile(directory(), ".upload-", ".tmp");
 
             try {

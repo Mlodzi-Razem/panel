@@ -21,11 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
-/**
- * An event of an organ for the Chat space bound to it (the binding with purpose ANNOUNCEMENTS), next to the
- * notifications of its members. The space is found by the organ, or by the district (its board's space too). Same rules
- * as a notification: the kind's template and parameters only, a title and a link, no personal data.
- */
 public record OrganPost(
     NotificationKind kind,
     @Nullable Long bodyId,

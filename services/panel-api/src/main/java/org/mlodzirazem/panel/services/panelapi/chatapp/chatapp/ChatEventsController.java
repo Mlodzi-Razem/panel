@@ -31,11 +31,6 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * {@code POST /chat/events}: the HTTP endpoint of the Panel MR Chat app. A request without a token that Google signed for
- * this app (see {@link ChatEventVerifier}) is answered 401 and nothing in it is read. The answer is the Chat app's
- * synchronous response; commands only read, see {@link ChatCommands}.
- */
 @Slf4j
 @RestController
 @RequestMapping("/chat")

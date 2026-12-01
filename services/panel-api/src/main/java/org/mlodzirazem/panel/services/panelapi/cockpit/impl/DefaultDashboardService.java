@@ -59,7 +59,6 @@ class DefaultDashboardService implements DashboardService {
                        Instant changedAt) {
     }
 
-    /** A dashboard with its tiles read from the stored layout. */
     private record Entry(Row row, List<Tile> tiles) {
     }
 
@@ -175,11 +174,6 @@ class DefaultDashboardService implements DashboardService {
         return detail(viewer, id);
     }
 
-    /**
-     * The list the viewer sees, layouts left out. A district reader does not see a shared dashboard they cannot draw
-     * in full, and their default is the first shared dashboard that they can (the stored default is for global
-     * readers only).
-     */
     private List<DashboardView> listed(CockpitViewer viewer) {
         List<DashboardView> result = new ArrayList<>();
         boolean localDefault = false;
@@ -212,7 +206,6 @@ class DefaultDashboardService implements DashboardService {
                    .list().stream().map(this::entry).toList();
     }
 
-    /** A dashboard the viewer may open; anything else is reported as missing. */
     private Entry visible(CockpitViewer viewer, long id) {
         return jdbc.sql("SELECT " + COLUMNS + " FROM finance_dashboards WHERE id = :id AND (shared OR owner_id = :me)")
                    .param("id", id).param("me", viewer.memberId())
@@ -236,7 +229,6 @@ class DefaultDashboardService implements DashboardService {
         return listed(viewer).stream().anyMatch(d -> d.id() == entry.row().id() && d.defaultDashboard());
     }
 
-    /** Global readers see everything; a district reader does not see shared dashboards they cannot draw in full. */
     private static boolean visibleTo(Entry entry, CockpitViewer viewer) {
         return viewer.scope().global() || !entry.row().shared() || drawable(entry.tiles(), viewer);
     }

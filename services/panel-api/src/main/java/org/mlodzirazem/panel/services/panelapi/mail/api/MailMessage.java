@@ -19,16 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.mail.api;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * One plain-text message.
- *
- * @param recipient the single recipient address
- * @param subject   the subject line
- * @param textBody  the plain-text body; may carry one-time secrets
- * @param purpose   a short key such as {@code recruitment-declaration-link}, logged and stored
- * @param reference a pointer to the business object such as {@code recruitment-case:123}, logged and stored
- * @param replyTo   optional Reply-To address; never logged
- */
 public record MailMessage(
     String recipient,
     String subject,
@@ -47,14 +37,10 @@ public record MailMessage(
         this(recipient, subject, textBody, purpose, reference, replyTo, null);
     }
 
-    /** The same message with an HTML alternative; the text body stays for clients that do not show HTML. */
     public MailMessage withHtml(String html) {
         return new MailMessage(recipient, subject, textBody, purpose, reference, replyTo, html);
     }
 
-    /**
-     * Addresses, subject and body never appear rendered.
-     */
     @Override
     public String toString() {
         return "MailMessage[purpose=" + purpose + ", reference=" + reference + ']';

@@ -23,10 +23,6 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * A thread of a space: its starting message, the replies (oldest first) and the reactions on all of them.
- * {@code id} is the thread resource name, {@code startMessageId} the name of the starting message.
- */
 public record ChatThread(
     String id,
     String startMessageId,

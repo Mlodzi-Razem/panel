@@ -21,11 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * The community page. Always built from the Panel's archive; {@code status} says how fresh and how writable it is:
- * OK (live or native), NOT_CONFIGURED (no binding), DISABLED (the Chat provider is off), MISSING (the space is
- * deleted or forbidden: read-only copy) or UNAVAILABLE (Chat does not answer right now: read-only copy).
- */
 public record CommunityFeed(
     String status,
     ChatMode mode,

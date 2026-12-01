@@ -17,11 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.community;
 
-/**
- * A Google call failed; the message is a short code (no response bodies, no personal data). {@code gone} means the
- * source of truth answered 403/404/410: the space is deleted or the app lost access (the Panel then marks the
- * binding MISSING); every other failure (timeouts, 5xx, token problems) is only "unavailable" and changes no state.
- */
 public class CommunityBackendException extends RuntimeException {
     private final boolean gone;
 

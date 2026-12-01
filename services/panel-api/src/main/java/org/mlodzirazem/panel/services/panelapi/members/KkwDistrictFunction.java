@@ -19,9 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.members;
 
 import java.util.Set;
 
-/**
- * A KKW member who also holds a function in the given districts and so may not administer their votes
- * (Art. 39.6).
- */
 public record KkwDistrictFunction(long memberId, long kkwBodyId, Set<Long> districtIds) {
 }

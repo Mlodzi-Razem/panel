@@ -15,11 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/**
- * What follows from a change in the composition of an organ: the resources linked to the organ (extra Google groups,
- * shared mailboxes, Drive folders), the synchronisation of its Google groups after every change of its mandates, the
- * status of that synchronisation and the "what will happen" preview shown before a function is granted or ended.
- */
 @NullMarked
 @ApplicationModule(
     displayName = "Organ synchronisation",

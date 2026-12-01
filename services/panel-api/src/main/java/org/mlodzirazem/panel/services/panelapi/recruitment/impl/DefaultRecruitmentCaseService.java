@@ -64,12 +64,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 class DefaultRecruitmentCaseService implements RecruitmentCaseService {
-    /**
-     * The pre-declaration cluster owned by M2 (intake). Edges and per-state rejection reasons come
-     * from {@link RecruitmentRules} — the single state machine shared with the M3 workflow engine;
-     * this service only checks that the target stays inside the intake cluster (a post-declaration
-     * target such as DECLARATION_RECEIVED, PROBATION or ACCEPTED is milestone M3 and is refused here).
-     */
     private static final Set<RecruitmentCaseStatus> INTAKE_STATES =
         EnumSet.of(RecruitmentCaseStatus.NEW, RecruitmentCaseStatus.IN_PROGRESS,
             RecruitmentCaseStatus.NO_CONTACT, RecruitmentCaseStatus.AWAITING_DECLARATION);
@@ -195,7 +189,6 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
         cases.saveAndFlush(candidateCase);
         publisher.publishEvent(new RecruitmentCaseStatusChanged(caseId, candidateCase.getDistrict().getId(), from, target));
 
-        // the target status is a code, not a value: the timeline names the stage the case moved to
         events.saveAndFlush(newEvent(candidateCase, RecruitmentCaseEventType.STATUS_CHANGED,
             "{\"fields\": [\"status\"], \"to\": \"" + target.name() + "\"}"));
         auditLog.record("recruitment :: case-transition",
@@ -279,9 +272,6 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
                     return new RecruitmentCaseTransitionOption(target, false, null, "CASE_NOT_OPEN");
                 }
 
-                // The declaration arrival stays visible but explicitly blocked: it is artifact-gated
-                // (M4a). ACCEPTED is the member admission (M6a): enabled once both collegial
-                // decisions are on record, otherwise blocked with the code the engine would answer.
                 if (from == RecruitmentCaseStatus.AWAITING_DECLARATION
                     && target == RecruitmentCaseStatus.DECLARATION_RECEIVED) {
                     return new RecruitmentCaseTransitionOption(target, false, null, "DECLARATION_ARTIFACT_REQUIRED");
@@ -308,13 +298,6 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
             .toList();
     }
 
-    /**
-     * Validates and applies candidate fields. Blank strings clear optional fields, but the names are
-     * never clearable: they mirror the DB CHECK pair ((candidate_first_name IS NULL) =
-     * (candidate_last_name IS NULL)) plus the "non-anonymised cases keep their names" invariant, and
-     * M2 never anonymises. The birth date, when known, must pass the ordinary-membership admission
-     * age, because recruitment leads to członkostwo zwyczajne.
-     */
     private Set<RecruitmentCandidateField> validateAndApply(
         TRecruitmentCase candidateCase,
         Map<RecruitmentCandidateField, @Nullable Object> values
@@ -365,10 +348,6 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
         return candidateCase;
     }
 
-    /**
-     * A note stays possible on a closed (but not yet anonymised) case, e.g. to record why data was
-     * minimised; an anonymised case accepts no new content.
-     */
     private TRecruitmentCase writable(long caseId) {
         TRecruitmentCase candidateCase = get(caseId);
 

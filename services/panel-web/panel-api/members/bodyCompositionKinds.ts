@@ -15,5 +15,4 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/** The kinds of resource an organ can own besides its main group; no imports, so client components may use it. */
 export const linkedResourceKinds = ['GOOGLE_GROUP', 'SHARED_MAILBOX', 'DRIVE_FOLDER'] as const;

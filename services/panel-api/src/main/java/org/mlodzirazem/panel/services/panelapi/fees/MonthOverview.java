@@ -20,12 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.fees;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 
-/**
- * @param expected      sum of the non-cancelled dues of the month
- * @param collected     the part of them covered by payment allocations
- * @param members       members with a non-cancelled due in the month
- * @param membersPaid   of them, those whose due is fully paid
- */
 public record MonthOverview(
     YearMonth month,
     BigDecimal expected,

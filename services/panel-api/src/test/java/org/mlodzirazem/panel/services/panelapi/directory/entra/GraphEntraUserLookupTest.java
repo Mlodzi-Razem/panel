@@ -309,10 +309,6 @@ class GraphEntraUserLookupTest {
         };
     }
 
-    /**
-     * A throwaway self-signed RSA credential minted at test runtime with the JDK's bundled {@code keytool}: the tree
-     * carries no BouncyCastle, and this way no test dependency is added. EC keys flow identically, signing ES256.
-     */
     private record Fixture(String certificatePem, String keyPem, X509Certificate certificate) {
         private static Fixture generate() throws Exception {
             Path keyStorePath = Files.createTempFile("panel-entra-test", ".p12");

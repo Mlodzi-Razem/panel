@@ -53,7 +53,6 @@ class BodyCompositionApiTest extends ApiTestSupport {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("memberId", member.getId());
         request.put("memberTypeId", memberType(BodyKind.DISTRICT_BOARD, "MEMBER").getId());
-        // the tiny test district makes the ZO size warning apply; confirming it is part of the normal flow
         request.put("confirmedWarnings", List.of("DISTRICT_BOARD_SIZE_EXCEEDS_STATUTE", "FULL_LEGAL_CAPACITY_REQUIRED"));
 
         return request;
@@ -110,7 +109,6 @@ class BodyCompositionApiTest extends ApiTestSupport {
             + "?endDate=" + java.time.LocalDate.now().plusDays(1));
         assertThat(ended.status()).isEqualTo(200);
 
-        // a correction of a mistaken entry stays with BODIES_MANAGE
         Res voided = post(coordinator, "/bodies/" + ownBoard + "/memberships/" + membershipId + "/void",
             Map.of("reason", "test"));
         assertThat(voided.status()).isEqualTo(403);
@@ -131,7 +129,6 @@ class BodyCompositionApiTest extends ApiTestSupport {
         assertThat(self.status()).isEqualTo(422);
         assertThat(self.code()).isEqualTo("SELF_ASSIGNMENT_NOT_ALLOWED");
 
-        // a ZK member may not sit in a ZO at the same time (statute): the rule is reported, not bypassed
         Res incompatible = post(coordinator, "/bodies/" + ownBoard + "/memberships", assignment(zkMember));
         assertThat(incompatible.status()).isEqualTo(422);
         assertThat(incompatible.code()).isEqualTo("INCOMPATIBLE_MEMBERSHIP");
@@ -159,7 +156,6 @@ class BodyCompositionApiTest extends ApiTestSupport {
             .contains("{\"permission\":\"BODY_COMPOSITION_MANAGE\",\"scope\":\"BODY\"}")
             .contains("\"CONTACT_PERSONAL_DATA_READ\"");
 
-        // a function of another organ is not previewable here
         long zkType = memberType(BodyKind.NATIONAL_BOARD, "MEMBER").getId();
         assertThat(get(coordinator, "/bodies/" + ownBoard + "/access-preview?memberTypeId=" + zkType).status()).isEqualTo(404);
     }

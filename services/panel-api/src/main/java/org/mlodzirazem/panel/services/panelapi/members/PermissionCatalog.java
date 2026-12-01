@@ -24,10 +24,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * The catalogue of permissions from {@code permissions.yml}: names, descriptions, shortcuts, groups and the scopes a
- * permission may be granted in. Checked against the Java and PostgreSQL enums at start-up.
- */
 public interface PermissionCatalog {
     List<Group> groups();
 
@@ -35,7 +31,6 @@ public interface PermissionCatalog {
 
     Optional<Definition> find(PermissionType permission);
 
-    /** Whether the permission may be granted to a function in the scope; false for permissions not in the catalogue. */
     default boolean allows(PermissionType permission, PermissionScope scope) {
         return find(permission).map(d -> d.scopes().contains(scope)).orElse(false);
     }

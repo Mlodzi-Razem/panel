@@ -1,27 +1,11 @@
-# deploy/stage/Makefile — ergonomics for the STAGE environment on the VPS
-# (mirrors the style of dev/Makefile; see deploy/stage/README.md).
-#
-# On the VPS:  cd /opt/panel-stage && make up      (also works via make -C)
-# From a dev Mac (config validation only):  make -C deploy/stage config
-#
-# Env files:  .env.stage is the owner's file; release.env is written by
-# ci/deploy-on-vps.sh on every GitHub-driven release and points compose at the
-# GHCR images of the current release. Both are used when present, so `make up`
-# keeps working no matter which release path was used last.
-
 STAGE_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 REPO_ROOT := $(abspath $(STAGE_DIR)/../..)
 
-# Before the owner creates .env.stage, commands fall back to the example env
-# (placeholders only), so `make config` works out of the box.
 ENV_FILE := $(if $(wildcard $(STAGE_DIR)/.env.stage),.env.stage,.env.stage.example)
-# release.env joins in only after the first deploy from CI (GHCR refs).
 RELEASE_ENV := $(if $(wildcard $(STAGE_DIR)/release.env),--env-file release.env,)
 
 COMPOSE := docker compose -f docker-compose.stage.yaml --env-file $(ENV_FILE) $(RELEASE_ENV)
 
-# Commands that need live values fail with a hint instead of deploying
-# placeholders (RUNBOOK §2).
 define REQUIRE_LIVE
 	@if [ ! -f "$(STAGE_DIR)/.env.stage" ]; then \
 	    echo "Brak .env.stage w $(STAGE_DIR) — utwórz wg deploy/stage/RUNBOOK.md §2."; \

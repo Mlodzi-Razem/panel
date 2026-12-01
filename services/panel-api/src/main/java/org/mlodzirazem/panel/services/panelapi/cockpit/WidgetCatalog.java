@@ -26,10 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * The widgets a dashboard may hold and the rules of a valid layout. The API serves this catalog to the front end and
- * validates every saved layout and every data request against it, so a stored tile can always be drawn.
- */
 public final class WidgetCatalog {
     public static final int GRID_COLUMNS = 12;
     public static final int MAX_ROWS = 200;
@@ -46,7 +42,6 @@ public final class WidgetCatalog {
     public static final List<String> METRICS = List.of("BALANCE", "INCOME", "EXPENSE", "NET", "COLLECTION_RATE",
         "ARREARS_AMOUNT", "MISSING_DOCUMENTS", "KSEF_DOCUMENTS");
 
-    /** The stat metrics that show the ledger (bank, cash, documents) and so need global FEES_READ. */
     static final List<String> LEDGER_METRICS = List.of("BALANCE", "INCOME", "EXPENSE", "NET", "MISSING_DOCUMENTS",
         "KSEF_DOCUMENTS");
 
@@ -93,10 +88,6 @@ public final class WidgetCatalog {
         return SPECS;
     }
 
-    /**
-     * The catalog as the given reader may use it: a reader without global FEES_READ gets no ledger widgets and, in
-     * the stat widget, only the fee metrics.
-     */
     public static List<WidgetSpec> widgetsFor(CockpitScope scope) {
         if (scope.global()) {
             return SPECS;
@@ -118,10 +109,6 @@ public final class WidgetCatalog {
         return new WidgetSpec(spec.type(), params, spec.defaultWidth(), spec.defaultHeight(), false);
     }
 
-    /**
-     * Whether a tile with these (validated) parameters shows ledger figures and so needs global FEES_READ: a widget
-     * marked {@code globalOnly}, or a stat tile with a ledger metric.
-     */
     public static boolean needsGlobal(WidgetSpec spec, Map<String, String> params) {
         return spec.globalOnly() || spec.type().equals("stat") && LEDGER_METRICS.contains(params.get("metric"));
     }
@@ -140,10 +127,6 @@ public final class WidgetCatalog {
         return spec;
     }
 
-    /**
-     * Checks the parameters against the widget and returns them in canonical form (trimmed, ids sorted); unknown or
-     * invalid parameters are refused, absent optional ones stay absent.
-     */
     public static Map<String, String> validateParams(WidgetSpec spec, Map<String, String> raw) {
         Map<String, String> result = new LinkedHashMap<>();
 
@@ -171,7 +154,6 @@ public final class WidgetCatalog {
         return result;
     }
 
-    /** {@link #validateParams} with the defaults of absent optional parameters filled in: what a data request uses. */
     public static Map<String, String> resolveParams(WidgetSpec spec, Map<String, String> raw) {
         Map<String, String> result = new LinkedHashMap<>(validateParams(spec, raw));
 
@@ -184,15 +166,10 @@ public final class WidgetCatalog {
         return result;
     }
 
-    /** Validates a layout against the whole catalog and returns its tiles with canonical parameters. */
     public static List<Tile> validateLayout(@Nullable List<Tile> layout) {
         return validateLayout(layout, CockpitScope.all());
     }
 
-    /**
-     * Validates a layout and returns its tiles with canonical parameters. A tile the reader may not draw (ledger
-     * figures for a district reader, a district outside their own) is refused with {@code TILE_NOT_IN_SCOPE}.
-     */
     public static List<Tile> validateLayout(@Nullable List<Tile> layout, CockpitScope scope) {
         if (layout == null) {
             throw invalid("LAYOUT_REQUIRED", "The layout is required");

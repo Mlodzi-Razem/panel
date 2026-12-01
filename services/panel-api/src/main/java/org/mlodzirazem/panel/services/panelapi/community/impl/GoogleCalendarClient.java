@@ -35,7 +35,6 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Google Calendar API v3 {@code events.list} (read-only scope) with {@code singleEvents=true}, soonest first. */
 final class GoogleCalendarClient implements CalendarClient {
     static final String SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
     private static final JsonMapper JSON = JsonMapper.builder().build();

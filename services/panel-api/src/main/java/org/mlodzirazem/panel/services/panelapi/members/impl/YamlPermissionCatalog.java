@@ -39,11 +39,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Reads {@code permissions.yml}. A file that is malformed (unknown group or scope, missing text, duplicate code or
- * shortcut) stops the application with a message naming the entry; the comparison with the enums is
- * {@link PermissionCatalogValidator}.
- */
 @Component
 public class YamlPermissionCatalog implements PermissionCatalog {
     static final String RESOURCE = "permissions.yml";
@@ -64,7 +59,6 @@ public class YamlPermissionCatalog implements PermissionCatalog {
         definitions.forEach(d -> byCode.put(d.code(), d));
     }
 
-    /** Parses a catalogue without starting anything; throws {@link IllegalStateException} naming the broken entry. */
     static Parsed parse(InputStream yaml) {
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);

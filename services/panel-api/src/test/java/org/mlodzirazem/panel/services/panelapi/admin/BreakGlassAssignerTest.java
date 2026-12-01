@@ -146,8 +146,6 @@ class BreakGlassAssignerTest extends DomainTestSupport {
 
     @Test
     void aDatabaseIdIsNeverUsedWithoutTheExplicitPrefix() {
-        // F0-1: a number no member carries must not silently become a database id (a typo could
-        // hand the global function to someone else); the operator has to write id:<n> on purpose.
         BreakGlassReport bare = run(FUNCTION, String.valueOf(member.getId()), false);
 
         assertThat(bare.exitCode()).isEqualTo(1);
@@ -161,7 +159,6 @@ class BreakGlassAssignerTest extends DomainTestSupport {
 
     @Test
     void aZeroPaddedNumberIsAlwaysAMemberNumberNeverADatabaseId() {
-        // Stage after the register import: the owner's record is 000205, another member has database id 205.
         TMember other = newMember("Olga", "Inna", "slaskie");
         String padded = String.format("%06d", other.getId());
         jdbc.update("UPDATE members SET member_id = ? WHERE id = ?", padded, member.getId());
@@ -187,7 +184,6 @@ class BreakGlassAssignerTest extends DomainTestSupport {
         jdbc.update("UPDATE members SET member_id = ? WHERE id = ?",
             String.format("%06d", other.getId()), member.getId());
 
-        // Unpadded digits are a member number only: the member carrying it is the one resolved.
         BreakGlassReport report = run(FUNCTION, String.valueOf(other.getId()), false);
 
         assertThat(report.render()).contains("resolved by member number").doesNotContain("resolved by database id");

@@ -1,6 +1,3 @@
-{{- /* Gateway API v1. For the letsencrypt TLS flow an extra HTTP:80 listener
-       serves ACME HTTP-01 challenges (cert-manager gatewayHTTP01 solver);
-       the origin-ca flow keeps the single HTTPS listener. */ -}}
 {{- if .Values.panel.gateway.install -}}
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway

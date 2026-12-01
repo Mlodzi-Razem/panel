@@ -22,9 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.Set;
 
-/**
- * Filter on the primary district of members; {@link #all()} disables it.
- */
 public record DistrictScope(@Nullable Set<Long> districtIds) {
     public DistrictScope {
         districtIds = districtIds == null ? null : Set.copyOf(districtIds);

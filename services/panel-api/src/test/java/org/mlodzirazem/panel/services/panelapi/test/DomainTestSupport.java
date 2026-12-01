@@ -67,7 +67,6 @@ public abstract class DomainTestSupport {
 
     @BeforeEach
     protected void cleanDomainData() {
-        // TRUNCATE, not DELETE: the register is append-only (row triggers reject DELETE, G-10)
         jdbc.execute("TRUNCATE TABLE suspension_mandate_endings, suspensions");
         cleanFees();
         jdbc.execute("DELETE FROM recruitment_intake_events");
@@ -94,7 +93,6 @@ public abstract class DomainTestSupport {
         jdbc.execute("DELETE FROM bodies WHERE code IS NULL OR code LIKE 'test-%'");
         removeCustomOrganKinds();
         jdbc.execute("DELETE FROM member_identities");
-        // append-only register (DELETE is refused by trigger): TRUNCATE is not a row-level event, so it passes
         jdbc.execute("TRUNCATE member_membership_acts");
         jdbc.execute("DELETE FROM members");
     }
@@ -110,11 +108,6 @@ public abstract class DomainTestSupport {
         jdbc.execute("DELETE FROM finance_categories WHERE code LIKE 'TEST\\_%'");
     }
 
-    /**
-     * Gives the member a district function that can read but not manage. No seeded function is like that any more
-     * (the ZO treasurer has at least the board's rights), while the "read is not manage" checks still need one.
-     * Test-only data: created on demand and removed around every test.
-     */
     protected TBodyMembership grantDistrictReader(TMember member, String districtSlug) {
         jdbc.execute("INSERT INTO permission_group (name, scope, is_admin) VALUES ('Test district reader', 'LOCAL', FALSE) "
             + "ON CONFLICT (scope, name) DO NOTHING");
@@ -129,7 +122,6 @@ public abstract class DomainTestSupport {
         return grant(member, board(districtSlug), "TEST_READER");
     }
 
-    /** Organ kinds made by the administration API (not statutory) with their functions and matrix, around every test. */
     @AfterEach
     protected void removeCustomOrganKinds() {
         String custom = "(SELECT mt.id FROM body_template_member_types mt "

@@ -1,8 +1,5 @@
 package org.mlodzirazem.panel.services.panelapi.directory.api.provisioning;
 
-/**
- * The kind of {@link AccountSubject} in a flat form that serialises without type information.
- */
 public enum SubjectKind {
     MEMBER,
     CANDIDATE;

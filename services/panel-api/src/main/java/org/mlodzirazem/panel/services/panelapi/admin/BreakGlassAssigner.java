@@ -45,7 +45,6 @@ import java.util.Optional;
 class BreakGlassAssigner {
     static final String OPERATION_ID = "admin :: break-glass";
 
-    /** Explicit marker for a database id; without it a number is always a member number (F0-1). */
     static final String DATABASE_ID_PREFIX = "id:";
 
     private final TBodyRepository bodies;
@@ -67,10 +66,6 @@ class BreakGlassAssigner {
         return run(function, memberIdentifier, operator, reason, null, apply);
     }
 
-    /**
-     * @param decisionReference the resolution(s) the function rests on, stored on the membership when given
-     *                          (e.g. the ZK resolution granting a power of attorney and the RK approval)
-     */
     @Transactional
     public BreakGlassReport run(
         @Nullable String function,
@@ -158,8 +153,6 @@ class BreakGlassAssigner {
         lines.add("Mode: " + (apply ? "apply" : "dry run"));
         lines.add("Function: " + bodyCode + ":" + typeCode + " (body " + body.getId() + ", member type "
             + memberType.getId() + ")");
-        // Report the record that was resolved, not the operator's input: the number and the database
-        // id only, never names or the e-mail address (F0-1, RODO).
         lines.add("Member: resolved " + resolutionOf(identifier) + " (member number "
             + member.getMemberId() + ", database id " + member.getId() + ")");
         lines.add("Valid from: " + today + ", open-ended; Art. 20/21/52 checks and the lockout guard are bypassed");
@@ -208,21 +201,12 @@ class BreakGlassAssigner {
         return new BreakGlassReport(CliMode.EXIT_OK, lines);
     }
 
-    /**
-     * Resolves the member by domain email, member number or database id.
-     *
-     * <p>Member numbers are compared numerically ({@code 205} = {@code 000205}): the imported register keeps
-     * them unpadded, admissions allocate them zero-padded. Unpadded numbers overlap database ids after an
-     * import, so a leading zero marks a member number only, and an unpadded number that is both one member's
-     * number and another member's database id is rejected rather than guessed.
-     */
     private Optional<TMember> resolve(String identifier, List<String> problems) {
         if (identifier.contains("@")) {
             return members.findByDomainEmailIgnoreCase(identifier);
         }
 
         if (identifier.startsWith(DATABASE_ID_PREFIX)) {
-            // F0-1: a database id is used only when the operator writes the prefix explicitly.
             String digits = identifier.substring(DATABASE_ID_PREFIX.length());
 
             if (digits.isEmpty() || digits.length() > 18 || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) {
@@ -236,8 +220,6 @@ class BreakGlassAssigner {
             return members.findByMemberId(identifier);
         }
 
-        // No fallback to a database id: a typo or a not-yet-issued number must never resolve to
-        // someone else's row (F0-1).
         List<TMember> byNumber = members.findByMemberNumber(stripLeadingZeros(identifier));
 
         if (byNumber.size() > 1) {
@@ -249,7 +231,6 @@ class BreakGlassAssigner {
         return byNumber.stream().findFirst();
     }
 
-    /** How the identifier was resolved, printed in the report — never the identifier itself. */
     private static String resolutionOf(String identifier) {
         if (identifier.contains("@")) {
             return "by domain email";

@@ -22,11 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Art. 10 ust. 3 and art. 18 ust. 1 pkt 2 as a proposal. {@code outstanding} are the mandates the person still holds
- * at the loss date and that the operator may end; {@code conflicting} started after the loss date and need a manual
- * correction in the bodies module.
- */
 public record PositionLoss(
     boolean applicable,
     @Nullable LocalDate dueOn,

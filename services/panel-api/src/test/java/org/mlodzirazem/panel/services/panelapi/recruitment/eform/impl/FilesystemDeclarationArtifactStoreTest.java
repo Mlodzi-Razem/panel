@@ -64,7 +64,6 @@ class FilesystemDeclarationArtifactStoreTest {
 
     @Test
     void anUnusableDirectoryStopsTheBootWithAReadableMessage() throws IOException {
-        // below a regular file: unusable even for root, so the test does not depend on the build user
         Path directory = Files.createFile(temp.resolve("not-a-directory")).resolve("declarations");
 
         assertThatThrownBy(storeIn(directory)::requireWritableDirectory)

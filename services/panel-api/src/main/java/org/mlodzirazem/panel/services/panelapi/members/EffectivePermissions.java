@@ -76,10 +76,6 @@ public final class EffectivePermissions {
             || (g.scope() == PermissionScope.BODY && g.targetId() != null && g.targetId() == bodyId)));
     }
 
-    /**
-     * Whether the permission applies to a member with the given affiliations: GLOBAL always, LOCAL through the
-     * member's primary district, and for boards of a supporting district only contact data read.
-     */
     public boolean canForMember(PermissionType permission, MemberDistricts districts) {
         for (PermissionGrant grant : grants) {
             if (grant.permission() != permission) {
@@ -105,10 +101,6 @@ public final class EffectivePermissions {
         return false;
     }
 
-    /**
-     * District ids where the permission applies (all districts for a GLOBAL grant). For
-     * CONTACT_PERSONAL_DATA_READ the members visible there are those with the district as primary or supporting.
-     */
     public Set<Long> districtsWith(PermissionType permission) {
         Set<Long> result = new HashSet<>();
 

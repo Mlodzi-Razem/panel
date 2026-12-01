@@ -56,17 +56,11 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The Chat events endpoint over HTTP with the real security chains: a token Google did not sign for this app is a 401
- * and nothing is read; the commands only read; the card actions touch only the asker's own notifications.
- */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
         "management.server.port=0",
         "spring.config.import=file:src/main/resources/application.yml",
-        // application.yml registers the SpringApplication admin MBean; a second cached context in the same JVM
-        // (ServiceAuthenticationTest imports the same file) would collide on its name
         "spring.application.admin.enabled=false",
         "panel.chat.events.enabled=true",
         "panel.chat.events.audience=1234567890",
@@ -172,9 +166,7 @@ class ChatEventsApiTest extends DomainTestSupport {
         assertThat(post("Bearer ", body).status()).isEqualTo(401);
         assertThat(post("Bearer not-a-jwt", body).status()).isEqualTo(401);
         assertThat(post("Basic abc", body).status()).isEqualTo(401);
-        // a bad signature: valid claims signed with another key
         assertThat(post("Bearer " + token(STRANGER, ISSUER, AUDIENCE, 300), body).status()).isEqualTo(401);
-        // right key, but meant for another app, issued by someone else, or expired
         assertThat(post("Bearer " + token(GOOGLE, ISSUER, "999", 300), body).status()).isEqualTo(401);
         assertThat(post("Bearer " + token(GOOGLE, "someone@else.example", AUDIENCE, 300), body).status()).isEqualTo(401);
         assertThat(post("Bearer " + token(GOOGLE, ISSUER, AUDIENCE, -3600), body).status()).isEqualTo(401);

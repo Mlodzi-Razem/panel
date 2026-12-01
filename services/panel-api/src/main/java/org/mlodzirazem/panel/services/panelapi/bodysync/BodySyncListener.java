@@ -24,7 +24,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/** After the transaction that changed a mandate has committed: synchronise that organ (asynchronously). */
 @Slf4j
 @Component
 @RequiredArgsConstructor

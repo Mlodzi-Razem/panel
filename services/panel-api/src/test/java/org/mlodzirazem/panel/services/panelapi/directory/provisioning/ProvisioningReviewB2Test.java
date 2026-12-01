@@ -32,11 +32,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
-/**
- * Review of B2 (security review 2026-11-28, W1-W7 and D1-D15): lease renewal, visible holds, audit of the asker, failure
- * modes of Graph answers, the guard for trial accounts, the SEC-24 preconditions, the 403 window, and the link handling.
- * Runs against the fake Graph only; the dummy tenant and token of {@link ProvisioningTestSupport} are used.
- */
 @ExtendWith(OutputCaptureExtension.class)
 class ProvisioningReviewB2Test extends EnabledProvisioningTest {
     private static final String NOW_ISO = Instant.now().toString();
@@ -50,8 +45,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
 
     @Autowired
     ProvisioningProperties properties;
-
-    // ------------------------------------------------------------------------------------------------- helpers
 
     private static String upnPath(String upn) {
         return "/v1.0/users/" + upn.replace("@", "(@|%40)").replace(".", "\\.");
@@ -80,7 +73,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
             .withHeader("Content-Type", "application/json").withBody(status == 200 ? "{}" : "{\"error\":{\"code\":\"Forbidden\"}}")));
     }
 
-    /** Everything a member creation needs from Graph; the licence answer decides the outcome of the last step. */
     private String stubMemberCreation(int member, int licenceStatus) {
         String oid = oid(member);
         String number = numberOf(member);
@@ -105,14 +97,12 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         return oid;
     }
 
-    /** The owner id the worker writes into its leases (private to the worker; read for the test only). */
     private String workerOwner() throws ReflectiveOperationException {
         Field field = ProvisioningWorker.class.getDeclaredField("owner");
         field.setAccessible(true);
         return (String) field.get(worker);
     }
 
-    /** A trial account with the given registry status, disabled long enough ago, and the given Graph state of the object. */
     private long deletionOf(long caseId, String status, boolean graphEnabled, String employeeId) {
         String oid = oid((int) caseId);
         String number = String.format("%06d", 990_000 + caseId);
@@ -127,9 +117,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         return task;
     }
 
-    // ------------------------------------------------------------------------------------------------- W1
-
-    /** W1: a task whose lease ran out inside a batch is taken over by another replica and must not run twice. */
     @Test
     void aTaskWhoseLeaseExpiredInsideABatchIsNotRunByTheSlowWorker() throws ReflectiveOperationException {
         stubMemberCreation(5, 200);
@@ -153,9 +140,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(taskState(second)).isEqualTo("RUNNING");
     }
 
-    // ------------------------------------------------------------------------------------------------- W2
-
-    /** W2: a held task is visible in the log with its id and its hold code, and nothing else. */
     @Test
     void aHeldTaskLeavesAWarningWithItsIdAndCodeOnly(CapturedOutput output) {
         long task = enqueue(new ProvisioningRequest.CreateMemberAccount(40));
@@ -168,9 +152,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(output.getOut()).doesNotContain(numberOf(40));
     }
 
-    // ------------------------------------------------------------------------------------------------- W4
-
-    /** W4: the person who asked for an ADOPT or an ENABLE is written to the audit at the request, with the ids only. */
     @Test
     void theRequestsToAdoptOrEnableAndTheSupersessionAreAudited() {
         enqueue(new ProvisioningRequest.AdoptMemberAccount(16));
@@ -183,9 +164,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(auditPayloads("directory :: job-supersede")).contains("SUPERSEDED");
     }
 
-    // ------------------------------------------------------------------------------------------------- W6
-
-    /** W6: a disable of an account outside the registry is a visible failure, never a silent skip. */
     @Test
     void disablingAnAccountOutsideTheRegistryFailsVisibly() {
         long task = enqueue(new ProvisioningRequest.DisableAccount(new AccountSubject.Member(29), 1));
@@ -197,9 +175,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(graphRequests()).isEmpty();
     }
 
-    // ------------------------------------------------------------------------------------------------- W7
-
-    /** W7 (SEC-3c): a trial account that Graph shows with an employeeId is refused by the guard. */
     @Test
     void aTrialAccountWithAnEmployeeIdIsNotManaged() {
         String oid = oid(3);
@@ -214,7 +189,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(count("PATCH", "/v1.0/users/" + oid)).isZero();
     }
 
-    /** W7 (SEC-24): an active trial account is never deleted. */
     @Test
     void aTrialAccountThatIsNotDisabledIsNotDeleted() {
         long task = deletionOf(4, "ACTIVE", false, null);
@@ -222,7 +196,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(taskError(task)).isEqualTo("PRECONDITION_FAILED");
     }
 
-    /** W7 (SEC-24): a registry-disabled trial account that Graph shows as enabled is not deleted. */
     @Test
     void aTrialAccountEnabledInEntraIsNotDeleted() {
         long task = deletionOf(5, "DISABLED", true, null);
@@ -230,7 +203,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(taskError(task)).isEqualTo("PRECONDITION_FAILED");
     }
 
-    /** W7 (SEC-24): a trial account that has received an employeeId in Entra is not deleted. */
     @Test
     void aTrialAccountWithAnEmployeeIdInEntraIsNotDeleted() {
         long task = deletionOf(6, "DISABLED", false, "990006");
@@ -238,9 +210,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(taskError(task)).isEqualTo("ACCOUNT_NOT_MANAGED");
     }
 
-    /**
-     * W7 (SEC-33): a 403 on the licence is retried only while the account is inside the grace window, and final after it.
-     */
     @Test
     void aForbiddenLicenceIsRetriedOnlyInsideTheGraceWindow() {
         String oid = stubMemberCreation(70, 403);
@@ -258,7 +227,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(taskError(task)).isEqualTo("GRAPH_FORBIDDEN");
     }
 
-    /** W7 (O4): a 400 about a group membership that is not "already exists" is a refusal, not a success. */
     @Test
     void aGroupRefusalThatIsNotAnExistingMembershipFailsVisibly() {
         String objectId = memberInGroup(63);
@@ -275,10 +243,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         GRAPH.verify(1, postRequestedFor(urlPathEqualTo("/v1.0/groups/" + GROUP + "/members/$ref")).withRequestBody(containing(objectId)));
     }
 
-    /**
-     * W7 (SEC-6/SEC-43) and D15: a paging link of the group-owner lookup (the one the worker follows) that does not lead to
-     * Graph, or is malformed, is refused and never followed.
-     */
     @ParameterizedTest
     @ValueSource(strings = {"prefix", "userinfo", "protocol-relative", "malformed"})
     void aNextLinkOutsideGraphIsRefusedAndNeverFollowed(String variant) {
@@ -302,9 +266,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(count("DELETE", objectId)).isZero();
     }
 
-    // ------------------------------------------------------------------------------------------------- D1
-
-    /** D1: the configured forbidden list adds to the built-in list; the self-empowering permissions are always there. */
     @Test
     void theForbiddenPermissionsAreAddedToTheBuiltInList() {
         assertThat(properties.forbiddenPermissions()).contains("User.ReadWrite.All", "AppRoleAssignment.ReadWrite.All",
@@ -313,9 +274,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(gate.forbiddenRoles(jwt("Mail.Send", "UserAuthMethod-TAP.ReadWrite.All"))).isEmpty();
     }
 
-    // ------------------------------------------------------------------------------------------------- D3
-
-    /** D3: an object made by hand under the member's UPN, without the member's employeeId, is never taken over. */
     @Test
     void anObjectMadeByHandUnderTheMemberUpnIsNotTakenOver() {
         String oid = oid(90);
@@ -329,9 +287,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(taskError(task)).isEqualTo("UPN_CONFLICT");
     }
 
-    // ------------------------------------------------------------------------------------------------- D4
-
-    /** D4: a replayed disable (already disabled in Entra) still revokes the sessions and writes nothing else. */
     @Test
     void aReplayedDisableStillRevokesTheSessions() {
         String oid = oid(21);
@@ -347,9 +302,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         assertThat(count("POST", "revokeSignInSessions")).isEqualTo(1);
     }
 
-    // ------------------------------------------------------------------------------------------------- D5
-
-    /** D5: a RUNNING task with an expired lease that already used every attempt is failed, not claimed again. */
     @Test
     void aTaskThatKilledItsWorkerOnEveryAttemptEndsFailed() {
         long task = enqueue(new ProvisioningRequest.CreateMemberAccount(91));
@@ -369,9 +321,6 @@ class ProvisioningReviewB2Test extends EnabledProvisioningTest {
         });
     }
 
-    // ------------------------------------------------------------------------------------------------- D6
-
-    /** D6: after a 429 this replica claims and runs nothing more for the Retry-After; the rest of the batch goes back. */
     @Test
     void aThrottledReplicaGivesTheRestOfItsBatchBackWithoutAnAttempt() {
         GRAPH.stubFor(get(urlPathMatching(upnPath(numberOf(31) + "@" + DOMAIN))).willReturn(aResponse().withStatus(429)

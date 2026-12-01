@@ -22,18 +22,9 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.mail.MailDeliv
 
 import java.time.Instant;
 
-/**
- * The delivery log: names only, never an address, subject or body.
- */
 interface MailDeliveries {
-    /**
-     * External deliveries that Graph accepted since the given instant.
-     */
     long countExternalSentSince(Instant since);
 
-    /**
-     * Appends a row in its own transaction, so that it survives a rollback of the caller's transaction.
-     */
     void record(
         String purpose,
         @Nullable String reference,

@@ -55,10 +55,6 @@ class RpcEventsIntegrationTest {
     static AnnotationConfigApplicationContext context;
     static RpcEventPublisher publisher;
 
-    // The context is owned by this class rather than by @SpringBootTest on purpose. This class runs in parallel with
-    // other test classes, and the contexts they load can push this one out of the shared LRU context cache, which
-    // closes it while its tests are still running. The closed task executor then rejects the pending timeout signal
-    // ("Scheduler unavailable" instead of "Timeout").
     @BeforeAll
     static void startContext() {
         context = new AnnotationConfigApplicationContext(

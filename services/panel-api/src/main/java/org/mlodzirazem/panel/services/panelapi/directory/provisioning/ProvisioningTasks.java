@@ -42,21 +42,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * SQL of the outbox ({@code directory_provisioning_tasks}). It stores references only: no names, addresses, user
- * principal names, object ids of Graph, Graph messages or passes.
- */
 @Slf4j
 @Component
 class ProvisioningTasks {
-    /** Serialises the claim across replicas (the hourly limit is counted under it). */
     private static final long CLAIM_LOCK = 0x50524f56L;
     private static final String DESTRUCTIVE = "('DISABLE_ACCOUNT', 'DELETE_ACCOUNT', 'REMOVE_GROUP_MEMBER')";
 
-    /**
-     * @param readySince the creation, or the last retry / release by a person
-     * @param released   released from HELD by a person: skips the age and hourly-limit holds
-     */
     record Task(long id, ProvisioningOperation operation, AccountSubject subject, @Nullable Long relatedCaseId,
                 @Nullable Long mappingId, @Nullable Long occurrenceId, ProvisioningTaskState state, int attempts,
                 Instant nextAttemptAt, @Nullable ProvisioningErrorCode errorCode, Instant createdAt,
@@ -80,9 +71,6 @@ class ProvisioningTasks {
         this.events = events;
     }
 
-    /**
-     * Idempotency key: {@code operation:subjectType:subjectId[:mappingId][:occurrenceId]}.
-     */
     static String key(ProvisioningRequest request) {
         AccountSubject subject = request.subject();
         StringBuilder key = new StringBuilder(request.operation().name()).append(':').append(kind(subject)).append(':').append(subject.id());
@@ -98,9 +86,6 @@ class ProvisioningTasks {
         return key.toString();
     }
 
-    /**
-     * Inserts the task in the caller's transaction; empty when the key exists already.
-     */
     Optional<Long> insert(ProvisioningRequest request, @Nullable Long relatedCaseId, @Nullable Long actorMemberId) {
         return jdbc.sql("INSERT INTO directory_provisioning_tasks (operation, subject_kind, subject_id, related_case_id, mapping_id, "
                 + "occurrence_id, idempotency_key, created_by_member_id) "
@@ -127,9 +112,6 @@ class ProvisioningTasks {
             .query(ProvisioningTasks::map).single();
     }
 
-    /**
-     * An opposite task of the same subject (and mapping) that has not started yet gives way to the newer intent.
-     */
     int supersede(ProvisioningOperation opposite, AccountSubject subject, @Nullable Long mappingId, long newTaskId, Instant now) {
         return jdbc.sql("UPDATE directory_provisioning_tasks SET state = 'SUPERSEDED', finished_at = :now, superseded_by = :new "
                 + "WHERE subject_kind = :kind AND subject_id = :subject AND operation = :operation AND id < :new "
@@ -138,13 +120,6 @@ class ProvisioningTasks {
             .param("operation", opposite.name()).param("mapping", mappingId).update();
     }
 
-    // ------------------------------------------------------------------------------------------------- the claim
-
-    /**
-     * Claims due tasks for one worker: {@code FOR UPDATE SKIP LOCKED}, one task per subject at a time and in order, the
-     * lease written and committed before any Graph call. Tasks that must not run now (older than {@code maxJobAge},
-     * destructive while that is switched off, over the hourly limit) go to HELD with the reason as error code.
-     */
     List<Task> claim(String owner, Instant now, Duration lease, int batchSize, ProvisioningProperties properties) {
         List<Task> claimed = transaction.execute(status -> {
             jdbc.sql("SELECT pg_advisory_xact_lock(:key)").param("key", CLAIM_LOCK).query((rs, i) -> 1).list();
@@ -166,12 +141,10 @@ class ProvisioningTasks {
                 ProvisioningErrorCode hold = null;
 
                 if (task.state() == ProvisioningTaskState.RUNNING && task.attempts() >= properties.maxAttempts()) {
-                    // D5: a task whose worker died (or was killed) on every allowed attempt is not claimed again
                     jdbc.sql("UPDATE directory_provisioning_tasks SET state = 'FAILED', lease_owner = NULL, lease_until = NULL, "
                             + "finished_at = :now, last_error_code = 'ATTEMPTS_EXHAUSTED' WHERE id = :id")
                         .param("now", ts(now)).param("id", task.id()).update();
                     log.warn("provisioning task {} ({}) failed: ATTEMPTS_EXHAUSTED after an expired lease", task.id(), task.operation());
-                    // the same trace as any other outcome: audit row and event, in this transaction
                     ProvisioningOutcomes.announce(auditLog, events, task, false, ProvisioningErrorCode.ATTEMPTS_EXHAUSTED, false, null);
                     continue;
                 }
@@ -190,7 +163,6 @@ class ProvisioningTasks {
                     jdbc.sql("UPDATE directory_provisioning_tasks SET state = 'HELD', lease_owner = NULL, lease_until = NULL, "
                             + "last_error_code = :code WHERE id = :id")
                         .param("code", hold.name()).param("id", task.id()).update();
-                    // W2: a held task blocks the later tasks of its subject, so it must be visible; only the id and the code
                     log.warn("provisioning task {} held: {}", task.id(), hold);
                     continue;
                 }
@@ -212,9 +184,6 @@ class ProvisioningTasks {
         return claimed == null ? List.of() : claimed;
     }
 
-    // ------------------------------------------------------------------------------------------------- outcomes
-
-    /** DONE or FAILED; false when the lease was lost in the meantime. */
     boolean finish(long id, String owner, ProvisioningTaskState state, @Nullable ProvisioningErrorCode code, Instant now) {
         return jdbc.sql("UPDATE directory_provisioning_tasks SET state = :state, lease_owner = NULL, lease_until = NULL, finished_at = :now, "
                 + "last_error_code = :code WHERE id = :id AND lease_owner = :owner AND state = 'RUNNING'")
@@ -222,17 +191,12 @@ class ProvisioningTasks {
             .param("id", id).param("owner", owner).update() == 1;
     }
 
-    /**
-     * W1: renews the lease of a task this worker still holds; false when the lease was taken over (or the task is no longer
-     * RUNNING), in which case the task must not be executed.
-     */
     boolean extendLease(long id, String owner, Instant until) {
         return jdbc.sql("UPDATE directory_provisioning_tasks SET lease_until = :until WHERE id = :id AND lease_owner = :owner "
                 + "AND state = 'RUNNING'")
             .param("until", ts(until)).param("id", id).param("owner", owner).update() == 1;
     }
 
-    /** Back to PENDING for a later attempt; {@code countAttempt=false} gives the attempt back (a deferral is not a failure). */
     boolean reschedule(long id, String owner, Instant next, @Nullable ProvisioningErrorCode code, boolean countAttempt) {
         return jdbc.sql("UPDATE directory_provisioning_tasks SET state = 'PENDING', lease_owner = NULL, lease_until = NULL, "
                 + "next_attempt_at = :next, last_error_code = :code, attempts = CASE WHEN :count THEN attempts ELSE GREATEST(attempts - 1, 0) END "
@@ -241,23 +205,18 @@ class ProvisioningTasks {
             .param("id", id).param("owner", owner).update() == 1;
     }
 
-    /** FAILED to PENDING, attempts reset; false when the task is not FAILED. */
     boolean retry(long id, Instant now) {
         return jdbc.sql("UPDATE directory_provisioning_tasks SET state = 'PENDING', attempts = 0, next_attempt_at = :now, ready_since = :now, "
                 + "released = FALSE, finished_at = NULL, last_error_code = NULL WHERE id = :id AND state = 'FAILED'")
             .param("now", ts(now)).param("id", id).update() == 1;
     }
 
-    /** HELD to PENDING, flagged as released; false when the task is not HELD. */
     boolean release(long id, long actorMemberId, Instant now) {
         return jdbc.sql("UPDATE directory_provisioning_tasks SET state = 'PENDING', next_attempt_at = :now, ready_since = :now, released = TRUE, "
                 + "released_by_member_id = :actor, last_error_code = NULL WHERE id = :id AND state = 'HELD'")
             .param("now", ts(now)).param("actor", actorMemberId).param("id", id).update() == 1;
     }
 
-    // ------------------------------------------------------------------------------------------------- status
-
-    /** The oldest open account task (anything but a group operation) of the subject, if there is one. */
     Optional<Task> openAccountTask(AccountSubject subject) {
         return jdbc.sql("SELECT * FROM directory_provisioning_tasks WHERE subject_kind = :kind AND subject_id = :id "
                 + "AND operation NOT IN ('ADD_GROUP_MEMBER', 'REMOVE_GROUP_MEMBER') AND state IN ('PENDING', 'RUNNING', 'HELD') "
@@ -265,7 +224,6 @@ class ProvisioningTasks {
             .param("kind", kind(subject)).param("id", subject.id()).query(ProvisioningTasks::map).optional();
     }
 
-    /** The latest account task of the subject that reached DONE or FAILED. */
     Optional<Task> latestFinishedAccountTask(AccountSubject subject) {
         return jdbc.sql("SELECT * FROM directory_provisioning_tasks WHERE subject_kind = :kind AND subject_id = :id "
                 + "AND operation NOT IN ('ADD_GROUP_MEMBER', 'REMOVE_GROUP_MEMBER') AND state IN ('DONE', 'FAILED') "

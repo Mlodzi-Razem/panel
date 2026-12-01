@@ -32,11 +32,6 @@ import java.util.Optional;
 
 @Component
 public class RequestUserInfoProvider {
-    /**
-     * Service-token claim carrying the Google ID token panel-web received at sign-in ({@code google} identity mode).
-     * It is verified here, independently of the service token's own signature; it lives about an hour, so it only
-     * serves the first sign-in link and an expired one is simply ignored.
-     */
     public static final String GOOGLE_ID_TOKEN_CLAIM = "idt";
 
     private final @Nullable GoogleIdTokenVerifier googleVerifier;
@@ -50,9 +45,6 @@ public class RequestUserInfoProvider {
         this.googleVerifier = googleVerifier.getIfAvailable();
     }
 
-    /**
-     * Service-token claim naming the identity provider that signed the user in ({@code google} or {@code entra}).
-     */
     public static final String IDENTITY_PROVIDER_CLAIM = "idp";
 
     public Optional<UserAuthInfo> resolve() {

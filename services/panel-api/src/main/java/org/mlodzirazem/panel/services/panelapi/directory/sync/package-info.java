@@ -15,7 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/** The narrow door through which other modules ask the directory to reconcile Google groups. */
 @NullMarked
 @NamedInterface("sync")
 package org.mlodzirazem.panel.services.panelapi.directory.sync;

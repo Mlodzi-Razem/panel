@@ -29,7 +29,6 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class EntraPropertiesTest {
-
     @Test
     void bindsTheCleanCertificateEnvNamesThroughTheirApplicationYmlPlaceholders() {
         StandardEnvironment environment = new StandardEnvironment();

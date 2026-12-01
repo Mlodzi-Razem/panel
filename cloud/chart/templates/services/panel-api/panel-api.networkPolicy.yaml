@@ -20,7 +20,6 @@ spec:
         - protocol: TCP
           port: 8080
     {{- if (.Values.panel.chatEvents | default dict).enabled }}
-    # the gateway forwards only POST /chat/events (panel-api-chat.httpRoute.yaml)
     - from:
         - podSelector:
             matchLabels:

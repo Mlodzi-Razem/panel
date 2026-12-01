@@ -1,22 +1,3 @@
-# .github/workflows/stage.yml — DEFAULT release path for the STAGE environment
-# (owner's VPS, dev.panel.mlodzirazem.org).
-#
-# Flow: push to `release/stage` (or tag v*) →
-#   verify panel-api (full `mvn verify`, Testcontainers on the runner Docker;
-#   the jar it packages is kept as the artifact `panel-api-jar`) →
-#   build both stage images for linux/amd64 and push to GHCR (short-sha tag,
-#   immutable, + branch tag + mutable `stage` pointer); panel-api is built
-#   from that very jar (Dockerfile.prebuilt), without a second Maven run →
-#   ssh to the VPS, rsync the deploy/stage bundle, run ci/deploy-on-vps.sh
-#   (pull + up -d --wait + healthcheck + last-stable for rollback).
-#
-# Manual rollback: Actions → this workflow → "Run workflow" on `main` with a
-# previously released tag (see the rollback-stage job).
-#
-# Required repository secrets (created by the owner, RUNBOOK §6 — the workflow
-# never needs registry credentials; the VPS pulls GHCR with the owner's own
-# deploy token): SSH_PRIVATE_KEY, VPS_HOST, VPS_USER, VPS_KNOWN_HOSTS.
-# Deploy directory: STAGE_DIR job env below (default /opt/panel-stage).
 
 name: Stage release
 
@@ -48,23 +29,9 @@ permissions:
 env:
   GHCR_PREFIX: ghcr.io/${{ github.repository_owner }}
   STAGE_DIR: /opt/panel-stage
-  # Which deployment this workflow drives: "compose" (docker compose beside
-  # microk8s) or "helm" (chart cloud/ installed into microk8s, see RUNBOOK §11).
-  # Job-level `if` cannot read env on push events, so the variant gates STEPS.
-  # Default remains compose until the owner decides on the K variant.
   DEPLOY_VARIANT: helm
 
 jobs:
-  # --------------------------------------------------------------------------
-  # 1. panel-api: full verify (Testcontainers uses the runner's Docker).
-  #    junit-platform.properties has parallel enabled with same_thread default,
-  #    which is CI-safe; runners have enough RAM, so no argLine overrides.
-  #    The jar packaged here is the one the panel-api image ships (job 2).
-  #    Maven Central throttles the shared runner IPs (HTTP 429): the resolver
-  #    retries 429/503 (Retry-After, else count × interval). Maven 3.9 =
-  #    Resolver 1.9 → `aether.connector.http.*`; Maven 4 renames the keys to
-  #    `aether.transport.http.*`.
-  # --------------------------------------------------------------------------
   verify-panel-api:
     name: panel-api verify
     runs-on: ubuntu-24.04
@@ -98,8 +65,6 @@ jobs:
           -Daether.connector.http.retryHandler.interval=10000
           -Dmaven.test.redirectTestOutputToFile=true
           -pl services/panel-api -am verify
-      # Test output goes to files (redirectTestOutputToFile) so the job log keeps only the Maven summary; on a failure
-      # the reports with each test's output are kept here for a week.
       - name: Keep the test reports of a failed verify
         if: failure()
         uses: actions/upload-artifact@v7
@@ -121,21 +86,9 @@ jobs:
           path: services/panel-api/target/panel-api-*.jar
           if-no-files-found: error
           retention-days: 3
-          # A jar is already a zip; recompressing only costs time.
           compression-level: 0
-          # A re-run of this job replaces the artifact of the earlier attempt.
           overwrite: true
 
-  # --------------------------------------------------------------------------
-  # 2. Build + push both images to GHCR. Tags per docker/metadata-action:
-  #      sha-<short>          immutable, used by the deploy job and rollback
-  #      <branch-or-tag>      e.g. release-stage or v0.1.2
-  #      stage                mutable pointer, only from release/stage
-  #    platform: linux/amd64 only (the VPS is x86_64).
-  #    panel-api: no Maven here. The image wraps the jar from job 1
-  #    (artifact panel-api-jar, digest-checked on download) with
-  #    services/panel-api/Dockerfile.prebuilt, context services/panel-api.
-  # --------------------------------------------------------------------------
   build-images:
     name: Build and push images
     runs-on: ubuntu-24.04
@@ -192,14 +145,6 @@ jobs:
           cache-from: type=gha,scope=stage-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=stage-${{ matrix.service }}
 
-  # --------------------------------------------------------------------------
-  # 3. Deploy to the VPS (only pushes to release/stage or v* tags).
-  #    TWO VARIANTS, gated per-step by env.DEPLOY_VARIANT:
-  #      compose — rsync deploy/stage bundle, run ci/deploy-on-vps.sh (default);
-  #      helm    — additionally rsync cloud/chart + deploy/stage/microk8s and
-  #                run ci/deploy-helm-on-vps.sh (chart cloud/ into microk8s,
-  #                RUNBOOK §11). Flip env.DEPLOY_VARIANT when K is chosen.
-  # --------------------------------------------------------------------------
   deploy-stage:
     name: Deploy to the VPS (compose)
     runs-on: ubuntu-24.04
@@ -292,13 +237,6 @@ jobs:
                --api-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-api:sha-${GITHUB_SHA::7}' \
                --web-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-web:sha-${GITHUB_SHA::7}'"
 
-  # --------------------------------------------------------------------------
-  # 4. Manual rollback: workflow_dispatch with the previously released tag.
-  #    e.g. "Run workflow" with rollback_to = sha-6a9b6ff restores that release
-  #    (compose: retag; helm: re-upgrade with the given images). An empty
-  #    rollback_to with the helm variant means "helm rollback" to the previous
-  #    revision.
-  # --------------------------------------------------------------------------
   rollback-stage:
     name: Rollback to an earlier release
     runs-on: ubuntu-24.04

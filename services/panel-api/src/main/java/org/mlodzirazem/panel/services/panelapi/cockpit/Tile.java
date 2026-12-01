@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
-/** A tile of a dashboard: a widget with parameters at a grid position (x, y, width, height in grid cells). */
 public record Tile(
     String id,
     String widget,

@@ -101,9 +101,6 @@ class DefaultRecruitmentWorkflowService implements RecruitmentWorkflowService {
         recruitmentCase.setAssessmentNotBeforeOn(RecruitmentRules.assessmentNotBeforeOn(receivedOn, track));
         recruitmentCase.setAssessmentNotLaterOn(RecruitmentRules.assessmentNotLaterOn(receivedOn));
 
-        // one UPDATE carries the declaration data and the new status: the schema forbids declaration
-        // clocks while the case is still in a pre-declaration status
-
         moveTo(recruitmentCase, actorMemberId, RecruitmentCaseStatus.DECLARATION_RECEIVED, List.of());
 
         emit(recruitmentCase, actorMemberId, RecruitmentCaseEventType.DECLARATION_RECORDED, List.of(
@@ -516,7 +513,6 @@ class DefaultRecruitmentWorkflowService implements RecruitmentWorkflowService {
         recruitmentCase.setUpdatedBy(members.getReferenceById(actorMemberId));
         caseRepository.saveAndFlush(recruitmentCase);
 
-        // the target status is a code, not a value: the timeline of a case names the stage it moved to
         TRecruitmentCaseEvent event = new TRecruitmentCaseEvent();
         event.setRecruitmentCase(recruitmentCase);
         event.setEventType(RecruitmentCaseEventType.STATUS_CHANGED);
@@ -547,7 +543,6 @@ class DefaultRecruitmentWorkflowService implements RecruitmentWorkflowService {
         caseEventRepository.saveAndFlush(event);
     }
 
-    /** GDPR discipline of the module: event payloads carry field names, never values. */
     private String namesOnly(List<String> fields) {
         ObjectNode node = jsonMapper.createObjectNode();
         ArrayNode array = node.putArray("fields");

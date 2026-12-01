@@ -15,11 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/**
- * Suspensions of membership rights (art. 10 statutu): the register, its rules and the operations on it.
- * Lives in its own module because it needs bodies (mandate endings) and fees (arrears), both of which depend on
- * members; members only exposes the derived state through {@code SuspensionRegistry}.
- */
 @NullMarked
 @ApplicationModule(
     displayName = "Suspensions",

@@ -19,16 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.directory.google;
 
 import java.util.List;
 
-/**
- * The outcome of one reconciliation. The differences name members by address, so the report stays in memory with its
- * caller: {@link #toString()} and the log carry counts and group addresses only.
- *
- * @param dryRun  nothing was changed because the run was a dry run (or the plan was refused)
- * @param applied additions and removals actually performed
- * @param refusal why a non-dry run applied nothing, or null
- */
 public record GroupSyncReport(List<GroupDiff> groups, boolean dryRun, int applied, String refusal) {
-    /** One group's differences; {@code missing}: the group does not exist in Google (nothing is created). */
     public record GroupDiff(String group, boolean missing, List<String> toAdd, List<String> toRemove) {
         public boolean changed() {
             return !toAdd.isEmpty() || !toRemove.isEmpty();

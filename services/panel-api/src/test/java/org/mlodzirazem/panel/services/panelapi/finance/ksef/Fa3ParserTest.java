@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Invented invoice: made-up NIPs and names, not a real document. */
 class Fa3ParserTest {
     static final String XML = """
         <?xml version="1.0" encoding="UTF-8"?>

@@ -15,16 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/**
- * Client for the PUBLIC recruitment declaration-form contract (M4a). Called by the anonymous
- * candidate route /rekrutacja/deklaracja/[token] and its BFF route handlers — on purpose this
- * module never mints a service token (the contract endpoints are public) and never logs the
- * token: the token is a bearer secret, so it is URL-path-scoped, kept out of console output
- * and out of OpenTelemetry spans (the fetches below run under context.suppressTracing).
- *
- * When PANEL_RECRUITMENT_DECLARATION_MOCK=1 the same function surface is answered by the
- * in-panel mock (mockDeclarationFormApi) — see the README next to the page.
- */
 import {context} from "@opentelemetry/api";
 import {suppressTracing} from "@opentelemetry/core";
 import * as z from "zod";
@@ -46,8 +36,6 @@ export type DeclarationFormStatus = z.infer<typeof declarationFormStatusSchema>;
 
 const declarationFormSchema = z.object({
     status: declarationFormStatusSchema,
-    // The contract record marks these nullable (a SIGNED session carries nulls) — the
-    // CREATED/FILLED landings always fill them, the page treats SIGNED separately.
     expiresAt: z.string().nullish(),
     greeting: z.string().nullish(),
 });
@@ -60,11 +48,6 @@ export type GetDeclarationFormResult =
     | {kind: "closed"}
     | {kind: "error"; message: string};
 
-/**
- * The submit wire mirrors the panel-api `DeclarationFormRequest` record field-for-field:
- * canonical keys `personalId`, `imageConsent`, `specialCategoryConsent`, `infoDutyAcknowledged`, optional `email`.
- * The birth-date confirmation is a DeclarationFormStep-local UX gate (FE asks only, never sends).
- */
 export const submissionValuesSchema = z.object({
     formalFirstName: z.string().trim().min(1),
     formalLastName: z.string().trim().min(1),
@@ -80,11 +63,6 @@ export const submissionValuesSchema = z.object({
 });
 export type SubmissionValues = z.infer<typeof submissionValuesSchema>;
 
-/**
- * The M4a success envelope is the contract's `DeclarationForm` record
- * (`{status, expiresAt?, greeting?, pdfUrl?}`). `pdfUrl` is informational only —
- * the browser always views the PDF through our own BFF proxy route.
- */
 export const signedDeclarationResponseSchema = z.object({
     status: z.literal("SIGNED"),
     expiresAt: z.string().nullish(),
@@ -121,13 +99,6 @@ function url(endpointUrl: string): string {
     return baseUrl + endpointUrl;
 }
 
-/**
- * Fetch wrapper for the public endpoints: no service token (they are public), no caching, and
- * the whole call runs with tracing suppressed — the magic-link token sits in the URL path, so
- * spans and their http.url attributes must never carry it (the global fetch instrumentation is
- * on — instrumentation.ts). @opentelemetry/core@2.2 is already in the tree via @vercel/otel; it
- * is declared explicitly in package.json because we import suppressTracing from it.
- */
 async function publicFetch(endpoint: string, init?: RequestInit): Promise<Response> {
     return context.with(suppressTracing(context.active()), () => fetch(url(endpoint), {
         ...init,
@@ -143,7 +114,6 @@ async function readErrorBody(response: Response): Promise<z.infer<typeof errorBo
     }
 }
 
-/** Maps a non-OK response to the wizard's case states: 404 → unavailable, TOKEN_EXPIRED → expired, 409 → closed. */
 async function classifyCaseFailure(response: Response): Promise<"unavailable" | "expired" | "closed" | "error"> {
     if (response.status === 404) {
         return "unavailable";
@@ -225,8 +195,6 @@ export async function submitDeclarationForm(token: string, values: SubmissionVal
         return {ok: false, error: {status: 0, code: "API_UNREACHABLE", message: error instanceof Error ? error.message : "Panel API unreachable"}};
     }
     if (response.status === 200) {
-        // The contract returns the canonical `DeclarationForm` record: status FILLED + pdfUrl
-        // (the browser always views the PDF through our own BFF proxy, so pdfUrl is optional here).
         const parsed = z.object({status: z.literal("FILLED"), pdfUrl: z.string().nullish()})
             .safeParse(await response.json());
         return parsed.success
@@ -277,9 +245,6 @@ export async function uploadSignedDeclaration(token: string, file: File): Promis
             ? {kind: "signed"}
             : {kind: "error", message: "Panel API returned a malformed response"};
     }
-    // The response body streams once: read it a single time, then classify inline — the
-    // 422 SIGNATURE_INVALID verdict of the PAdES validator is a retryable upload problem,
-    // not a transport error (review D), so it must keep its own UI path.
     const body = await readErrorBody(response);
     if (body?.code === "SIGNATURE_INVALID") {
         return {kind: "invalidSignature"};

@@ -22,10 +22,6 @@ import org.mlodzirazem.panel.services.panelapi.core.error.DomainException;
 
 import java.util.List;
 
-/**
- * A refusal of the anonymous form. It depends only on the form being switched off, on global or per-client
- * traffic and on the submitted values themselves, never on anything the registry knows about a person.
- */
 @Getter
 public class IntakeFormException extends DomainException {
     public enum Kind {

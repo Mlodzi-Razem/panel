@@ -53,7 +53,6 @@ class BanImportRunnerTest extends DomainTestSupport {
         String output = captured.toString(StandardCharsets.UTF_8);
 
         assertThat(output).contains("Mode: dry run", "Rows: 1", "Created: 1", "Errors: 0");
-        // zero values of the file in the CLI output (§0.5): the fixture PESEL and reason are invented
         assertThat(output).doesNotContain("07040100611", "przykładowy powód", "Uchwała ZK 41/2026");
         assertThat(runner.getExitCode()).isZero();
 

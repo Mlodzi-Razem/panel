@@ -46,14 +46,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * What the Chat app answers. Everything here is READ-ONLY with respect to the association's business: the commands
- * only read (the member's own unread notifications, the counts of open recruitment cases in the districts the member
- * may see, the member's own fee arrears) and the two card actions touch the member's OWN notifications only (mark one
- * as read, mute a category in Chat). There is no way from here to change a recruitment case, a mandate, a fee or any
- * collegial decision: those are made in the Panel. Answers carry counts, titles and links, never a candidate's data, and
- * in a space they are private to the person who asked.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -70,7 +62,6 @@ class ChatCommands {
     private final PermissionService permissions;
     private final ArrearsService arrears;
 
-    /** @return the response body of the HTTP Chat app (never null) */
     Map<String, Object> handle(JsonNode event) {
         String type = event.path("type").asString("");
 
@@ -81,8 +72,6 @@ class ChatCommands {
             default -> Map.of();
         };
     }
-
-    // --- commands ---------------------------------------------------------------------------------------------------
 
     private Map<String, Object> message(JsonNode event) {
         JsonNode message = event.path("message");
@@ -202,8 +191,6 @@ class ChatCommands {
             + " należn.). Szczegóły: " + link("/fees"), event);
     }
 
-    // --- card actions (the member's own notifications only) -------------------------------------------------------
-
     private Map<String, Object> cardClicked(JsonNode event) {
         Long member = member(event);
 
@@ -252,9 +239,6 @@ class ChatCommands {
         return event.path("common").path("parameters").path(key).asString("");
     }
 
-    // --- helpers ----------------------------------------------------------------------------------------------------
-
-    /** The member of the Workspace user who sent the event; null when the address is not a member of this domain. */
     private @Nullable Long member(JsonNode event) {
         String email = event.path("user").path("email").asString("").strip().toLowerCase(Locale.ROOT);
         int at = email.lastIndexOf('@');
@@ -272,7 +256,6 @@ class ChatCommands {
         return reply(text, event);
     }
 
-    /** In a space the answer is visible to the asker only ({@code privateMessageViewer}); a direct message is private anyway. */
     private Map<String, Object> reply(String text, JsonNode event) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("text", text);

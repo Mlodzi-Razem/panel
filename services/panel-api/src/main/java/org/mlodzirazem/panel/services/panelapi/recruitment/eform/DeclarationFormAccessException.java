@@ -19,12 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.recruitment.eform;
 
 import org.mlodzirazem.panel.services.panelapi.core.error.DomainException;
 
-/**
- * Access outcome of the anonymous declaration surface (magic link). The codes carry the API
- * contract of the public endpoints ({@code TOKEN_INVALID} 404, {@code TOKEN_EXPIRED} 410,
- * {@code CASE_CLOSED} 409) without leaking why a token is invalid — phishing hygiene; the HTTP
- * mapping lives with the API layer, the workflow layer stays free of HTTP concerns.
- */
 public final class DeclarationFormAccessException extends DomainException {
     public DeclarationFormAccessException(String code, String message) {
         super(code, message);

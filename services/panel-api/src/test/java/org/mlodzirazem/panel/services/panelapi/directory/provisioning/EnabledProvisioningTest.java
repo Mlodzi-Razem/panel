@@ -32,10 +32,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
-/**
- * Provisioning switched ON against the fake Graph, with the profile, group-mapping and actor sources replaced by mocks
- * (their real implementations belong to other packages). Every subclass shares one Spring context.
- */
 @SpringBootTest(properties = {
     "panel.directory.provisioning.enabled=true",
     "panel.directory.provisioning.destructive-enabled=true",
@@ -72,10 +68,6 @@ abstract class EnabledProvisioningTest extends ProvisioningTestSupport {
     @Autowired
     FinishedEventCapture events;
 
-    /**
-     * The worker is one bean for the whole context. A Graph throttling pause (D6) of one test must not stop the next one,
-     * so every test starts without it.
-     */
     @BeforeEach
     void clearThrottlingPause() throws ReflectiveOperationException {
         java.lang.reflect.Field field = ProvisioningWorker.class.getDeclaredField("throttledUntil");

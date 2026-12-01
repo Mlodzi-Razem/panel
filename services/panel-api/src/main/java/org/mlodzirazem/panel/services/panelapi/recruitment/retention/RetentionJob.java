@@ -24,7 +24,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Daily trigger of the retention of rejected recruitment cases. Counters only in the log. */
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(prefix = "panel.recruitment.retention", name = "enabled", havingValue = "true",
@@ -45,7 +44,6 @@ class RetentionJob {
                     report.artifactsPurged(), report.failures());
             }
         } catch (RuntimeException failure) {
-            // the exception text may quote a database row: class name only
             LOG.error("Recruitment retention pass failed: {}", failure.getClass().getName());
         }
     }

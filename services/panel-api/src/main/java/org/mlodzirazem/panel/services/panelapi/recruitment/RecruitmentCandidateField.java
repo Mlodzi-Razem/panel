@@ -24,11 +24,6 @@ import java.time.LocalDate;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
-/**
- * Candidate data fields editable in the intake milestone (M2). Mirrors {@code MemberField}:
- * the payload maps hold only these fields, blank strings mean "clear" for optional ones,
- * and the audit/timeline events carry property names, never values.
- */
 public enum RecruitmentCandidateField {
     FIRST_NAME(String.class, TRecruitmentCase::getCandidateFirstName,
         (c, v) -> c.setCandidateFirstName((String) v), "candidateFirstName"),

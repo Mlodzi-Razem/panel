@@ -1,18 +1,4 @@
 #!/bin/sh
-# rollback.sh — switch STAGE back to an earlier release (run on the VPS).
-#
-# Usage:
-#   ./scripts/rollback.sh                # to the last known-good (last-stable.txt)
-#   ./scripts/rollback.sh --to sha-6a9b6ff   # to a specific GHCR tag
-#   ./scripts/rollback.sh --to 6a9b6ff       # to a local-tag image (manual path)
-#   ./scripts/rollback.sh --list            # show release history and images
-#   flags: --yes (skip the confirmation), --stage-dir /opt/panel-stage
-#
-# Semantics of the pointer files (managed by ci/deploy-on-vps.sh):
-#   release.env     images of the CURRENT release (set during deploy)
-#   last-stable.txt images of the last release whose healthcheck passed
-#                   (NOT updated by a rollback, so you can roll back again)
-#   releases.txt    append-only history with OK/ROLLBACK annotations
 set -eu
 
 STAGE_DIR="/opt/panel-stage"
@@ -46,25 +32,21 @@ if [ "$LIST" = "1" ]; then
     exit 0
 fi
 
-# --- resolve the target image refs -------------------------------------------
 API_IMAGE=""
 WEB_IMAGE=""
 
 if [ -n "$TO" ]; then
     case "$TO" in
         ghcr.io/* | */*:*)
-            # Full refs not supported for two images at once via --to single
-            # value; require the short-tag form instead.
             echo "Podaj sam TAG (np. sha-6a9b6ff albo 6a9b6ff), nie pełny ref." >&2
             exit 64
             ;;
     esac
-    # Derive the image prefix (registry/org or local) from the current release.
     RAW_API="$(grep -E '^PANEL_API_IMAGE=' release.env 2>/dev/null | tail -n1 | cut -d= -f2- || true)"
     PREFIX=""
     if [ -n "$RAW_API" ]; then
-        PREFIX="${RAW_API%:*}"          # drop the :tag
-        PREFIX="${PREFIX%/panel-api}"   # drop the repository name
+        PREFIX="${RAW_API%:*}"
+        PREFIX="${PREFIX%/panel-api}"
     fi
     if [ -n "$PREFIX" ]; then
         API_IMAGE="${PREFIX}/panel-api:${TO}"
@@ -97,7 +79,6 @@ if [ "$CONFIRM" != "--yes" ]; then
     [ "$ANSWER" = "TAK" ] || { echo "Przerwane."; exit 65; }
 fi
 
-# --- switch -------------------------------------------------------------------
 export PANEL_API_IMAGE="$API_IMAGE"
 export PANEL_WEB_IMAGE="$WEB_IMAGE"
 

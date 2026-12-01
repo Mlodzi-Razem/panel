@@ -31,11 +31,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Turns an {@link Audience} into member ids at the moment of the event. Permissions are never read from a snapshot:
- * the candidates come from the current mandates and each candidate's effective permissions (which already account for
- * suspended competences and removed members) decide.
- */
 @Component
 @RequiredArgsConstructor
 class AudienceResolver {
@@ -43,7 +38,6 @@ class AudienceResolver {
     private final PermissionService permissions;
     private final Clock clock;
 
-    /** Distinct recipients in id order, so the result is stable. */
     List<Long> resolve(Audience audience) {
         Set<Long> result = new TreeSet<>();
 

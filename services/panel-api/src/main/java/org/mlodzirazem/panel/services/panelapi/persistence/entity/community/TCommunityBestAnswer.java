@@ -26,7 +26,6 @@ import lombok.Setter;
 
 import java.time.ZonedDateTime;
 
-/** The "best answer" of a question thread: kept in the Panel, one reply per thread. */
 @Getter
 @Setter
 @Entity

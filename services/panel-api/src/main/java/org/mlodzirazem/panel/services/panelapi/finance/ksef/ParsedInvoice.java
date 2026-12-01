@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** The fields of an FA(3) invoice that the books need. Amounts are in the invoice currency. */
 public record ParsedInvoice(
     String documentType,
     String number,

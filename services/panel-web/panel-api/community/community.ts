@@ -22,7 +22,6 @@ import * as z from "zod";
 import { apiCall } from "@/panel-api/members/client";
 import { chatModeSchema } from "@/panel-api/start/start";
 
-
 export type PostKind = typeof POST_KINDS[number];
 export type CommunityTab = typeof TABS[number];
 
@@ -50,7 +49,6 @@ export const threadSchema = z.object({
     replies: z.array(replySchema),
     url: z.string(),
 });
-
 
 export const feedSchema = z.object({
     status: z.enum(FEED_STATUSES),

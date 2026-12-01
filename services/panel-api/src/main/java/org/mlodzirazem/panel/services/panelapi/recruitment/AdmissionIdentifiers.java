@@ -15,15 +15,10 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
 package org.mlodzirazem.panel.services.panelapi.recruitment;
 
 import org.mlodzirazem.panel.services.panelapi.members.MemberRules;
 
-/**
- * Canonical identifier digits for the admission-ban lookups (BAN-1): NFKC-folded, separators
- * stripped, ASCII 0-9 only. Exposed at the recruitment root so the admin module can use it.
- */
 public final class AdmissionIdentifiers {
     private AdmissionIdentifiers() {
     }

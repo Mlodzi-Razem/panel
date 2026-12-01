@@ -19,9 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.suspensions;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * {@code state} is one of OPEN (scheduled or in force, the default), ENDED (expired or lifted), VOIDED, ALL.
- */
 public record SuspensionFilter(StateFilter state, @Nullable SuspensionKind kind, @Nullable Long districtId,
                                boolean needsAction) {
     public enum StateFilter {

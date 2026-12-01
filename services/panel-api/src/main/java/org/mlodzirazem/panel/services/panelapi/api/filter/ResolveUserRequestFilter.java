@@ -69,7 +69,6 @@ public class ResolveUserRequestFilter extends OncePerRequestFilter {
             });
     }
 
-    // Ugly trick to directly propagate checked exceptions
     @SneakyThrows
     private static void chainAndThrowUnchecked(
         HttpServletRequest request,

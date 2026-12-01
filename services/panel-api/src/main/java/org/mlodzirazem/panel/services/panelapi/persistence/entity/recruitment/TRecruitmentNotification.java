@@ -30,9 +30,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.ZonedDateTime;
 
-/**
- * Idempotency log of one recruitment notification mail (see V0.0.22.00). Numbers and kinds only.
- */
 @Getter
 @Setter
 @Entity

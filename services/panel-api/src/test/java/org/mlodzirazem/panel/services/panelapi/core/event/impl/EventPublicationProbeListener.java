@@ -22,7 +22,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Test-only transactional listener: the publication must be stored and completed once it runs. */
 @Component
 class EventPublicationProbeListener {
     private final AtomicInteger handled = new AtomicInteger();

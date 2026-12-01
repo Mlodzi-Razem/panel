@@ -31,10 +31,9 @@ public class RpcEventPublisher {
     private final ApplicationEventsRpcRegistry registry;
     private final ApplicationEventPublisher events;
 
-
     @SuppressWarnings("DataFlowIssue")
     public <T> T publishAndReceive(RpcEvent<T> event, Duration timeout) {
-        return publishAndReceiveAsync(event, timeout).block(); // blocking is safe for async tasks in virtual threads
+        return publishAndReceiveAsync(event, timeout).block();
     }
 
     @SuppressWarnings({"unchecked"})

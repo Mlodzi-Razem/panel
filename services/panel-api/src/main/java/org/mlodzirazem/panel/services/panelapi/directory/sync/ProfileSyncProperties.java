@@ -20,21 +20,6 @@ package org.mlodzirazem.panel.services.panelapi.directory.sync;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/**
- * {@code panel.google.profile-sync.*}: the mirror of the member's business card in Google (job title, department,
- * office). Off by default; with {@code dry-run} (the default once enabled) it only logs which fields differ, by member
- * number and field name.
- *
- * @param enabled        master switch
- * @param dryRun         compare and log only
- * @param provider       {@code google} (the Directory API) or {@code memory} (an in-process stand-in for dev and tests)
- * @param titleSeparator separates the functions in the job title
- * @param memberTitle    the title of a member without a function
- * @param maxTitleLength longer titles are cut with an ellipsis
- * @param buildingPrefix an office id is this prefix followed by the district id
- * @param floorName      the single floor every office gets
- * @param reconcileCron  the nightly reconciliation (UTC)
- */
 @ConfigurationProperties("panel.google.profile-sync")
 public record ProfileSyncProperties(
     @DefaultValue("false") boolean enabled,

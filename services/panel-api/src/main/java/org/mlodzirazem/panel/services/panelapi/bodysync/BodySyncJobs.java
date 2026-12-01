@@ -22,7 +22,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Retries of failed organ synchronisations and the nightly full reconciliation. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

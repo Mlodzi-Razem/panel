@@ -24,7 +24,6 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The templates are the guard against personal data in notifications: they take non-personal parameters only. */
 class NotificationKindTest {
     private static final Set<String> PERSONAL_WORDS = Set.of("name", "surname", "firstname", "lastname", "email", "mail",
         "phone", "pesel", "personalid", "address", "candidate", "member", "imie", "nazwisko");

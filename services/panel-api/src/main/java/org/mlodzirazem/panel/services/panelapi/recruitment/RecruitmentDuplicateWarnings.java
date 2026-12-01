@@ -21,17 +21,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * Soft duplicate hints for a candidate e-mail, shown in the back office only (never on public pages, which stay
- * anti-enumeration). A hint never blocks anything: the same-district open-case block of the schema stays as it is.
- */
 public interface RecruitmentDuplicateWarnings {
     enum Kind {
-        /** The e-mail belongs to a member (domain e-mail, alias or private e-mail), of any district. */
         MEMBER,
-        /** An open case with the same e-mail exists in another district. */
         OPEN_CASE_OTHER_DISTRICT,
-        /** A submission with the same e-mail waits in the intake queue. */
         PENDING_INTAKE
     }
 
@@ -41,14 +34,6 @@ public interface RecruitmentDuplicateWarnings {
     record Warning(Kind kind, @Nullable String districtName, @Nullable MemberRef memberRef) {
     }
 
-    /**
-     * Compares case-insensitively and trimmed. {@code memberRefs} says whether the viewer may read members; without
-     * it the hint carries the kind only.
-     *
-     * @param districtId the district the candidate applies to; open cases there are not reported (they are blocked)
-     * @param excludeCaseId the case the e-mail belongs to, left out of the open-case lookup
-     * @param excludeIntakeId the pending submission the e-mail belongs to, left out of the queue lookup
-     */
     List<Warning> forEmail(@Nullable String email, @Nullable Long districtId, @Nullable Long excludeCaseId,
                            @Nullable Long excludeIntakeId, boolean memberRefs);
 }

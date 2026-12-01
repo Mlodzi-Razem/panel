@@ -36,11 +36,6 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Statute 2026 rules on who can hold which function (A4b): fixed organ sizes and function slots are
- * hard violations, full legal capacity and an oversized district board are warnings the caller has
- * to confirm explicitly, and the decision reference is stored with the mandate.
- */
 @SpringBootTest
 @PostgresTest
 class BodyCompositionRulesTest extends DomainTestSupport {
@@ -76,7 +71,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
         TMember holder = newMember("Dwie", "Funkcje", "mazowieckie");
         grant(holder, body("national-board"), "CO_CHAIR", today.minusMonths(1), null);
 
-        // seven people; the same person taking a second function in the ZK is still seven people
         AssignmentCheck check = service.check(assign(holder, body("national-board"), "SECRETARY", today, null));
 
         assertThat(check.violations()).extracting(FunctionViolation::code)
@@ -104,7 +98,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
 
         assertThat(violationsOf(newcomer, zk, "SECRETARY")).isEmpty();
 
-        // a successor starting later does not collide with a period that ends before it
         grant(newMember("Przyszly", "Sekretarz", "mazowieckie"), zk, "SECRETARY", today.plusMonths(2), null);
 
         assertThat(service.check(assign(newcomer, zk, "SECRETARY", today, today.plusMonths(1))).violations()).isEmpty();
@@ -160,14 +153,12 @@ class BodyCompositionRulesTest extends DomainTestSupport {
 
         service.assign(assign(first, commissioners, "COMMISSIONER", today, today.plusDays(100)));
 
-        // the board's 186 days run from its first mandate: a later colleague cannot outlast them
         assertThat(service.check(assign(second, commissioners, "COMMISSIONER", today.plusDays(50), today.plusDays(190)))
             .violations()).extracting(FunctionViolation::code)
                           .containsExactly(FunctionViolation.Code.COMMISSIONER_BODY_TERM_EXCEEDED);
         assertThat(service.check(assign(second, commissioners, "COMMISSIONER", today.plusDays(50), today.plusDays(186)))
             .violations()).isEmpty();
 
-        // no extension: the same person cannot get a second mandate that carries the board past 186 days
         assertThat(service.check(assign(first, commissioners, "COMMISSIONER", today.plusDays(100), today.plusDays(250)))
             .violations()).extracting(FunctionViolation::code)
                           .contains(FunctionViolation.Code.COMMISSIONER_BODY_TERM_EXCEEDED);
@@ -180,7 +171,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
         grant(newMember("Dawny", "Komisarz", "mazowieckie"), commissioners, "COMMISSIONER", start,
             start.plusDays(100));
 
-        // no second round after the term, although nobody sits on the board today
         assertThat(violationsOf(newMember("Spozniony", "Komisarz", "mazowieckie"), commissioners, "COMMISSIONER", 30))
             .containsExactly(FunctionViolation.Code.COMMISSIONER_BODY_TERM_EXCEEDED);
     }
@@ -215,7 +205,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
     void aNewCommissionerBoardCanBeCreatedOnlyWhenTheEarlierOneIsClosed() {
         TBody first = commissionerBody("mazowieckie");
 
-        // still waiting for its mandates
         assertStillOpen();
 
         TBodyMembership mandate = grant(newMember("Pierwszy", "Komisarz", "mazowieckie"), first, "COMMISSIONER",
@@ -236,7 +225,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
         TBody second = nextCommissionerBody();
         AssignMembership later = assign(commissioner, second, "COMMISSIONER", today, today.plusDays(100));
 
-        // a ZO mandate that was already running when the first board started proves nothing
         grant(newMember("Stary", "Zarzad", "mazowieckie"), board("mazowieckie"), "MEMBER", firstStart,
             firstStart.plusDays(1));
         assertThat(service.check(later).violations()).singleElement().satisfies(v -> {
@@ -246,7 +234,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
         assertThatThrownBy(() -> service.assign(later.withConfirmedWarnings(Set.of(FunctionWarning.Code.values()))))
             .isInstanceOf(AssignmentBlockedException.class);
 
-        // nor does one that starts together with the new board, or one in another district
         grant(newMember("Rowny", "Zarzad", "mazowieckie"), board("mazowieckie"), "MEMBER", today, null);
         grant(newMember("Obcy", "Zarzad", "slaskie"), board("slaskie"), "MEMBER", today.minusDays(100), null);
         assertThat(service.check(later).violations()).extracting(FunctionViolation::code)
@@ -283,7 +270,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
         assertThat(service.check(assign(other, second, "COMMISSIONER", today.minusDays(250), today.minusDays(150)))
             .violations()).extracting(FunctionViolation::code)
                           .containsExactly(FunctionViolation.Code.COMMISSIONER_BOARDS_OVERLAP);
-        // recorded later but lying earlier: the ZO mandate is required between the two starts just the same
         assertThat(service.check(assign(other, second, "COMMISSIONER", today.minusDays(500), today.minusDays(400)))
             .violations()).extracting(FunctionViolation::code)
                           .containsExactly(FunctionViolation.Code.COMMISSIONER_ZO_REQUIRED_BETWEEN);
@@ -329,7 +315,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
             assertThat(v.code()).isEqualTo(FunctionViolation.Code.COMMISSIONER_IN_ANOTHER_BODY);
             assertThat(v.conflictingBodyName()).isEqualTo(elsewhere.getName());
         });
-        // after the first board's mandate ended there is nothing in the way
         assertThat(service.check(assign(member, here, "COMMISSIONER",
             today.plusDays(100), today.plusDays(150))).violations()).isEmpty();
     }
@@ -387,7 +372,6 @@ class BodyCompositionRulesTest extends DomainTestSupport {
         TMember second = newMember("Drugi", "Zarzad", "mazowieckie");
         grant(first, zo, "COORDINATOR", today.minusMonths(1), null);
 
-        // fewer than 20 members in the district: a one-person board; a second person is more than art. 43 allows
         AssignMembership request = assign(second, zo, "MEMBER", today, null);
         AssignmentCheck check = service.check(request);
 

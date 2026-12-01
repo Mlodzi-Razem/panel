@@ -2,9 +2,6 @@ package org.mlodzirazem.panel.services.panelapi.directory.api.provisioning;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * Operations of the provisioning outbox; the names are stored in the database and must not be renamed.
- */
 public enum ProvisioningOperation {
     CREATE_TRIAL_ACCOUNT(false),
     CONVERT_TRIAL_TO_MEMBER(false),
@@ -22,23 +19,14 @@ public enum ProvisioningOperation {
         this.destructive = destructive;
     }
 
-    /**
-     * Runs only with {@code destructive-enabled} and within the hourly limit; held otherwise.
-     */
     public boolean destructive() {
         return destructive;
     }
 
-    /**
-     * Operations on group membership rather than on the account itself; they do not change {@link AccountState}.
-     */
     public boolean groupOperation() {
         return this == ADD_GROUP_MEMBER || this == REMOVE_GROUP_MEMBER;
     }
 
-    /**
-     * The operation that undoes this one for the same subject (and mapping); a newer task supersedes a pending one.
-     */
     public @Nullable ProvisioningOperation opposite() {
         return switch (this) {
             case DISABLE_ACCOUNT -> ENABLE_ACCOUNT;

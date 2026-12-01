@@ -25,11 +25,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * The first attempt of an outward delivery runs from the Modulith event registry: the event is stored with the
- * transaction that wrote the notification, handled after commit (asynchronously) and replayed after a restart. The
- * sweeps below pick up what is waiting (retries after a failure, Chat held back by the quiet hours) and send the digest.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

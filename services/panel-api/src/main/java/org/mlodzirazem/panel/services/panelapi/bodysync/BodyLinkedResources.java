@@ -34,7 +34,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Resources linked to an organ (managed with the organ catalogue) and the group addresses the organ owns. */
 @Service
 @RequiredArgsConstructor
 public class BodyLinkedResources {
@@ -117,7 +116,6 @@ public class BodyLinkedResources {
         auditLog.record("bodysync :: linked-resource-remove", AuditPayload.of("bodyId", bodyId).withId("resourceId", resourceId));
     }
 
-    /** The organ's main group (bodies.email) followed by its linked groups and shared mailboxes, lower-case, distinct. */
     @Transactional(readOnly = true)
     public List<String> groupAddresses(long bodyId) {
         List<String> result = new ArrayList<>();

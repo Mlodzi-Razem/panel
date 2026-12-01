@@ -73,11 +73,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 class DefaultBodyMembershipService implements BodyMembershipService {
-    /**
-     * The partial unique index on open mandates (body_memberships_open_unique_idx) is the database's
-     * last line of defence for one-open-mandate-per-(member, body, memberType); races surface here
-     * as 23505 and are translated into a friendly 409 instead of a generic conflict.
-     */
     private static final Map<String, RuntimeException> OPEN_DUPLICATE_INDEXES = Map.of(
         "body_memberships_open_unique_idx",
         new ConflictException("OPEN_MEMBERSHIP_EXISTS",
@@ -206,7 +201,6 @@ class DefaultBodyMembershipService implements BodyMembershipService {
         TMember actor = currentMemberResolver.current().orElse(null);
         requireSelfRemovalConfirmations(actor, membership, selfRemovalConfirmations);
 
-        // the appointing resolution (decision_reference) is history: the ending and its resolution are a new row
         TBodyMembershipEnding ending = new TBodyMembershipEnding();
         ending.setMembership(membership);
         ending.setPreviousValidTo(membership.getValidTo());
@@ -278,8 +272,6 @@ class DefaultBodyMembershipService implements BodyMembershipService {
 
         String reference = decisionReference == null ? null : decisionReference.strip();
 
-        // The voiding resolution goes to its own column: decisionReference (the appointing
-        // resolution) is history and is never overwritten by a void (A3-2).
         boolean hasVoidReference = reference != null && !reference.isBlank();
 
         membership.setStatus(BodyMembershipStatus.VOIDED);
@@ -355,7 +347,6 @@ class DefaultBodyMembershipService implements BodyMembershipService {
             : compositionRules.advisories(body, body.getBodyTemplate().getKind());
     }
 
-    /** Field names and the codes of the warnings the caller confirmed — never values. */
     private static List<String> assignedFields(AssignMembership request, AssignmentCheck check) {
         Set<String> fields = new TreeSet<>();
         fields.add("validFrom");

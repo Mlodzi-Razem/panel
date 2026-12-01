@@ -23,12 +23,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.regex.Pattern;
 
-/**
- * {@code panel.finance.ksef.*}. Everything is off by default. The access token (or the certificate password) is never
- * written in a file of this repository: the deployment injects it from a Kubernetes secret into the environment
- * variable {@code PANEL_FINANCE_KSEF_TOKEN}. It is kept out of {@link #toString()} so a logged properties object
- * does not leak it.
- */
 @ConfigurationProperties("panel.finance.ksef")
 public record KsefProperties(
     @DefaultValue("false") boolean enabled,

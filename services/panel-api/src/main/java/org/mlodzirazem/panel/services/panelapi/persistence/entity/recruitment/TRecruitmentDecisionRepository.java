@@ -28,13 +28,11 @@ import java.util.Optional;
 
 @Repository
 public interface TRecruitmentDecisionRepository extends JpaRepository<TRecruitmentDecision, Long> {
-    /** Decisions are unique per case and kind (UNIQUE (case_id, decision_kind) at the schema level). */
     Optional<TRecruitmentDecision> findByRecruitmentCaseIdAndDecisionKind(Long caseId,
                                                                            RecruitmentDecisionKind decisionKind);
 
     List<TRecruitmentDecision> findAllByRecruitmentCaseId(Long caseId);
 
-    /** Retention (M8): the free-text note of a decision may carry personal data; the decision itself stays. */
     @Modifying(flushAutomatically = true)
     @Query("update TRecruitmentDecision d set d.note = null where d.recruitmentCase.id = :caseId and d.note is not null")
     int clearNotes(@Param("caseId") long caseId);

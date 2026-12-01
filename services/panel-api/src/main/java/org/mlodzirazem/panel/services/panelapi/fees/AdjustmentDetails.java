@@ -19,9 +19,5 @@ package org.mlodzirazem.panel.services.panelapi.fees;
 
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.AdjustmentReason;
 
-/**
- * The adjustment with its confidential reason category and justification. Only for FEES_MANAGE holders and the
- * member themself.
- */
 public record AdjustmentDetails(AdjustmentView view, AdjustmentReason reasonCategory, String justification) {
 }

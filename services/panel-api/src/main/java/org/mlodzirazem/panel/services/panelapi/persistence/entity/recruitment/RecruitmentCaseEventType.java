@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment;
 
-/** Timeline events of a recruitment case; payloads keep field names, never values. */
 public enum RecruitmentCaseEventType {
     CASE_CREATED,
     STATUS_CHANGED,

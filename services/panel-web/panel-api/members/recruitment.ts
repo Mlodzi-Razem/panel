@@ -19,11 +19,6 @@ import * as z from "zod";
 import { apiCall, apiMultipartCall } from "@/panel-api/members/client";
 import { ApiResult } from "@/panel-api/members/types";
 
-/**
- * The recruitment intake statuses. The list mirrors the API enum; the *edges* between them are NOT
- * copied here — the detail view asks GET /recruitment-cases/{id}/transitions, so the server stays
- * the single source of the state machine.
- */
 export const CASE_STATUSES = [
     'NEW', 'IN_PROGRESS', 'NO_CONTACT', 'AWAITING_DECLARATION', 'DECLARATION_RECEIVED',
     'PROBATION', 'PROBATION_EXTENDED', 'ZO_RECOMMENDED', 'ZK_VOTING', 'ACCEPTED', 'REJECTED',
@@ -39,10 +34,6 @@ export const rejectionReasonSchema = z.enum([
 
 export { NOTE_REQUIRED_REASON, REJECTION_NOTE_MAX_LENGTH } from "@/panel-api/members/recruitment-rules";
 
-/**
- * Soft duplicate hint of the back office (never a block): an e-mail that is already a member's, an open case
- * of another district, or a waiting submission. memberRef only for viewers who may read members.
- */
 export const duplicateWarningSchema = z.object({
     kind: z.enum(['MEMBER', 'OPEN_CASE_OTHER_DISTRICT', 'PENDING_INTAKE']),
     districtName: z.string().nullish(),
@@ -53,11 +44,9 @@ export const caseEventTypeSchema = z.enum([
     'CASE_CREATED', 'STATUS_CHANGED', 'REMINDER_SENT', 'ZK_NOTIFIED_PROBATION_START',
     'DECLARATION_RECORDED', 'DECLARATION_LINK_CREATED', 'RECOMMENDATION_SENT', 'VOTE_STARTED',
     'DECISION_RECORDED', 'CASE_CLOSED', 'NOTE_ADDED', 'CANDIDATE_DATA_CORRECTED', 'DECLARATION_BLOCKED',
-    // written by retention (C1); without them the timeline of an anonymised case fails to parse
     'ARTIFACTS_PURGED', 'CASE_ANONYMIZED',
 ]);
 
-/** Post-declaration metadata served by the M3 engine (statute clocks and collegial decisions). */
 export const declarationFormSchema = z.enum(['SCAN', 'ELECTRONIC']);
 export const assessmentTrackSchema = z.enum(['STANDARD', 'AFFILIATED', 'ENGAGED']);
 export const decisionKindSchema = z.enum([
@@ -65,11 +54,6 @@ export const decisionKindSchema = z.enum([
     'ZK_APPROVAL', 'ZO_ADMISSION_RESOLUTION',
 ]);
 
-/**
- * A collegial resolution recorded on the case. Only ZK_APPROVAL and ZO_ADMISSION_RESOLUTION
- * can be written over HTTP; the deciding body names who passed it; the collegial note
- * stays in the audit trail per the GDPR notes-only rule.
- */
 export const caseDecisionSchema = z.object({
     id: z.number(),
     kind: decisionKindSchema,
@@ -98,7 +82,6 @@ export const caseSummarySchema = z.object({
     candidateLastName: z.string().nullish(),
     candidateEmail: z.string().nullish(),
     candidatePhone: z.string().nullish(),
-    // display name (PN): declared preferred, then the case name, then formal; see RecruitmentCandidateNames
     candidateDisplayFirstName: z.string().nullish(),
     candidateDisplayLastName: z.string().nullish(),
     candidateNameSource: z.enum(["DECLARATION_PREFERRED", "CASE", "DECLARATION_FORMAL", "NONE"]).nullish(),
@@ -108,7 +91,6 @@ export const caseSummarySchema = z.object({
     updatedAt: z.string().nullish(),
     closedAt: z.string().nullish(),
     rejectionReason: rejectionReasonSchema.nullish(),
-    // retention (M8): anonymized cases have no candidate name; due dates exist for rejected cases only
     anonymizedAt: z.string().nullish(),
     anonymizationDueOn: z.string().nullish(),
 });
@@ -138,7 +120,6 @@ export const caseDetailSchema = z.object({
     candidatePhone: z.string().nullish(),
     candidateSocialProfileUrl: z.string().nullish(),
     candidateBirthDate: z.string().nullish(),
-    // Formal data of the declaration. The PESEL itself is never served — only whether it is on file.
     candidateFormalFirstName: z.string().nullish(),
     candidateFormalLastName: z.string().nullish(),
     candidatePreferredFirstName: z.string().nullish(),
@@ -147,7 +128,6 @@ export const caseDetailSchema = z.object({
     candidateDisplayFirstName: z.string().nullish(),
     candidateDisplayLastName: z.string().nullish(),
     candidateNameSource: z.enum(["DECLARATION_PREFERRED", "CASE", "DECLARATION_FORMAL", "NONE"]).nullish(),
-    // intake name against the declared preferred name; formal data is never compared here
     candidateNameComparison: z.object({
         caseName: nameAtStageSchema,
         declarationPreferred: nameAtStageSchema,
@@ -157,7 +137,6 @@ export const caseDetailSchema = z.object({
     status: caseStatusSchema,
     source: caseSourceSchema,
     rejectionReason: rejectionReasonSchema.nullish(),
-    // the manager's note of the closing: required for OTHER; wiped at anonymization
     rejectionNote: z.string().nullish(),
     closedAt: z.string().nullish(),
     createdAt: z.string(),
@@ -185,7 +164,6 @@ export const caseDetailSchema = z.object({
     duplicateWarnings: z.array(duplicateWarningSchema).default([]),
 });
 
-/** One candidate move served by GET /recruitment-cases/{id}/transitions — the server's truth. */
 export const caseTransitionSchema = z.object({
     target: caseStatusSchema,
     type: z.literal('STATUS_CHANGED'),
@@ -211,7 +189,6 @@ export type CasePage = z.infer<typeof casePageSchema>;
 export type CaseDetail = z.infer<typeof caseDetailSchema>;
 export type CaseTransition = z.infer<typeof caseTransitionSchema>;
 
-/** Predefined list views of the recruitment procedure; the API owns the criteria. */
 export const CASE_VIEWS = ['TO_CONDUCT', 'PROBABLY_NO_DECLARATION', 'RECOMMENDED', 'ZK_VOTING', 'TO_DELETE'] as const;
 export type CaseView = typeof CASE_VIEWS[number];
 
@@ -226,7 +203,6 @@ export type CaseFilters = {
     open?: boolean;
 };
 
-/** Collegial decision input the post-declaration transitions and POST /decisions accept. */
 export type DecisionInput = {
     decidingBodyId?: number;
     decidedOn?: string;
@@ -234,18 +210,15 @@ export type DecisionInput = {
     note?: string;
 };
 
-/** POST /recruitment-cases/{id}/declaration-link contract (built by M4a): 201 with the link data. */
 export const declarationLinkSchema = z.object({
     token: z.string(),
     formUrl: z.string(),
     expiresAt: z.string(),
-    /** MailDispatch name (SCHEDULED, DISABLED, REFUSED_*, INVALID_RECIPIENT) or NO_EMAIL; never the address. */
     emailDispatch: z.string(),
 });
 
 export type DeclarationLink = z.infer<typeof declarationLinkSchema>;
 
-/** Candidate data as the API accepts it: values are plain strings; birth date is YYYY-MM-DD. */
 export type CandidateInput = {
     candidateFirstName?: string;
     candidateLastName?: string;
@@ -345,14 +318,12 @@ export function generateDeclarationLink(id: number): Promise<ApiResult<Declarati
         declarationLinkSchema);
 }
 
-/** POST /recruitment-cases/{id}/declaration-scan: the file part plus the declaration data as text parts. */
 export const declarationScanResultSchema = z.object({status: z.string()});
 
 export function uploadDeclarationScan(id: number, body: FormData): Promise<ApiResult<{ status: string }>> {
     return apiMultipartCall(`/recruitment-cases/${id}/declaration-scan`, body, declarationScanResultSchema);
 }
 
-/** Candidate data correction: only the given fields change; blank preferred names / pronouns clear them. */
 export type CandidateDataCorrectionInput = {
     formalFirstName?: string;
     formalLastName?: string;

@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment;
 
-/** Lifecycle of a magic-link e-declaration session; resubmission is allowed until FILLED. */
 public enum DeclarationFormSessionStatus {
     CREATED, FILLED, SIGNED, EXPIRED
 }

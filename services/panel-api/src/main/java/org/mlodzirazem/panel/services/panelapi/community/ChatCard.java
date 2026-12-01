@@ -17,9 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.community;
 
-/**
- * A Chat message with one button, for notifications: the title (no personal data) and a link that opens the Panel.
- * {@code cardId} is a stable id of the message (used as the Chat message id suffix so a retry cannot post twice).
- */
 public record ChatCard(String cardId, String title, String buttonLabel, String url) {
 }

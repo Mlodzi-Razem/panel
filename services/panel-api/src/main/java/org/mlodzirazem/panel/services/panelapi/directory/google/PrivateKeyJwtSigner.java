@@ -32,7 +32,6 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Base64;
 
-/** RS256 with the service account's PKCS#8 key from a Kubernetes Secret: the fallback when federation is not set up. */
 public class PrivateKeyJwtSigner implements GoogleJwtSigner {
     private final String pem;
     private @Nullable PrivateKey key;

@@ -30,7 +30,6 @@ import java.io.IOException;
 import java.time.LocalDate;
 
 class OpenPdfDeclarationRendererTest {
-
     @Test
     void templateCarriesTheInformationDutyAcknowledgementAndTheBumpedVersion() throws IOException {
         TRecruitmentCase candidateCase = new TRecruitmentCase();

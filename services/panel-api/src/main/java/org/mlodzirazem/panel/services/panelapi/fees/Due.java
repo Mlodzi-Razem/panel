@@ -22,10 +22,6 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.DueStatus;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 
-/**
- * @param amount the amount the due was generated with
- * @param paid   the part covered by payment allocations
- */
 public record Due(long id, long memberId, YearMonth month, BigDecimal amount, BigDecimal paid, long tierId, DueStatus status) {
     public BigDecimal outstanding() {
         return status == DueStatus.CANCELLED ? BigDecimal.ZERO.setScale(2) : amount.subtract(paid);

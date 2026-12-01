@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
 
-/** Published after every write of the register; nothing listens yet (a hook for M5 and Teams). */
 public record MemberSuspensionChanged(
     Change change,
     long suspensionId,

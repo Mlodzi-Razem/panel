@@ -36,24 +36,15 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Accepts a request to the Chat events endpoint only when it carries a bearer token that Google signed for this app:
- * RS256 signature against the published keys of {@code chat@system.gserviceaccount.com}, that issuer, {@code aud} equal to
- * the configured audience (project number or URL) and a valid time window. Everything else is refused; the reason is
- * logged as a code only, never the token or its claims.
- */
 @Slf4j
 public class ChatEventVerifier {
     private final JwtDecoder decoder;
 
-    /** Production: Google's published signing keys of the Chat service account. */
     public ChatEventVerifier(ChatEventsProperties properties) {
         this(NimbusJwtDecoder.withJwkSetUri(properties.jwksUri()).jwsAlgorithm(SignatureAlgorithm.RS256).build(), properties);
     }
 
-    /** For tests and alternative key sources: the decoder must already verify the signature. */
     public ChatEventVerifier(NimbusJwtDecoder decoder, ChatEventsProperties properties) {
-        // the issuer is an e-mail address, not a URL: keep it a plain string
         decoder.setClaimSetConverter(MappedJwtClaimSetConverter.withDefaults(
             Map.of(JwtClaimNames.ISS, value -> value == null ? null : value.toString())));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(List.of(
@@ -71,7 +62,6 @@ public class ChatEventVerifier {
             : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Invalid claim: " + name, null));
     }
 
-    /** @param authorization the value of the {@code Authorization} header */
     public boolean verify(@Nullable String authorization) {
         if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
             return false;

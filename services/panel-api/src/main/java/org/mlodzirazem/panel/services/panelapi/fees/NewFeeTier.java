@@ -17,8 +17,5 @@
 
 package org.mlodzirazem.panel.services.panelapi.fees;
 
-/**
- * The first tier ever created becomes the default one regardless of {@code makeDefault}.
- */
 public record NewFeeTier(String code, String name, boolean makeDefault) {
 }

@@ -30,7 +30,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.ZonedDateTime;
 
-/** The Panel's copy of one message of a binding (personal data: see the retention and anonymisation notes). */
 @Getter
 @Setter
 @Entity

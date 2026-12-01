@@ -32,11 +32,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Start-up check: {@code permissions.yml}, the Java enum {@link PermissionType} and the PostgreSQL enum
- * {@code permission_type} must name exactly the same permissions. A permission added in only one of the three places
- * would be invisible in the matrix or impossible to store, so the application refuses to start and says which.
- */
 @Component
 @Order(0)
 @RequiredArgsConstructor
@@ -62,7 +57,6 @@ class PermissionCatalogValidator implements ApplicationRunner {
         }
     }
 
-    /** The differences between the three lists, empty when they are the same set. Pure, so it is unit-tested. */
     static List<String> problems(Collection<String> yaml, Collection<String> java, Collection<String> database) {
         List<String> problems = new java.util.ArrayList<>();
 

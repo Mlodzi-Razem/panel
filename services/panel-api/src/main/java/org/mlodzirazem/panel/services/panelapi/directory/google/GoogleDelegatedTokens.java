@@ -25,10 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * {@link GoogleDelegatedToken} on top of {@link GoogleAccessToken}: one cached token per (subject, scope), built from
- * the Directory properties' service account with the subject and scope swapped in. No second JWT implementation.
- */
 public class GoogleDelegatedTokens implements GoogleDelegatedToken {
     private final GoogleDirectoryProperties properties;
     private final GoogleJwtSigner signer;

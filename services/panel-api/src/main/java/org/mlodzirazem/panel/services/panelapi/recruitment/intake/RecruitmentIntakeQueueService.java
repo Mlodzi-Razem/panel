@@ -19,20 +19,14 @@ package org.mlodzirazem.panel.services.panelapi.recruitment.intake;
 
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.RecruitmentIntakeDiscardReason;
 
-/** Back-office actions on a waiting submission. Permissions are checked by the controller. */
 public interface RecruitmentIntakeQueueService {
-    /** Moves a waiting submission to another district. */
     void assignDistrict(long intakeId, long districtBodyId, long actorMemberId);
 
-    /** Opens a recruitment case (source WEBSITE) and erases the personal data of the submission. */
     long accept(long intakeId, long actorMemberId);
 
-    /** Discards a waiting submission; spam and withdrawals are erased at once. */
     void discard(long intakeId, RecruitmentIntakeDiscardReason reason, long actorMemberId);
 
-    /** Erases a discarded submission before its retention period ends, e.g. when consent is withdrawn later. */
     void erase(long intakeId, long actorMemberId);
 
-    /** The retention run: expires unhandled submissions and erases discarded ones that are due. */
     void applyRetention();
 }

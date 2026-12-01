@@ -16,7 +16,6 @@
  */
 package org.mlodzirazem.panel.services.panelapi.core.error;
 
-/** Malformed input rejected before any rule applies: answered with 400 and the given code (see ApiExceptionHandler). */
 public class InvalidInputException extends DomainException {
     public InvalidInputException(String code, String message) {
         super(code, message);

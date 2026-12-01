@@ -64,10 +64,6 @@ class DefaultMemberService implements MemberService {
         MemberField.MEMBERSHIP_TYPE
     );
 
-    /**
-     * Friendly translations for SQL 23505 on the member registry's unique keys (and the e-mail
-     * sync trigger's row in member_emails), looked up by constraint name.
-     */
     private static final Map<String, RuntimeException> UNIQUE_KEY_CONFLICTS = Map.of(
         "members_member_id_key",
         new ConflictException("MEMBER_ID_EXISTS", "The member number is already taken",
@@ -193,12 +189,6 @@ class DefaultMemberService implements MemberService {
         );
     }
 
-    /**
-     * Status, membership type and removal date change only through {@link
-     * org.mlodzirazem.panel.services.panelapi.members.MembershipActService}: every such change is a resolution with a
-     * decision reference, recorded in the acts register. A plain update that would make or undo a removal, or change
-     * the membership type in any way (ordinary, supporting, honorary), or the removal date is refused.
-     */
     private static void rejectMembershipActChanges(TMember member, Map<MemberField, @Nullable Object> changes) {
         if (changes.containsKey(MemberField.STATUS)) {
             Object next = changes.get(MemberField.STATUS);
@@ -224,7 +214,6 @@ class DefaultMemberService implements MemberService {
         }
     }
 
-    /** Creation may not start a member as removed or as honorary/supporting, except through the acts service. */
     private static void rejectMembershipActValuesOnCreate(NewMember newMember) {
         Map<MemberField, @Nullable Object> values = newMember.values();
 

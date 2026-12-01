@@ -77,12 +77,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Intake of recruitment cases (M2): the district-board back-office. Permissions: RECRUITMENT_READ
- * lists and reads the caller's districts (the national board reads globally), RECRUITMENT_MANAGE
- * creates and edits in the caller's own district. The declaration clock and everything after the
- * declaration is milestone M3 and politely refuses here.
- */
 @RestController
 @RequestMapping("/recruitment-cases")
 @RequiredArgsConstructor
@@ -124,7 +118,6 @@ public class RecruitmentCasesController {
     ) {
     }
 
-    /** The two collegial resolutions the M3b back office records over HTTP. */
     public record DecisionRequest(
         @Nullable RecruitmentDecisionKind kind,
         @Nullable LocalDate decidedOn,
@@ -174,7 +167,6 @@ public class RecruitmentCasesController {
         return PageResponse.of(summaries(result.ids()), safePage, safeSize, result.total());
     }
 
-    /** Badge counters of the predefined list views, within the caller's read scope. */
     @GetMapping("/views")
     public Map<RecruitmentCaseView, Long> viewCounts(
         @RequestParam(name = "district", required = false) @Nullable Long district
@@ -270,7 +262,6 @@ public class RecruitmentCasesController {
         requireNotReserved(request.target());
 
         if (request.target() == RecruitmentCaseStatus.ACCEPTED) {
-            // M6a: the admission (number allocation + members row + status flip) in one transaction.
             admission.admit(id, caller.id());
         } else if (postDeclaration) {
             transitionPostDeclaration(candidateCase, caller.id(), request);
@@ -281,13 +272,6 @@ public class RecruitmentCasesController {
         return detail(recruitment.get(id), recruitment.timeline(id));
     }
 
-    /**
-     * Records one of the two collegial resolutions of the admission flow over the M3 engine:
-     * {@code ZK_APPROVAL} (global RECRUITMENT_APPROVE, decided by the Zarząd Krajowy) or
-     * {@code ZO_ADMISSION_RESOLUTION} (RECRUITMENT_MANAGE of the case's district, decided by its
-     * Zarząd Okręgu). The deciding body is resolved server-side; a second decision of the same kind
-     * answers 409 DECISION_ALREADY_RECORDED. The status flip to ACCEPTED is the admission transition (M6a).
-     */
     @PostMapping("/{id}/decisions")
     public CaseDetailResponse recordDecision(@PathVariable("id") long id, @RequestBody DecisionRequest request) {
         Caller caller = callers.require();
@@ -315,10 +299,6 @@ public class RecruitmentCasesController {
         return detail(recruitment.get(id), recruitment.timeline(id));
     }
 
-    /**
-     * The declaration arrival (M4a, artifact-gated e-declaration) refuses with the exact code the
-     * transitions helper shows, whatever the caller's permissions are.
-     */
     private static void requireNotReserved(RecruitmentCaseStatus target) {
         if (target == RecruitmentCaseStatus.DECLARATION_RECEIVED) {
             throw new ConflictException("DECLARATION_ARTIFACT_REQUIRED",
@@ -326,10 +306,6 @@ public class RecruitmentCasesController {
         }
     }
 
-    /**
-     * The post-declaration edges the M3b back office drives over the M3 engine. The reserved flows
-     * never reach this method ({@link #requireNotReserved} answers first).
-     */
     private void transitionPostDeclaration(TRecruitmentCase candidateCase, long actorId,
                                           TransitionRequest request) {
         long id = candidateCase.getId();
@@ -365,14 +341,12 @@ public class RecruitmentCasesController {
         }
     }
 
-    /** Closed cases answer 409 before anything else, exactly like the M2 intake does. */
     private static void requireOpen(TRecruitmentCase candidateCase) {
         if (candidateCase.getClosedAt() != null) {
             throw new ConflictException("CASE_NOT_OPEN", "The case is closed; closed cases are read-only");
         }
     }
 
-    /** Only the edges of {@link RecruitmentRules} are reachable; everything else answers 422. */
     private static void requireReachable(TRecruitmentCase candidateCase, RecruitmentCaseStatus target) {
         if (!RecruitmentRules.canTransition(candidateCase.getStatus(), target)) {
             throw new RuleViolationException("TRANSITION_NOT_ALLOWED",
@@ -423,7 +397,6 @@ public class RecruitmentCasesController {
                 candidateCase.getDistrict().getId()));
     }
 
-    /** Reasoned correction of the candidate's formal data; the permission is checked by the e-form service. */
     @PostMapping("/{id}/candidate-data-corrections")
     public CaseDetailResponse correctCandidateData(
         @PathVariable("id") long id,
@@ -550,10 +523,6 @@ public class RecruitmentCasesController {
         );
     }
 
-    /**
-     * Soft duplicate hints for an open case, for viewers with RECRUITMENT_READ (the detail endpoints check it).
-     * Member references only for global readers of contact data, who see the e-mail anyway.
-     */
     private List<RecruitmentResponses.DuplicateWarningResponse> duplicateWarnings(TRecruitmentCase candidateCase) {
         if (candidateCase.getClosedAt() != null || candidateCase.getAnonymizedAt() != null
             || candidateCase.getCandidateEmail() == null) {
@@ -603,7 +572,6 @@ public class RecruitmentCasesController {
         );
     }
 
-    /** Retention dates exist for rejected cases only; accepted and open cases have no retention clock. */
     private @Nullable LocalDate anonymizationDueOn(TRecruitmentCase candidateCase) {
         return candidateCase.getStatus() == RecruitmentCaseStatus.REJECTED && candidateCase.getClosedAt() != null
             ? retention.caseDueOn(candidateCase.getClosedAt()) : null;

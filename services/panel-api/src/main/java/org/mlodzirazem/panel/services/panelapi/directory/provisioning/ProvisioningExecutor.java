@@ -44,25 +44,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Carries out one outbox task against Graph. Every operation reads the state it is about to change and skips the write
- * when the target state is reached (Graph's {@code POST /users} and {@code assignLicense} are not idempotent), refuses
- * accounts that are not in the registry or fail the guard, and throws a {@link ProvisioningException} with a bare
- * code on failure. Personal data is read from the profile sources here and stays in this call.
- *
- * <p>The number bands, the registry and the guard make a task unable to touch an account outside what the Panel
- * manages; the order of the conversion steps (SEC-21) keeps a half-converted account from ever being linked to a member.</p>
- */
 @Component
 class ProvisioningExecutor {
-    /** A trial account may be deleted only after it has been disabled for this long (SEC-24). */
     static final Duration TRIAL_DELETE_AFTER_DISABLE = Duration.ofDays(7);
 
-    /**
-     * @param alreadyDone the target state was reached without a write (idempotent replay)
-     * @param deferUntil  not a failure: run again at that time without using an attempt
-     * @param accountId   the registry id of the account involved
-     */
     record Result(boolean alreadyDone, @Nullable Instant deferUntil, @Nullable Long accountId) {
         static Result done(@Nullable Long accountId) {
             return new Result(false, null, accountId);
@@ -115,8 +100,6 @@ class ProvisioningExecutor {
         };
     }
 
-    // ------------------------------------------------------------------------------------------------- accounts
-
     private Result create(Task task, AccountKind kind) {
         AccountSubject subject = task.subject();
         Optional<Account> existing = registry.find(subject);
@@ -128,7 +111,6 @@ class ProvisioningExecutor {
                 throw new ProvisioningException(ProvisioningErrorCode.ACCOUNT_ALREADY_REGISTERED);
             }
 
-            // an earlier attempt created the account and stopped before the licence: resume
             GraphUser user = guard.verify(account);
             boolean changed = ensureLicense(account.objectId(), kind, user);
 
@@ -147,7 +129,6 @@ class ProvisioningExecutor {
                 throw new ProvisioningException(ProvisioningErrorCode.UPN_CONFLICT);
             }
 
-            // the earlier attempt's POST succeeded but its answer was lost: do not create a second object
             objectId = found.get().id();
         } else {
             if (kind == AccountKind.MEMBER && !graph.userIdsByEmployeeId(number).isEmpty()) {
@@ -163,11 +144,6 @@ class ProvisioningExecutor {
         return Result.done(account.id());
     }
 
-    /**
-     * Trial to member in the order SEC-21 requires, each step re-readable: uniqueness check, user principal name and
-     * profile, licences, and only at the very end the {@code employeeId} (from then on a sign-in may link the object to
-     * the member). An interrupted conversion is resumed from what Graph shows.
-     */
     private Result convert(Task task) {
         long memberId = task.subject().id();
         Long caseId = task.relatedCaseId();
@@ -175,7 +151,6 @@ class ProvisioningExecutor {
         Optional<Account> trial = caseId == null ? Optional.empty() : registry.find(new AccountSubject.Candidate(caseId));
 
         if (trial.isEmpty()) {
-            // no trial account to convert (never created, or already converted): the member simply gets an account
             return memberAccount.isPresent() ? Result.replay(memberAccount.get().id()) : create(task, AccountKind.MEMBER);
         }
 
@@ -199,7 +174,6 @@ class ProvisioningExecutor {
         boolean renamed = memberUpn.equalsIgnoreCase(user.userPrincipalName());
 
         if (renamed) {
-            // resumed after step 2: the object is ours when it is a member user whose employeeId is empty or already the number
             if (!user.id().equalsIgnoreCase(objectId) || !"member".equalsIgnoreCase(user.userType())
                 || (user.employeeId() != null && !user.employeeId().equals(number))) {
                 throw new ProvisioningException(ProvisioningErrorCode.ACCOUNT_NOT_MANAGED);
@@ -207,7 +181,6 @@ class ProvisioningExecutor {
         } else {
             guard.require(user, trialAccount.number(), AccountKind.TRIAL, objectId);
 
-            // 1. nobody else holds the member number
             for (String holder : graph.userIdsByEmployeeId(number)) {
                 if (!holder.equalsIgnoreCase(objectId)) {
                     throw new ProvisioningException(ProvisioningErrorCode.MEMBER_NUMBER_TAKEN_IN_ENTRA);
@@ -220,7 +193,6 @@ class ProvisioningExecutor {
                 throw new ProvisioningException(ProvisioningErrorCode.MEMBER_NUMBER_TAKEN_IN_ENTRA);
             }
 
-            // 2. user principal name and profile
             Map<String, Object> patch = new LinkedHashMap<>();
             patch.put("userPrincipalName", memberUpn);
             patch.put("mailNickname", number);
@@ -239,7 +211,6 @@ class ProvisioningExecutor {
             graph.patchUser(objectId, patch);
         }
 
-        // 3. licences: the member's, and the trial's taken away when it differs
         String memberSku = sku(properties.memberLicenseSku());
         String trialSku = sku(properties.trialLicenseSku());
         List<String> remove = new ArrayList<>();
@@ -254,12 +225,10 @@ class ProvisioningExecutor {
             graph.assignLicense(objectId, add, remove);
         }
 
-        // 4. employeeId last
         if (!number.equals(user.employeeId())) {
             graph.patchUser(objectId, Map.of("employeeId", number));
         }
 
-        // 5. the registry follows
         registry.convertToMember(trialAccount.id(), memberId, number);
         return Result.done(trialAccount.id());
     }
@@ -299,7 +268,6 @@ class ProvisioningExecutor {
         if (Boolean.valueOf(enabled).equals(user.accountEnabled())) {
             registry.setStatus(account.id(), enabled ? "ACTIVE" : "DISABLED");
 
-            // D4: a replay after a crash between the PATCH and the revoke still revokes (idempotent)
             if (!enabled) {
                 graph.revokeSignInSessions(account.objectId());
             }
@@ -317,10 +285,6 @@ class ProvisioningExecutor {
         return Result.done(account.id());
     }
 
-    /**
-     * Deletes a trial account (SEC-24): only a registered {@code TRIAL}, disabled for at least seven days, with an empty
-     * {@code employeeId}. Too early is a deferral, not a failure. Member accounts are never deleted.
-     */
     private Result delete(Task task) {
         Optional<Account> found = registry.find(task.subject());
 
@@ -366,14 +330,11 @@ class ProvisioningExecutor {
         return Result.done(account.id());
     }
 
-    // ------------------------------------------------------------------------------------------------- groups
-
     private Result addToGroup(Task task) {
         GroupMappingSource.GroupMapping mapping = mapping(task);
         Account account = registered(task.subject());
 
         if (account.kind() != AccountKind.MEMBER) {
-            // trial accounts never join groups (SEC-20d)
             throw new ProvisioningException(ProvisioningErrorCode.ACCOUNT_NOT_MANAGED);
         }
 
@@ -398,7 +359,6 @@ class ProvisioningExecutor {
         Optional<Account> found = registry.find(task.subject());
 
         if (found.isEmpty() || found.get().deleted()) {
-            // an account the Panel does not manage is never removed from anything (SEC-43)
             return Result.replay(found.map(Account::id).orElse(null));
         }
 
@@ -421,7 +381,6 @@ class ProvisioningExecutor {
         }
 
         if (graph.groupOwnerIds(mapping.groupObjectId()).contains(account.objectId().toLowerCase())) {
-            // owners of a group are never taken out by the Panel
             throw new ProvisioningException(ProvisioningErrorCode.PRECONDITION_FAILED);
         }
 
@@ -454,8 +413,6 @@ class ProvisioningExecutor {
         return new GroupMappingSource.GroupMapping(mapping.groupObjectId().toLowerCase(), mapping.active());
     }
 
-    // ------------------------------------------------------------------------------------------------- helpers
-
     private Account registered(AccountSubject subject) {
         Account account = registry.find(subject).orElseThrow(() -> new ProvisioningException(ProvisioningErrorCode.ACCOUNT_NOT_REGISTERED));
 
@@ -470,15 +427,10 @@ class ProvisioningExecutor {
         try {
             return registry.insert(subject, kind, origin, number, objectId);
         } catch (DataIntegrityViolationException e) {
-            // another worker registered the same account, or the object is registered for somebody else
             throw new ProvisioningException(ProvisioningErrorCode.ACCOUNT_ALREADY_REGISTERED);
         }
     }
 
-    /**
-     * The profile as the source has it now, checked for what Graph needs: a six-digit number in the band of the kind,
-     * names, and for members an {@code employeeId} equal to the number (never one for a trial).
-     */
     private AccountProfile profile(AccountSubject subject, AccountKind kind) {
         AccountProfileSource source = profileSources.stream().filter(s -> s.supports(subject.getClass())).findFirst()
             .orElseThrow(() -> new ProvisioningException(ProvisioningErrorCode.SUBJECT_NOT_FOUND));
@@ -501,11 +453,6 @@ class ProvisioningExecutor {
         return profile;
     }
 
-    /**
-     * Whether an object found by the user principal name is the one an earlier attempt of this task created (D3): a member
-     * user created in the few seconds around the task, whose {@code employeeId} is exactly what the POST sent (the number
-     * for a member, none for a trial). An object made by hand just before the task does not qualify.
-     */
     private boolean createdForThisTask(GraphUser user, Task task, AccountKind kind, String number) {
         boolean employeeOk = kind == AccountKind.TRIAL ? user.employeeId() == null : number.equals(user.employeeId());
 
@@ -514,17 +461,10 @@ class ProvisioningExecutor {
             && !properties.protectedObjectIds().contains(user.id().toLowerCase());
     }
 
-    /**
-     * D9: the {@code mail} property is written only when it is an address of the Panel's own domain; anything else (a
-     * mistyped or foreign address in the member data) is left out.
-     */
     private @Nullable String domainMail(@Nullable String mail) {
         return mail != null && mail.toLowerCase().endsWith("@" + properties.domain()) ? mail : null;
     }
 
-    /**
-     * Gives the account the licence of its kind unless it has it; false when nothing was written.
-     */
     private boolean ensureLicense(String objectId, AccountKind kind, @Nullable GraphUser known) {
         String sku = sku(kind == AccountKind.TRIAL ? properties.trialLicenseSku() : properties.memberLicenseSku());
 

@@ -32,7 +32,6 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The notifications that come from state (retention, sync errors) and from mentions in the Panel's own threads. */
 @SpringBootTest
 @PostgresTest
 class NotificationJobsTest extends DomainTestSupport {

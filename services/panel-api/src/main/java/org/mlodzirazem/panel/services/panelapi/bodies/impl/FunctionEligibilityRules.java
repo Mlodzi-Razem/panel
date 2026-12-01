@@ -31,19 +31,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Who may hold a function in an organ at all (statute of 3.10.2026): hard violations, never confirmable.
- * Status and membership type are the register's current ones — it keeps no history of them, so a backdated
- * entry is judged by what the member is today. Fee arrears alone block nothing (art. 10 ust. 1 pkt 1 needs
- * a resolution, which is a suspension row). Existing mandates are never touched.
- *
- * <p>Honorary membership (art. 12) is a title that grants no electoral rights; blocking it is the panel's
- * reading of art. 12, not an explicit rule of the statute.
- */
 @Component
 @RequiredArgsConstructor
 class FunctionEligibilityRules {
-    /** The National Council is left out by the owner's decision: it is a label without rules. */
     private static final Set<BodyKind> ORGANS = EnumSet.of(
         BodyKind.NATIONAL_BOARD,
         BodyKind.PEER_COURT,
@@ -68,7 +58,6 @@ class FunctionEligibilityRules {
                 "The ordinary membership ends before the mandate starts (art. 11 ust. 1 pkt 5)"));
         }
 
-        // removed members and form requests are refused for every body (MEMBER_NOT_ELIGIBLE)
         if (member.getStatus() == MemberStatus.PROBATION || member.getStatus() == MemberStatus.SUSPENDED) {
             violations.add(new FunctionViolation(FunctionViolation.Code.FUNCTION_REQUIRES_ACTIVE_MEMBER,
                 "Member with status " + member.getStatus() + " cannot hold a function in this organ"));

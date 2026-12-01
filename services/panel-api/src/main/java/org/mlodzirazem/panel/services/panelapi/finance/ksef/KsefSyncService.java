@@ -35,11 +35,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Pulls purchase invoices from KSeF into {@code accounting_documents} (source KSEF), once per KSeF number. Does
- * nothing while the integration is disabled. Only the hash of the XML is kept: the books need the fields, and the
- * original stays in KSeF.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor

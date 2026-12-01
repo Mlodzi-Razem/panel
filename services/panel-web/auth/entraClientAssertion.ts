@@ -20,11 +20,6 @@ import { SignJWT } from "jose";
 
 export const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
 
-/**
- * A one-time OAuth 2.0 client assertion (RFC 7523) for the tenant's v2.0 token endpoint, signed with the app
- * registration's certificate: RS256 for RSA keys, ES256 for P-256 keys. The header carries {@code x5t}, the
- * base64url SHA-1 thumbprint Entra matches against the uploaded certificate (the same form panel-api uses).
- */
 export async function entraClientAssertion(
     tenantId: string,
     clientId: string,

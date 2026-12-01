@@ -27,10 +27,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-/**
- * Caps the body of the anonymous intake submission before anything reads it. The legitimate caller (panel-web)
- * always declares the length, so a body without one is refused as well.
- */
 @Component
 class IntakeBodyLimitFilter extends OncePerRequestFilter {
     static final String PATH = "/public/recruitment-intake";

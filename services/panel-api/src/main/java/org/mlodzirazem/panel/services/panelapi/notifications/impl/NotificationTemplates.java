@@ -25,11 +25,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * Validates the parameters of a notification and renders its title and link. Parameters are checked against the closed
- * list of non-personal names ({@link NotificationKind#ALLOWED_PARAMETERS}) and each has a strict shape, so a name, an
- * address or a personal number cannot be passed in by mistake: it would be rejected here, before anything is stored.
- */
 final class NotificationTemplates {
     private static final Pattern NUMBER = Pattern.compile("\\d{1,12}");
     private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");

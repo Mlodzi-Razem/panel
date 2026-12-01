@@ -22,9 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * @param memberId the member the transfer is matched to, only for the matched outcomes
- */
 public record TransactionOutcome(
     LocalDate bookingDate,
     BigDecimal amount,

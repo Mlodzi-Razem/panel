@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment;
 
-/** How the declaration was signed (eIDAS QES, podpis zaufany marker, paper scan). */
 public enum DeclarationSignatureType {
     QES, PZ, SCAN
 }

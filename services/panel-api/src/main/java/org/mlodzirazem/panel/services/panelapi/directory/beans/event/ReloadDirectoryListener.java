@@ -34,5 +34,4 @@ public class ReloadDirectoryListener {
         directoryReloader.reload();
         rpcResponder.respond(event);
     }
-
 }

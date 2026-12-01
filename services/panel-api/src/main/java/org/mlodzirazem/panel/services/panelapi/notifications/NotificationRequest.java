@@ -21,11 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
-/**
- * One event to tell about. {@code params} carries only what the kind's template names (see {@link NotificationKind});
- * {@code dedupPeriod} is the period within which the same (recipient, kind, object) is told once: null means the
- * current day, a source may pass another one (a month, a week) or a constant.
- */
 public record NotificationRequest(
     NotificationKind kind,
     Audience audience,

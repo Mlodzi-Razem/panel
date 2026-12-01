@@ -57,10 +57,6 @@ class DefaultAffiliationService implements AffiliationService {
     private static final String OPERATION_VOTING = "members :: affiliation-voting";
     private static final List<String> FIELDS = List.of("districtAffiliations");
 
-    /**
-     * Friendly translations for SQL 23505 on the partial unique indexes guarding open affiliations,
-     * looked up by index name.
-     */
     private static final Map<String, RuntimeException> OPEN_AFFILIATION_INDEXES = Map.of(
         "member_district_affiliations_open_primary_idx",
         new ConflictException("OPEN_PRIMARY_EXISTS", "The member already has an open primary district affiliation",

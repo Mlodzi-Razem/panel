@@ -22,10 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.Set;
 
-/**
- * A new suspension. {@code start} defaults to today; {@code end} is exclusive and optional.
- * {@code confirmedWarnings} are warning codes the operator has confirmed.
- */
 public record SuspendMember(
     long memberId,
     SuspensionKind kind,

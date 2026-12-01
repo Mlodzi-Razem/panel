@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
-/** Which implementation backs a Google port: nothing, made-up data for development, or the real API. */
 public enum ChatMode {
     DISABLED,
     DEMO,

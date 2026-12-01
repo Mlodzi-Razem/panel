@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.suspensions;
 
-/** Art. 10 ust. 1 pkt 1 (fees), ust. 2 (voluntary), ust. 1 pkt 2 (organ). */
 public enum SuspensionKind {
     ARREARS,
     VOLUNTARY,

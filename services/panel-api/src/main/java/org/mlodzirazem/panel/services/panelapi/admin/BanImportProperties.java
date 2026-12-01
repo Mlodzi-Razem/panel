@@ -21,10 +21,6 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/**
- * {@code PANEL_BAN_FILE=<csv>} runs a dry run; {@code PANEL_BAN_APPLY=true} writes. The file
- * carries the ZK uchwały o zakazie przyjmowania (art. 9 ust. 5) — see {@link BanImporter}.
- */
 @ConfigurationProperties("panel.bans")
 public record BanImportProperties(
     @Nullable String file,

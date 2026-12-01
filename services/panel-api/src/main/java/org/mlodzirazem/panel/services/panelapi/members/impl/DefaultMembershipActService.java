@@ -231,10 +231,6 @@ class DefaultMembershipActService implements MembershipActService {
         return acts.findByMemberIdOrderByIdDesc(memberId);
     }
 
-    /**
-     * Values for a new person under an act. Creation starts from ACTIVE and ORDINARY (what {@code create} assigns
-     * before the act applies), so those are recorded as the previous state of the act.
-     */
     private NewMember newPerson(NewMember requested, MembershipType type, LocalDate grantedOn) {
         Map<MemberField, @Nullable Object> values = new EnumMap<>(MemberField.class);
         values.putAll(requested.values());
@@ -252,11 +248,6 @@ class DefaultMembershipActService implements MembershipActService {
         events.publishEvent(new MemberFeeStateChanged(member.getId()));
     }
 
-    /**
-     * The type to restore when a member removed on the ground HONORARY_REVOKED is reinstated: the type recorded as
-     * before the latest honorary grant. Null means nothing is restored (other grounds). A grant to a new person has no
-     * earlier type, so reinstatement is refused for it.
-     */
     private @Nullable MembershipType typeRestoredOnReinstatement(TMember member, LocalDate effectiveOn) {
         List<TMemberMembershipAct> history = acts.findByMemberIdOrderByIdDesc(member.getId());
 

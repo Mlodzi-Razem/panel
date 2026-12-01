@@ -25,10 +25,6 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Regression for the member row written at admission: the preferred name precedence (declared, intake,
- * formal) must stay as it was before the display rule moved to RecruitmentCandidateNames.
- */
 class DefaultRecruitmentAdmissionMemberValuesTest {
     private static final LocalDate ACCEPTED = LocalDate.of(2026, 11, 1);
 

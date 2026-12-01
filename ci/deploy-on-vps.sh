@@ -1,23 +1,4 @@
 #!/bin/sh
-# ci/deploy-on-vps.sh — the VPS half of the STAGE release (run ON the VPS,
-# over ssh, by the GitHub Actions workflow OR by hand for a manual deploy).
-#
-# Contract: images are already built and pushed to GHCR by CI
-# (.github/workflows/stage.yml); this script pulls them, switches the compose
-# stack, waits for health and records "last-stable" for scripts/rollback.sh.
-#
-# Usage:
-#   ci/deploy-on-vps.sh --api-image <ref> --web-image <ref> [options]
-#     --api-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-api:sha-6a9b6ff
-#     --web-image    full image ref, e.g. ghcr.io/mlodzi-razem/panel-gw-web:sha-6a9b6ff
-#     --stage-dir    default /opt/panel-stage
-#     --skip-pull    reuse local images (manual/emergency path)
-#     --no-wait      do not `up --wait` (compose only; rarely needed)
-#
-# Prereqs: .env.stage in the stage dir (owner), GHCR login for private images
-# (`docker login ghcr.io` — owner's deploy token, RUNBOOK §6), the deploy/stage
-# bundle synced by the workflow (compose file, Caddyfile, scripts/).
-# Nothing here ever prints secret values.
 set -eu
 
 STAGE_DIR="/opt/panel-stage"
@@ -55,9 +36,6 @@ echo "== deploy-on-vps: sanity compose config =="
 docker compose -f docker-compose.stage.yaml \
     --env-file .env.stage config -q
 
-# Record the release in a small env overlay (transparency + rollback source).
-# Shell-exported values override --env-file substitution (documented compose
-# precedence), so the images below are exactly the ones passed here.
 cat > release.env <<EOF
 # Written by ci/deploy-on-vps.sh at ${STAMP}; do not edit by hand.
 PANEL_API_IMAGE=${API_IMAGE}

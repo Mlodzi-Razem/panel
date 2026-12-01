@@ -22,14 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.Set;
 
-/**
- * A request to give a member a function (mandate) in a body.
- *
- * <p>{@code decisionReference} is the signature of the resolution that justifies the assignment
- * (stored in {@code body_memberships.decision_reference}; the reference only, never the
- * document). {@code confirmedWarnings} are the warning codes the caller has explicitly
- * confirmed: a warning that is not in this set stops the assignment until it is confirmed.
- */
 public record AssignMembership(
     long memberId,
     long bodyId,

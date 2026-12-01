@@ -27,17 +27,12 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** Writes the append-only history of a submission and the audit row of the same change: names and codes only. */
 @Component
 @RequiredArgsConstructor
 class IntakeJournal {
     private final JdbcTemplate jdbc;
     private final AuditLog auditLog;
 
-    /**
-     * @param fields names of the touched fields, never their values
-     * @param outcome a code from a closed vocabulary
-     */
     void record(String event, long intakeId, String operation, List<String> fields, String outcome,
                 @Nullable Long actorMemberId) {
         String payload = fields.stream().map(name -> "\"" + name + "\"")

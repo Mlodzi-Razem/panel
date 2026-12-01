@@ -156,9 +156,6 @@ class DefaultTransactionalMail implements TransactionalMail {
         return domain != null && properties.internalDomains().contains(domain);
     }
 
-    /**
-     * The lower-cased domain of a plain address with exactly one {@code @} and no whitespace; null otherwise.
-     */
     static @Nullable String domainOf(@Nullable String address) {
         if (address == null || address.isBlank() || address.chars().anyMatch(Character::isWhitespace)) {
             return null;

@@ -28,10 +28,6 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * Writes small mandate CSVs into a temp directory for the importer tests. Invented data only —
- * member numbers of test fixtures, seeded body codes, no real PESEL numbers.
- */
 final class MandateFile {
     static final String HEADER = "numer członka,kod organu,kod funkcji,od,uchwała";
 

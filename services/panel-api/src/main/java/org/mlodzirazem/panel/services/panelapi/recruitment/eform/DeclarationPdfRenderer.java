@@ -19,12 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.recruitment.eform;
 
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentCase;
 
-/**
- * Server-side rendering of the declaration PDF, paper-faithful layout of the versioned template
- * {@link RecruitmentEformRules#TEMPLATE_VERSION} ("2026" family: no address block, canonical server
- * timestamp, no under-16 parent block). The supporting-membership variant stays a template marker
- * outside of the workflow engine.
- */
 public interface DeclarationPdfRenderer {
     byte[] render(TRecruitmentCase candidateCase, String templateVariant);
 }

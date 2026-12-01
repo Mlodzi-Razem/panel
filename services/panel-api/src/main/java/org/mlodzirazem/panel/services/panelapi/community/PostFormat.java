@@ -24,21 +24,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * The plain-text format of a community post in Chat, so it reads well in Chat itself and the Panel can still sort it:
- *
- * <pre>
- * [Pytanie] #kampanie            first line: kind, optional topic (one word after #)
- *
- * Text of the post.              body, any number of lines
- * ○ option one                   poll options: lines starting with "○ "
- * ○ option two
- *
- * — Ada K.                       last line: author label (first name and initial); Chat shows the Panel app as sender
- * </pre>
- *
- * A message without the header line (typed in Chat) is a discussion without a topic; its sender is Chat's.
- */
 public final class PostFormat {
     public static final int MAX_BODY = 3000;
     public static final int MAX_OPTIONS = 6;
@@ -52,7 +37,6 @@ public final class PostFormat {
     private PostFormat() {
     }
 
-    /** A decoded post; {@code body} has the header, the signature and the option lines removed. */
     public record Decoded(
         PostKind kind,
         @Nullable String topic,
@@ -120,7 +104,6 @@ public final class PostFormat {
         return new Decoded(kind, topic, String.join("\n", body).strip(), options, author);
     }
 
-    /** Lower-case, letters/digits/underscore/hyphen only, up to {@value #MAX_TOPIC}; null when nothing is left. */
     public static @Nullable String normalizeTopic(@Nullable String topic) {
         if (topic == null) {
             return null;

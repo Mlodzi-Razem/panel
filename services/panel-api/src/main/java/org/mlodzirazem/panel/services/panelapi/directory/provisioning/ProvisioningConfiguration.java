@@ -29,10 +29,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * SEC-52: the configuration is validated when the application starts, and the message names keys, never values.
- * Format is always checked; with {@code enabled=true} the settings provisioning cannot do without must be present too.
- */
 @Slf4j
 @Configuration
 @EnableConfigurationProperties(ProvisioningProperties.class)
@@ -89,7 +85,6 @@ class ProvisioningConfiguration {
             problems.add(PREFIX + "max-job-age (0-30d)");
         }
 
-        // D2: a limit set to a huge value silently switches SEC-41 off, so the bounds are part of the validation
         if (properties.maxDestructivePerHour() < 0 || properties.maxDestructivePerHour() > 200) {
             problems.add(PREFIX + "max-destructive-per-hour (0-200)");
         }
@@ -97,7 +92,6 @@ class ProvisioningConfiguration {
         Set<String> profiles = Set.of(environment.getActiveProfiles());
 
         if (properties.allowFixtureBand() && !profiles.contains("dev")) {
-            // the 950000-969999 fixture numbers must never exist outside development
             problems.add(PREFIX + "allow-fixture-band (only with the dev profile)");
         }
 
@@ -125,7 +119,6 @@ class ProvisioningConfiguration {
             log.warn("Entra provisioning is ENABLED (destructive operations {})", properties.destructiveEnabled() ? "enabled" : "held");
 
             if (properties.protectedObjectIds().isEmpty()) {
-                // D2: without an entry the break-glass and staff accounts are protected by the UPN pattern alone
                 log.warn("panel.directory.provisioning.protected-object-ids is empty: no object is protected by id");
             }
         }

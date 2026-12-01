@@ -15,7 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/** The claims of a Google ID token / OpenID profile that decide whether an account may sign in. */
 export type GoogleProfileClaims = {
     sub?: unknown;
     email?: unknown;
@@ -23,11 +22,6 @@ export type GoogleProfileClaims = {
     hd?: unknown;
 };
 
-/**
- * Whether a Google profile belongs to the association's Workspace: a subject, a verified e-mail whose domain is the
- * Workspace domain, and the hosted-domain claim `hd` equal to it. The `hd` request parameter only pre-selects the
- * account chooser in the browser, so the claims are checked here, on the server, for every sign-in.
- */
 export function isWorkspaceProfile(profile: GoogleProfileClaims | undefined, workspaceDomain: string): boolean {
     if (!profile) {
         return false;
@@ -46,10 +40,6 @@ export function isWorkspaceProfile(profile: GoogleProfileClaims | undefined, wor
         && email.indexOf('@') === email.lastIndexOf('@');
 }
 
-/**
- * The ID token when it has not expired (with a minute of margin), otherwise undefined: panel-api verifies it only to
- * link a first sign-in, and an expired token would only be rejected there.
- */
 export function freshIdToken(idToken: unknown, nowSeconds: number = Math.floor(Date.now() / 1000)): string | undefined {
     if (typeof idToken !== 'string') {
         return undefined;

@@ -49,19 +49,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * The retention job. A case is one transaction: the lock, a re-check of the due date, the purge or wipe, the
- * timeline event, the audit row and (for an anonymization) the domain event commit or roll back together.
- * A failing case is counted and skipped; the next case and the next day's pass go on (idempotent: a purged or
- * anonymized case is never selected again). Nothing here logs a value — ids and counters only.
- */
 @Service
 class DefaultRecruitmentRetention implements RecruitmentRetention {
     private static final Logger LOG = LoggerFactory.getLogger(DefaultRecruitmentRetention.class);
 
     static final String AUDIT_OPERATION = "recruitment :: anonymize";
 
-    /** Case columns that carry the candidate's personal data (wiped at anonymization). */
     static final List<String> CASE_PII_COLUMNS = List.of(
         "candidate_first_name", "candidate_last_name", "candidate_email", "candidate_phone",
         "candidate_social_profile_url", "candidate_birth_date", "candidate_formal_first_name",
@@ -121,7 +114,6 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         int failures = 0;
         Set<Long> failed = new HashSet<>();
 
-        // anonymization first: a case due for both is wiped (and its artifacts purged) in one step
         long after = 0;
         List<Long> batch;
 
@@ -154,7 +146,7 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
                 after = caseId;
 
                 if (failed.contains(caseId)) {
-                    continue; // already failed in this pass: counted once, retried by the next pass
+                    continue;
                 }
 
                 try {
@@ -184,7 +176,6 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         return closedAt.plusDays(properties.getRejectedCaseDays());
     }
 
-    /** Returns true when the case was anonymized, false when it turned out not to be due (re-check under lock). */
     private boolean anonymize(long caseId, ZonedDateTime now, LocalDate today) {
         TRecruitmentCase candidateCase = cases.findByIdForUpdate(caseId).orElse(null);
 
@@ -200,7 +191,6 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
             candidateCase.setArtifactsPurgedAt(now);
         }
 
-        // free text typed by case managers can quote the candidate: redact it, the rows themselves stay
         int redactedCorrections = caseEvents.redactCorrectionReasons(caseId);
         int clearedDecisionNotes = decisions.clearNotes(caseId);
 
@@ -216,7 +206,6 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         candidateCase.setCandidatePreferredLastName(null);
         candidateCase.setCandidatePronouns(null);
         candidateCase.setCandidateFormalIdentifier(null);
-        // the closing note is free text typed by a manager and can quote the candidate as well
         candidateCase.setRejectionNote(null);
         candidateCase.setAnonymizedAt(now);
         cases.saveAndFlush(candidateCase);
@@ -230,13 +219,11 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
             .withFields(CASE_PII_COLUMNS)
             .withOutcome("ANONYMIZED"));
 
-        // inside the transaction: listeners run after commit, a rollback publishes nothing
         publisher.publishEvent(new RecruitmentCaseAnonymized(caseId, candidateCase.getTrialAccountNumber()));
 
         return true;
     }
 
-    /** Returns the number of purged artifacts, or -1 when the case turned out not to be due. */
     private int purgeArtifactsOfCase(long caseId, ZonedDateTime now, LocalDate today) {
         TRecruitmentCase candidateCase = cases.findByIdForUpdate(caseId).orElse(null);
 
@@ -259,11 +246,6 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         return artifactCount;
     }
 
-    /**
-     * Detaches the artifact rows from their files and the signer's name, then removes the files that no other
-     * artifact row still uses (files are content-addressed). The files go last, inside the transaction: a failed
-     * deletion rolls the case back and the next pass retries; a missing file counts as deleted.
-     */
     private int purgeArtifacts(TRecruitmentCase candidateCase, ZonedDateTime now) {
         List<TDeclarationArtifact> stored = artifacts.findAllByRecruitmentCaseId(candidateCase.getId()).stream()
             .filter(artifact -> artifact.getPurgedAt() == null)
@@ -317,7 +299,6 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
     }
 
     private static void logFailure(String step, long caseId, RuntimeException failure) {
-        // the exception text may quote a database row (constraint details): class name only
         LOG.error("Recruitment retention could not {} case {}: {}", step, caseId, failure.getClass().getName());
     }
 }

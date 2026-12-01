@@ -31,7 +31,6 @@ import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The finance cockpit on invented data: aggregations, scopes and dashboards. */
 class CockpitApiTest extends ApiTestSupport {
     private static final LocalDate TODAY = LocalDate.now(Clock.systemUTC());
     private static final LocalDate THIS_MONTH = TODAY.withDayOfMonth(1);
@@ -65,8 +64,6 @@ class CockpitApiTest extends ApiTestSupport {
         importId = jdbc.queryForObject("SELECT id FROM bank_statement_imports", Long.class);
     }
 
-    // ---------------------------------------------------------------- data builders
-
     private Long category(String code) {
         return code == null ? null : jdbc.queryForObject("SELECT id FROM finance_categories WHERE code = ?",
             Long.class, code);
@@ -97,7 +94,6 @@ class CockpitApiTest extends ApiTestSupport {
         return jdbc.queryForObject("SELECT id FROM accounting_documents WHERE number = ?", Long.class, number);
     }
 
-    /** Invented ledger of last month: 150 in, 107 out (the 200 withdrawal is a transfer), bank -105, cash +148. */
     private void ledger() {
         bank(LAST_MONTH.plusDays(1), "100.00", "SKLADKA", "Wplacajacy A");
         bank(LAST_MONTH.plusDays(2), "50.00", "DAROWIZNA", "Wplacajacy B");
@@ -133,7 +129,6 @@ class CockpitApiTest extends ApiTestSupport {
         return dueId;
     }
 
-    /** Payer owes 3 months (one paid), the other member one month. */
     private void fees() {
         due(payer, TWO_MONTHS_AGO, "OPEN", null);
         due(payer, LAST_MONTH, "PAID", "30.00");
@@ -152,8 +147,6 @@ class CockpitApiTest extends ApiTestSupport {
         StreamSupport.stream(array.spliterator(), false).forEach(n -> result.add(n.path(field).asString()));
         return result;
     }
-
-    // ---------------------------------------------------------------- ledger figures
 
     @Test
     void statsSumTheLedgerAndCompareWithThePreviousPeriod() {
@@ -297,8 +290,6 @@ class CockpitApiTest extends ApiTestSupport {
             .code()).isEqualTo("INVALID_RANGE");
     }
 
-    // ---------------------------------------------------------------- fees
-
     @Test
     void collectionComparesWhatWasDueWithWhatWasPaid() {
         fees();
@@ -332,8 +323,6 @@ class CockpitApiTest extends ApiTestSupport {
         jdbc.update("UPDATE members SET status = 'REMOVED' WHERE id = ?", payer.getId());
         assertThat(data(treasurer, "arrearsByDistrict").path("total").asString()).isEqualTo("0.00");
     }
-
-    // ---------------------------------------------------------------- permissions
 
     @Test
     void aDistrictReaderSeesOnlyTheFeesOfTheirDistrictAndNoLedger() {
@@ -409,8 +398,6 @@ class CockpitApiTest extends ApiTestSupport {
         assertThat(metrics).containsExactly("COLLECTION_RATE", "ARREARS_AMOUNT");
     }
 
-    // ---------------------------------------------------------------- dashboards
-
     private static Map<String, Object> tile(String id, String widget, Map<String, Object> params, int x, int y, int w,
                                             int h) {
         return Map.of("id", id, "widget", widget, "title", "Kafel " + id, "params", params, "x", x, "y", y, "w", w,
@@ -439,7 +426,6 @@ class CockpitApiTest extends ApiTestSupport {
         throw new AssertionError("No dashboard '" + name + "' for " + reader.getDomainEmail());
     }
 
-    /** Requests the data of every tile of a layout as the given reader. */
     private void answersEveryTile(TMember reader, JsonNode tiles) {
         for (JsonNode tile : tiles) {
             StringBuilder query = new StringBuilder();

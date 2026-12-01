@@ -31,13 +31,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-/**
- * Tells the boards in the notification centre when a recruitment case changes stage: the district board (members
- * managing recruitment in that district) about new submissions, declarations and closed cases; the national board
- * (members with the admission permission) about recommendations, votes and closed cases. A notification carries the
- * case number and a link, never the candidate. Runs in the transaction of the change (the notification commits with
- * it) and never fails it.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -64,7 +57,6 @@ class RecruitmentNotificationSource {
                     tell(NotificationKind.RECRUITMENT_CLOSED, zk, event);
                 }
                 default -> {
-                    // the other stages are not announced
                 }
             }
         } catch (RuntimeException e) {

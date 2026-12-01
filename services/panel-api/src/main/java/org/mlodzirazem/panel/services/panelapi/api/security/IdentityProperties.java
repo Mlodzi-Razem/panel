@@ -23,15 +23,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * {@code panel.identity.*}: which identity provider panel-web signs members in with (env
- * {@code PANEL_IDENTITY_PROVIDER}, the same name panel-web reads). {@code entra} (the default) is the Microsoft 365
- * behaviour and needs nothing of Google; {@code google} switches the first-sign-in link to the Google Workspace rules
- * and makes panel-api verify the Google ID token that panel-web forwards.
- *
- * @param provider the provider, {@code entra} or {@code google}
- * @param google   Google settings, read only when the provider is {@code google}
- */
 @ConfigurationProperties("panel.identity")
 public record IdentityProperties(
     @DefaultValue("entra") String provider,
@@ -54,14 +45,6 @@ public record IdentityProperties(
         return provider.equals("google");
     }
 
-    /**
-     * @param clientId                 the OAuth client ID of the Panel web client: the {@code aud} of Google ID tokens
-     * @param workspaceDomain          the Workspace primary domain: the required {@code hd} claim and e-mail domain
-     * @param jwksUri                  Google's signing keys
-     * @param issuers                  accepted {@code iss} values
-     * @param allowUnverifiedEmailLink development only: link by the e-mail the web app reports, without an ID token
-     *                                 (dev-login); refused unless the {@code dev} profile is active
-     */
     public record Google(
         @DefaultValue("") String clientId,
         @DefaultValue("mlodzirazem.org") String workspaceDomain,

@@ -31,10 +31,6 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Bindings and the resilience of the community: a deleted space turns the binding MISSING and the page still renders
- * from the archive; reconnecting, leaving for the Panel's own store, importing history and anonymising an author.
- */
 @SpringBootTest(properties = {"panel.community.chat-mode=demo", "panel.community.calendar-mode=demo", "panel.community.history-import-enabled=true"})
 @PostgresTest
 class ChatBindingServiceTest extends DomainTestSupport {
@@ -97,7 +93,6 @@ class ChatBindingServiceTest extends DomainTestSupport {
 
         assertThat(live).isPositive();
 
-        // the space is deleted in Google: the next read answers 404
         jdbc.update("UPDATE chat_channel_bindings SET space_name = 'spaces/DEMOGONE' WHERE id = ?", view.id());
 
         CommunityFeed feed = community.feed(CommunityTab.ALL, member);

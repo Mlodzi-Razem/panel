@@ -18,60 +18,47 @@ panel:
     client-certificate: ${PANEL_ENTRA_CLIENT_CERTIFICATE:}
     client-certificate-key: ${PANEL_ENTRA_CLIENT_CERTIFICATE_KEY:}
   identity:
-    # entra (default) | google; the same variable panel-web reads. google needs the OAuth client ID (the aud of ID tokens).
     provider: ${PANEL_IDENTITY_PROVIDER:entra}
     google:
       client-id: ${PANEL_GOOGLE_CLIENT_ID:}
       workspace-domain: ${PANEL_GOOGLE_WORKSPACE_DOMAIN:mlodzirazem.org}
-      # development only (needs the dev profile): link on the e-mail the web app reports
       allow-unverified-email-link: ${PANEL_GOOGLE_ALLOW_UNVERIFIED_EMAIL_LINK:false}
   google:
     directory:
-      # Admin SDK Directory adapter; off: nothing of Google is contacted and no Google secret is needed
       enabled: ${PANEL_GOOGLE_DIRECTORY_ENABLED:false}
       write-enabled: ${PANEL_GOOGLE_DIRECTORY_WRITE_ENABLED:false}
       workspace-domain: ${PANEL_GOOGLE_WORKSPACE_DOMAIN:mlodzirazem.org}
       service-account-email: ${PANEL_GOOGLE_SERVICE_ACCOUNT_EMAIL:}
-      # PKCS#8 PEM private key of the service account: only from a Kubernetes Secret
       private-key: ${PANEL_GOOGLE_SERVICE_ACCOUNT_KEY:}
       delegated-admin: ${PANEL_GOOGLE_DELEGATED_ADMIN:}
     workload-identity:
-      # keyless: the pod's projected token -> Google STS -> signJwt on the service account; private-key is then unused
       enabled: ${PANEL_GOOGLE_WORKLOAD_IDENTITY_ENABLED:false}
-      # //iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
       audience: ${PANEL_GOOGLE_WORKLOAD_IDENTITY_AUDIENCE:}
       token-file: ${PANEL_GOOGLE_WORKLOAD_IDENTITY_TOKEN_FILE:/var/run/secrets/google/token}
     group-sync:
       enabled: ${PANEL_GOOGLE_GROUP_SYNC_ENABLED:false}
       dry-run: ${PANEL_GOOGLE_GROUP_SYNC_DRY_RUN:true}
       removals-enabled: ${PANEL_GOOGLE_GROUP_SYNC_REMOVALS_ENABLED:false}
-    # Business card mirror (docs/adoc/google-workspace/profile-sync.adoc): off, and dry-run first when switched on
     profile-sync:
       enabled: ${PANEL_GOOGLE_PROFILE_SYNC_ENABLED:false}
       dry-run: ${PANEL_GOOGLE_PROFILE_SYNC_DRY_RUN:true}
   api:
     recruitment:
       declaration:
-        # the candidate link is <web-url>/rekrutacja/deklaracja/<token>
         web-url: ${PANEL_WEB_URL:http://localhost:3000}
-        # signed declarations and scans (personal data): a persistent volume in deployments
         storage-dir: ${PANEL_DECLARATIONS_DIR:./data/declarations}
       intake:
-        # the public "I want to join" form; keep off until the privacy notice is approved
         enabled: ${PANEL_RECRUITMENT_INTAKE_ENABLED:false}
   mail:
     enabled: ${PANEL_MAIL_ENABLED:false}
-    # graph (default) | gmail; gmail needs the Google service account (panel.google.directory.*) with gmail.send delegated
     provider: ${PANEL_MAIL_PROVIDER:graph}
     sender: ${PANEL_MAIL_SENDER:}
     daily-external-limit: ${PANEL_MAIL_DAILY_EXTERNAL_LIMIT:}
   fees:
     bank-account: ${PANEL_FEES_BANK_ACCOUNT:}
-    # empty keeps the defaults of FeesProperties
     recipient-name: ${PANEL_FEES_RECIPIENT_NAME:}
     title-template: ${PANEL_FEES_TITLE_TEMPLATE:}
   start:
-    # Quick links of the start page; an empty address hides the link (kawiarnia and panel are pages of the Panel)
     links:
       mail: ${PANEL_START_LINK_MAIL:https://mail.google.com/a/mlodzirazem.org}
       chat: ${PANEL_START_LINK_CHAT:https://chat.google.com/}
@@ -80,8 +67,6 @@ panel:
       wiki: ${PANEL_START_LINK_WIKI:}
       help: ${PANEL_START_LINK_HELP:}
   community:
-    # Google Chat provider and Google Calendar: disabled | demo | google (see docs/adoc/google-workspace/kawiarnia.adoc).
-    # Which space stands for which community is data (chat_channel_bindings, set by an admin in the Panel).
     chat-mode: ${PANEL_COMMUNITY_CHAT_MODE:disabled}
     calendar-mode: ${PANEL_COMMUNITY_CALENDAR_MODE:disabled}
     community-code: ${PANEL_COMMUNITY_CODE:KAWIARNIA}
@@ -91,30 +76,22 @@ panel:
     credentials-file: ${PANEL_COMMUNITY_CREDENTIALS_FILE:}
     delegated-user: ${PANEL_COMMUNITY_DELEGATED_USER:}
     history-import-enabled: ${PANEL_COMMUNITY_HISTORY_IMPORT_ENABLED:false}
-    # 0 keeps the archived messages without limit
     archive-retention-days: ${PANEL_COMMUNITY_ARCHIVE_RETENTION_DAYS:0}
   notifications:
-    # Notification centre (docs: PLAN-ZO-WIZYTOWKA.md, package C). The panel channel (bell and list) is always on;
-    # Chat and e-mail are off until the Google side is configured. dry-run logs what would be sent and sends nothing.
     retention-days: ${PANEL_NOTIFICATIONS_RETENTION_DAYS:180}
     panel-base-url: ${PANEL_WEB_URL:http://localhost:3000}
     dry-run: ${PANEL_NOTIFICATIONS_DRY_RUN:false}
     chat:
       enabled: ${PANEL_NOTIFICATIONS_CHAT_ENABLED:false}
-      # Chat is silent in this window (Europe/Warsaw); messages wait. E-mail is independent of it.
       quiet-from: ${PANEL_NOTIFICATIONS_CHAT_QUIET_FROM:22:00}
       quiet-to: ${PANEL_NOTIFICATIONS_CHAT_QUIET_TO:07:00}
     mail:
       enabled: ${PANEL_NOTIFICATIONS_MAIL_ENABLED:false}
-      # the daily digest (Europe/Warsaw)
       digest-at: ${PANEL_NOTIFICATIONS_MAIL_DIGEST_AT:07:30}
     summary:
-      # the weekly fee summary of a district for the ZO (Monday morning)
       enabled: ${PANEL_NOTIFICATIONS_SUMMARY_ENABLED:true}
   chat:
     events:
-      # The HTTP endpoint of the Panel MR Chat app (POST /chat/events). Off: the endpoint does not exist. On: audience is
-      # required and only a token Google signed for it is accepted (see docs/adoc/google-workspace/notifications.adoc).
       enabled: ${PANEL_CHAT_EVENTS_ENABLED:false}
       audience: ${PANEL_CHAT_EVENTS_AUDIENCE:}
       workspace-domain: ${PANEL_GOOGLE_WORKSPACE_DOMAIN:mlodzirazem.org}
@@ -122,6 +99,4 @@ panel:
       command-cases: ${PANEL_CHAT_EVENTS_COMMAND_CASES:2}
       command-fees: ${PANEL_CHAT_EVENTS_COMMAND_FEES:3}
   dev:
-    # Test-only shift of the single application clock (decision D8): the recruitment harness
-    # advances "today" past statutory windows. Refuses to start without the 'dev' profile.
     clock-offset-days: ${PANEL_DEV_CLOCK_OFFSET_DAYS:0}

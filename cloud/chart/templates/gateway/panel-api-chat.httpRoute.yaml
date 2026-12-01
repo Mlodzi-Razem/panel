@@ -1,5 +1,3 @@
-
-{{- /* The Panel MR Chat app endpoint: Google posts to exactly /chat/events; panel-api verifies the token. Nothing else of panel-api is exposed. */ -}}
 {{- if and .Values.panel.gateway.install (.Values.panel.chatEvents | default dict).enabled -}}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

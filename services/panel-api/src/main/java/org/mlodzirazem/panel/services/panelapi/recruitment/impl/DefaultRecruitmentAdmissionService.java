@@ -68,7 +68,6 @@ class DefaultRecruitmentAdmissionService implements RecruitmentAdmissionService 
     @Override
     @Transactional
     public Admission admit(long caseId, long actorMemberId) {
-        // Checked before anything is written or a number is drawn from the sequence.
         if (!permissions.of(actorMemberId).canGlobally(PermissionType.RECRUITMENT_APPROVE)) {
             throw new ForbiddenException("RECRUITMENT_APPROVE_REQUIRED",
                 "Admitting a candidate requires the global RECRUITMENT_APPROVE permission");
@@ -104,7 +103,6 @@ class DefaultRecruitmentAdmissionService implements RecruitmentAdmissionService 
         String identifier = candidateCase.getCandidateFormalIdentifier();
 
         if (identifier != null && members.findByFormalIdentifier(identifier).isPresent()) {
-            // Generic on purpose: no hint which member holds the identifier.
             throw new ConflictException("MEMBER_ALREADY_EXISTS",
                 "The candidate cannot be admitted: the person is already registered as a member");
         }
@@ -125,12 +123,6 @@ class DefaultRecruitmentAdmissionService implements RecruitmentAdmissionService 
         return new Admission(accepted, member);
     }
 
-    /**
-     * Copies only what the case holds and the member model has a column for. Preferred names follow
-     * {@link RecruitmentCandidateNames#display} (declared preferred, then intake, then formal); the member
-     * row needs a preferred name, so with no complete pair at all the raw formal values go through as before
-     * ({@code put} drops blanks).
-     */
     static Map<MemberField, Object> memberValues(TRecruitmentCase c, LocalDate acceptedOn) {
         Map<MemberField, Object> values = new EnumMap<>(MemberField.class);
 
@@ -172,7 +164,6 @@ class DefaultRecruitmentAdmissionService implements RecruitmentAdmissionService 
 
         values.put(MemberField.MEMBER_SINCE, acceptedOn);
 
-        // The okres wstępny as the case clocks ran it: from the declaration to the admission.
         if (c.getDeclarationReceivedOn() != null) {
             values.put(MemberField.PROBATION_PERIOD_START_DATE, c.getDeclarationReceivedOn());
             values.put(MemberField.PROBATION_PERIOD_END_DATE, acceptedOn);
@@ -199,11 +190,6 @@ class DefaultRecruitmentAdmissionService implements RecruitmentAdmissionService 
         return value == null || value.isBlank();
     }
 
-    /**
-     * Next free six-digit number of the allocation sequence. Existence is checked before the insert
-     * (a unique violation would abort the PostgreSQL transaction); numbers taken by manual creation are
-     * skipped and the sequence gaps are accepted. The sequence itself is capped below the reserved bands.
-     */
     String allocateMemberNumber() {
         for (int attempt = 0; attempt < MAX_ALLOCATION_ATTEMPTS; attempt++) {
             long number = ((Number) entityManager
