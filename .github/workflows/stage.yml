@@ -29,7 +29,6 @@ permissions:
 env:
   GHCR_PREFIX: ghcr.io/${{ github.repository_owner }}
   STAGE_DIR: /opt/panel-stage
-  DEPLOY_VARIANT: helm
 
 jobs:
   verify-panel-api:
@@ -145,51 +144,6 @@ jobs:
           cache-from: type=gha,scope=stage-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=stage-${{ matrix.service }}
 
-  deploy-stage:
-    name: Deploy to the VPS (compose)
-    runs-on: ubuntu-24.04
-    needs: build-images
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/release/stage' || startsWith(github.ref, 'refs/tags/v'))
-    environment: stage
-    steps:
-      - uses: actions/checkout@v5
-      - name: Install the deploy key
-        run: |
-          install -m 600 /dev/null "${RUNNER_TEMP}/stage_key"
-          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > "${RUNNER_TEMP}/stage_key"
-          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > "${RUNNER_TEMP}/known_hosts"
-          # GHCR rejects uppercase repository names; metadata-action lowercases
-          # on push, so the deploy refs must be lowercase as well.
-          echo "GHCR_PREFIX_LC=$(printf '%s' "$GHCR_PREFIX" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
-      - name: (skip) not the active variant
-        if: env.DEPLOY_VARIANT != 'compose'
-        run: echo "DEPLOY_VARIANT=${DEPLOY_VARIANT} — nic nie robię."
-      - name: Sync the stage bundle
-        if: env.DEPLOY_VARIANT == 'compose'
-        run: |
-          rsync -rlptD \
-            -e "ssh -i ${RUNNER_TEMP}/stage_key -o UserKnownHostsFile=${RUNNER_TEMP}/known_hosts -o IdentitiesOnly=yes" \
-            --exclude .env.stage --exclude release.env --exclude releases.txt --exclude last-stable.txt \
-            --exclude panel-config/ --exclude backups/ \
-            deploy/stage/ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:${{ env.STAGE_DIR }}/"
-          ssh -i "${RUNNER_TEMP}/stage_key" \
-            -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \
-            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-            "mkdir -p '${{ env.STAGE_DIR }}/ci' '${{ env.STAGE_DIR }}/panel-config' '${{ env.STAGE_DIR }}/backups'"
-          rsync -q \
-            -e "ssh -i ${RUNNER_TEMP}/stage_key -o UserKnownHostsFile=${RUNNER_TEMP}/known_hosts -o IdentitiesOnly=yes" \
-            ci/deploy-on-vps.sh "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:${{ env.STAGE_DIR }}/ci/"
-      - name: Pull, switch, healthcheck
-        if: env.DEPLOY_VARIANT == 'compose'
-        run: |
-          ssh -i "${RUNNER_TEMP}/stage_key" \
-            -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \
-            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-            "cd '${{ env.STAGE_DIR }}' && \
-             ./ci/deploy-on-vps.sh \
-               --api-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-api:sha-${GITHUB_SHA::7}' \
-               --web-image '${{ env.GHCR_PREFIX_LC }}/panel-gw-web:sha-${GITHUB_SHA::7}'"
-
   deploy-stage-helm:
     name: Deploy to the VPS (helm / microk8s)
     runs-on: ubuntu-24.04
@@ -204,18 +158,12 @@ jobs:
           printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > "${RUNNER_TEMP}/stage_key"
           printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > "${RUNNER_TEMP}/known_hosts"
           echo "GHCR_PREFIX_LC=$(printf '%s' "$GHCR_PREFIX" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
-      - name: (skip) not the active variant
-        if: env.DEPLOY_VARIANT != 'helm'
-        run: echo "DEPLOY_VARIANT=${DEPLOY_VARIANT} — nic nie robię."
       - name: Sync the chart and the stage overlay
-        if: env.DEPLOY_VARIANT == 'helm'
         run: |
           ssh -i "${RUNNER_TEMP}/stage_key" \
             -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \
             "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
             "mkdir -p '${{ env.STAGE_DIR }}/ci' '${{ env.STAGE_DIR }}/microk8s'"
-          # Chart + overlay (never the owner's values.stage-secrets.yaml — it lives
-          # only on the VPS; rsync does not touch it on the far side either).
           rsync -rlptD --delete \
             -e "ssh -i ${RUNNER_TEMP}/stage_key -o UserKnownHostsFile=${RUNNER_TEMP}/known_hosts -o IdentitiesOnly=yes" \
             cloud/chart/ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:${{ env.STAGE_DIR }}/cloud/chart/"
@@ -227,7 +175,6 @@ jobs:
             -e "ssh -i ${RUNNER_TEMP}/stage_key -o UserKnownHostsFile=${RUNNER_TEMP}/known_hosts -o IdentitiesOnly=yes" \
             ci/deploy-helm-on-vps.sh "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:${{ env.STAGE_DIR }}/ci/"
       - name: Helm upgrade, rollout, healthcheck
-        if: env.DEPLOY_VARIANT == 'helm'
         run: |
           ssh -i "${RUNNER_TEMP}/stage_key" \
             -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \
@@ -250,15 +197,8 @@ jobs:
           printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > "${RUNNER_TEMP}/stage_key"
           printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > "${RUNNER_TEMP}/known_hosts"
           echo "GHCR_PREFIX_LC=$(printf '%s' "$GHCR_PREFIX" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
-      - name: Rollback (compose)
-        if: env.DEPLOY_VARIANT == 'compose' && inputs.rollback_to != ''
-        run: |
-          ssh -i "${RUNNER_TEMP}/stage_key" \
-            -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \
-            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-            "cd '${{ env.STAGE_DIR }}' && ./scripts/rollback.sh --to '${{ inputs.rollback_to }}' --yes"
       - name: Rollback (helm, previous revision)
-        if: env.DEPLOY_VARIANT == 'helm' && inputs.rollback_to == ''
+        if: inputs.rollback_to == ''
         run: |
           ssh -i "${RUNNER_TEMP}/stage_key" \
             -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \
@@ -266,7 +206,7 @@ jobs:
             "microk8s helm rollback panel-stage -n stage && \
              microk8s kubectl -n stage rollout status deploy/panel-api --timeout=300s"
       - name: Rollback (helm, explicit tag)
-        if: env.DEPLOY_VARIANT == 'helm' && inputs.rollback_to != ''
+        if: inputs.rollback_to != ''
         run: |
           ssh -i "${RUNNER_TEMP}/stage_key" \
             -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" -o IdentitiesOnly=yes \

@@ -17,7 +17,6 @@
 
 package org.mlodzirazem.panel.services.panelapi.chatapp;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -34,13 +33,19 @@ import tools.jackson.databind.json.JsonMapper;
 @Slf4j
 @RestController
 @RequestMapping("/chat")
-@RequiredArgsConstructor
 @ConditionalOnProperty(name = "panel.chat.events.enabled", havingValue = "true")
 class ChatEventsController {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final ChatEventVerifier verifier;
     private final ChatCommands commands;
+    private final ChatAddonProtocol addon;
+
+    ChatEventsController(ChatEventVerifier verifier, ChatCommands commands, ChatEventsProperties properties) {
+        this.verifier = verifier;
+        this.commands = commands;
+        this.addon = properties.mode() == ChatEventsMode.ADDON ? new ChatAddonProtocol(properties.endpointUrl()) : null;
+    }
 
     @PostMapping(path = "/events", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Object> events(@RequestHeader(value = "Authorization", required = false) String authorization,
@@ -58,11 +63,13 @@ class ChatEventsController {
         }
 
         try {
-            return ResponseEntity.ok(commands.handle(event));
+            return ResponseEntity.ok(addon == null
+                ? commands.handle(event) : addon.wrap(commands.handle(addon.normalize(event))));
         } catch (RuntimeException e) {
             log.warn("Chat event failed: {}", e.getClass().getSimpleName());
+            java.util.Map<String, Object> fallback = java.util.Map.of("text", "Panel jest chwilowo niedostępny. Spróbuj za chwilę.");
 
-            return ResponseEntity.ok(java.util.Map.of("text", "Panel jest chwilowo niedostępny. Spróbuj za chwilę."));
+            return ResponseEntity.ok(addon == null ? fallback : addon.wrap(fallback));
         }
     }
 }

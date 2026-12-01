@@ -30,6 +30,8 @@ panel:
   chatEvents:
     enabled: true
     audience: '59865501255'
+    mode: ADDON
+    endpointUrl: 'https://dev.panel.mlodzirazem.org/chat/events'
   belenios:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage

@@ -17,6 +17,9 @@
 
 package org.mlodzirazem.panel.services.panelapi.chatapp;
 
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jwt.JWT;
+import com.nimbusds.jwt.JWTParser;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -32,6 +35,7 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.MappedJwtClaimSetConverter;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
+import java.text.ParseException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -47,13 +51,33 @@ public class ChatEventVerifier {
     public ChatEventVerifier(NimbusJwtDecoder decoder, ChatEventsProperties properties) {
         decoder.setClaimSetConverter(MappedJwtClaimSetConverter.withDefaults(
             Map.of(JwtClaimNames.ISS, value -> value == null ? null : value.toString())));
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(List.of(
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(properties.mode() == ChatEventsMode.ADDON
+            ? addonValidators(properties) : classicValidators(properties)));
+        this.decoder = decoder;
+    }
+
+    private static List<OAuth2TokenValidator<Jwt>> classicValidators(ChatEventsProperties properties) {
+        return List.of(
             new JwtTimestampValidator(Duration.ofSeconds(30)),
             claim(JwtClaimNames.ISS, jwt -> properties.issuer().equals(jwt.getClaimAsString(JwtClaimNames.ISS))),
             claim(JwtClaimNames.AUD, jwt -> jwt.getAudience() != null && jwt.getAudience().contains(properties.audience())),
             claim(JwtClaimNames.EXP, jwt -> jwt.getExpiresAt() != null)
-        )));
-        this.decoder = decoder;
+        );
+    }
+
+    private static List<OAuth2TokenValidator<Jwt>> addonValidators(ChatEventsProperties properties) {
+        return List.of(
+            new JwtTimestampValidator(Duration.ofSeconds(30)),
+            claim(JwtClaimNames.ISS, jwt -> {
+                String iss = jwt.getClaimAsString(JwtClaimNames.ISS);
+
+                return properties.issuer().equals(iss) || "accounts.google.com".equals(iss);
+            }),
+            claim(JwtClaimNames.AUD, jwt -> jwt.getAudience() != null && jwt.getAudience().contains(properties.endpointUrl())),
+            claim("email", jwt -> properties.addonServiceAccount().equals(jwt.getClaimAsString("email"))),
+            claim("email_verified", jwt -> Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))),
+            claim(JwtClaimNames.EXP, jwt -> jwt.getExpiresAt() != null)
+        );
     }
 
     private static OAuth2TokenValidator<Jwt> claim(String name, java.util.function.Predicate<Jwt> valid) {
@@ -78,11 +102,22 @@ public class ChatEventVerifier {
 
             return true;
         } catch (JwtException e) {
-            log.warn("Chat event token rejected: {}", e.getClass().getSimpleName());
+            log.warn("Chat event token rejected: {} ({}); {}", e.getClass().getSimpleName(), e.getMessage(), unverifiedHeader(token));
         } catch (RuntimeException e) {
             log.warn("Chat event token could not be checked: {}", e.getClass().getSimpleName());
         }
 
         return false;
+    }
+
+    private static String unverifiedHeader(String token) {
+        try {
+            JWT jwt = JWTParser.parse(token);
+            String kid = jwt.getHeader() instanceof JWSHeader jws ? jws.getKeyID() : null;
+
+            return "iss=" + jwt.getJWTClaimsSet().getIssuer() + " aud=" + jwt.getJWTClaimsSet().getAudience() + " kid=" + kid;
+        } catch (ParseException | RuntimeException e) {
+            return "unparsable";
+        }
     }
 }

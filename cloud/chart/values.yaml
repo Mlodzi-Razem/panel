@@ -89,6 +89,8 @@ panel:
   chatEvents:
     enabled: false
     audience: ''
+    mode: CLASSIC
+    endpointUrl: ''
   belenios:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
