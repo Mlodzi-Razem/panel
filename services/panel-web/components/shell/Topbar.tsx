@@ -22,8 +22,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BellIcon, ListIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { ListIcon, MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
 import mrLogo from "@/assets/mr-logo.svg";
+import NotificationBell from "@/components/shell/NotificationBell";
 import { NavGroup } from "@/components/shell/nav";
 import styles from "./Shell.module.scss";
 
@@ -38,7 +39,6 @@ export default function Topbar({groups, menuExpanded, onToggleMenu, account}: {
     const items = groups.flatMap(g => g.items);
     const canSearchMembers = items.some(item => item.href === '/members');
     const pending = items.reduce((sum, item) => sum + (item.badge ?? 0), 0);
-    const bellTarget = items.find(item => item.badge !== undefined && item.badge > 0)?.href ?? '/#start-affairs';
 
     const submit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -74,12 +74,7 @@ export default function Topbar({groups, menuExpanded, onToggleMenu, account}: {
                    placeholder={canSearchMembers ? t('searchPlaceholder') : t('searchPlaceholderNone')}/>
         </form>
         <div className={styles.topbarActions}>
-            <Link href={bellTarget}
-                  className={styles.circleButton}
-                  aria-label={pending > 0 ? t('notificationsCount', {count: pending}) : t('notifications')}>
-                <BellIcon aria-hidden/>
-                {pending > 0 && <span className={styles.bellDot} aria-hidden/>}
-            </Link>
+            <NotificationBell pending={pending}/>
             {account}
         </div>
     </header>;

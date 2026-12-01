@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
  * {@code RESOURCE_EXHAUSTED} for 429, {@code PERMISSION_DENIED}) or {@code HTTP_<status>} / {@code UNREACHABLE} /
  * {@code TOKEN_FAILED}. Addresses are never logged or put into an error code.
  *
- * <p>{@link MailMessage} carries a plain-text body only: there is no HTML part and no attachment.
+ * <p>{@link MailMessage} carries a plain-text body and optionally an HTML alternative (multipart/alternative); there is no attachment.
  */
 @Slf4j
 @Component
@@ -119,12 +119,30 @@ class GmailMailSender implements MailTransport {
         }
         out.append("Subject: ").append(encodeSubject(message.subject())).append(CRLF);
         out.append("MIME-Version: 1.0").append(CRLF);
-        out.append("Content-Type: text/plain; charset=UTF-8").append(CRLF);
-        out.append("Content-Transfer-Encoding: base64").append(CRLF).append(CRLF);
-        out.append(new String(Base64.getMimeEncoder(76, CRLF.getBytes(StandardCharsets.US_ASCII))
-            .encode(message.textBody().getBytes(StandardCharsets.UTF_8)), StandardCharsets.US_ASCII)).append(CRLF);
+
+        if (message.htmlBody() == null) {
+            appendPart(out, "text/plain", message.textBody());
+
+            return out.toString();
+        }
+
+        String boundary = "=_panel_" + Integer.toHexString((message.recipient() + message.subject()).hashCode())
+            + Integer.toHexString(message.htmlBody().hashCode());
+        out.append("Content-Type: multipart/alternative; boundary=\"").append(boundary).append('"').append(CRLF).append(CRLF);
+        out.append("--").append(boundary).append(CRLF);
+        appendPart(out, "text/plain", message.textBody());
+        out.append("--").append(boundary).append(CRLF);
+        appendPart(out, "text/html", message.htmlBody());
+        out.append("--").append(boundary).append("--").append(CRLF);
 
         return out.toString();
+    }
+
+    private static void appendPart(StringBuilder out, String type, String content) {
+        out.append("Content-Type: ").append(type).append("; charset=UTF-8").append(CRLF);
+        out.append("Content-Transfer-Encoding: base64").append(CRLF).append(CRLF);
+        out.append(new String(Base64.getMimeEncoder(76, CRLF.getBytes(StandardCharsets.US_ASCII))
+            .encode(content.getBytes(StandardCharsets.UTF_8)), StandardCharsets.US_ASCII)).append(CRLF);
     }
 
     /**

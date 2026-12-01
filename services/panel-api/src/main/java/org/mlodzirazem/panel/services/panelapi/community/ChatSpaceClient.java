@@ -46,4 +46,21 @@ public interface ChatSpaceClient {
     String threadUrl(String spaceName, String threadName);
 
     String spaceUrl(String spaceName);
+
+    /**
+     * The direct-message space of the Panel MR Chat app with a Workspace user (found, or set up when there is none),
+     * as the app and never as a user. The app must be installed for the user (an admin installs it domain-wide).
+     * Implementations that cannot do it refuse with a {@link CommunityBackendException}.
+     */
+    default String directSpace(String userEmail) {
+        throw new CommunityBackendException("CHAT_DM_UNSUPPORTED");
+    }
+
+    /**
+     * Posts a card (title and an "open in the Panel" button) into the space as the Chat app. The card id makes the
+     * message idempotent: posting the same id again is answered with a conflict that implementations treat as done.
+     */
+    default void sendCard(String spaceName, ChatCard card) {
+        throw new CommunityBackendException("CHAT_DM_UNSUPPORTED");
+    }
 }

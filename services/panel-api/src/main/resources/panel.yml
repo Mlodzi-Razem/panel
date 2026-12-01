@@ -89,6 +89,34 @@ panel:
     history-import-enabled: ${PANEL_COMMUNITY_HISTORY_IMPORT_ENABLED:false}
     # 0 keeps the archived messages without limit
     archive-retention-days: ${PANEL_COMMUNITY_ARCHIVE_RETENTION_DAYS:0}
+  notifications:
+    # Notification centre (docs: PLAN-ZO-WIZYTOWKA.md, package C). The panel channel (bell and list) is always on;
+    # Chat and e-mail are off until the Google side is configured. dry-run logs what would be sent and sends nothing.
+    retention-days: ${PANEL_NOTIFICATIONS_RETENTION_DAYS:180}
+    panel-base-url: ${PANEL_WEB_URL:http://localhost:3000}
+    dry-run: ${PANEL_NOTIFICATIONS_DRY_RUN:false}
+    chat:
+      enabled: ${PANEL_NOTIFICATIONS_CHAT_ENABLED:false}
+      # Chat is silent in this window (Europe/Warsaw); messages wait. E-mail is independent of it.
+      quiet-from: ${PANEL_NOTIFICATIONS_CHAT_QUIET_FROM:22:00}
+      quiet-to: ${PANEL_NOTIFICATIONS_CHAT_QUIET_TO:07:00}
+    mail:
+      enabled: ${PANEL_NOTIFICATIONS_MAIL_ENABLED:false}
+      # the daily digest (Europe/Warsaw)
+      digest-at: ${PANEL_NOTIFICATIONS_MAIL_DIGEST_AT:07:30}
+    summary:
+      # the weekly fee summary of a district for the ZO (Monday morning)
+      enabled: ${PANEL_NOTIFICATIONS_SUMMARY_ENABLED:true}
+  chat:
+    events:
+      # The HTTP endpoint of the Panel MR Chat app (POST /chat/events). Off: the endpoint does not exist. On: audience is
+      # required and only a token Google signed for it is accepted (see docs/adoc/google-workspace/notifications.adoc).
+      enabled: ${PANEL_CHAT_EVENTS_ENABLED:false}
+      audience: ${PANEL_CHAT_EVENTS_AUDIENCE:}
+      workspace-domain: ${PANEL_GOOGLE_WORKSPACE_DOMAIN:mlodzirazem.org}
+      command-panel: ${PANEL_CHAT_EVENTS_COMMAND_PANEL:1}
+      command-cases: ${PANEL_CHAT_EVENTS_COMMAND_CASES:2}
+      command-fees: ${PANEL_CHAT_EVENTS_COMMAND_FEES:3}
   dev:
     # Test-only shift of the single application clock (decision D8): the recruitment harness
     # advances "today" past statutory windows. Refuses to start without the 'dev' profile.

@@ -19,6 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.community.impl;
 
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.community.ChatCard;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMessage;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMessagesPage;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMode;
@@ -180,6 +181,78 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
         }
 
         return threads.getFirst();
+    }
+
+    @Override
+    public String directSpace(String userEmail) {
+        if (tokens.delegated()) {
+            // a delegated user would make the direct message come from that user, not from the app
+            throw new CommunityBackendException("CHAT_DM_NEEDS_APP_AUTH");
+        }
+
+        String member = "users/" + userEmail;
+
+        try {
+            JsonNode found = call(() -> rest.get()
+                .uri(b -> b.scheme("https").host("chat.googleapis.com").path("/v1/spaces:findDirectMessage")
+                    .queryParam("name", member).build())
+                .header("Authorization", "Bearer " + tokens.bearer(SCOPE_APP))
+                .retrieve().body(String.class));
+            String name = found.path("name").asString("");
+
+            if (!name.isEmpty()) {
+                return name;
+            }
+        } catch (CommunityBackendException e) {
+            if (!e.isGone()) {
+                throw e;
+            }
+            // 404: no direct message yet, set one up below
+        }
+
+        Map<String, Object> request = Map.of(
+            "space", Map.of("spaceType", "DIRECT_MESSAGE"),
+            "memberships", List.of(Map.of("member", Map.of("name", member, "type", "HUMAN"))));
+        JsonNode created = call(() -> rest.post()
+            .uri(b -> b.scheme("https").host("chat.googleapis.com").path("/v1/spaces:setup").build())
+            .header("Authorization", "Bearer " + tokens.bearer(SCOPE_APP))
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve().body(String.class));
+        String name = created.path("name").asString("");
+
+        if (name.isEmpty()) {
+            throw new CommunityBackendException("CHAT_BAD_RESPONSE");
+        }
+
+        return name;
+    }
+
+    @Override
+    public void sendCard(String spaceName, ChatCard card) {
+        Map<String, Object> button = Map.of("text", card.buttonLabel(),
+            "onClick", Map.of("openLink", Map.of("url", card.url())));
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("text", card.title());
+        request.put("cardsV2", List.of(Map.of("cardId", card.cardId(), "card", Map.of(
+            "sections", List.of(Map.of("widgets", List.of(Map.of("buttonList", Map.of("buttons", List.of(button))))))))));
+
+        try {
+            call(() -> rest.post()
+                .uri(b -> b.scheme("https").host("chat.googleapis.com").path("/v1/spaces/{space}/messages")
+                    .queryParam("messageId", "client-" + card.cardId())
+                    .build(CommunityProperties.spaceId(spaceName)))
+                .header("Authorization", "Bearer " + tokens.bearer(SCOPE_APP))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve().body(String.class));
+        } catch (CommunityBackendException e) {
+            if (e.code().equals("CHAT_HTTP_409")) {
+                return; // the same message id: already posted
+            }
+
+            throw e;
+        }
     }
 
     @Override

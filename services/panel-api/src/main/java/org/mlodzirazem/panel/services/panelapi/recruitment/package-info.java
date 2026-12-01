@@ -18,7 +18,7 @@
 @NullMarked
 @ApplicationModule(
     displayName = "Recruitment",
-    allowedDependencies = {"persistence::*", "audit", "members", "core::error", "mail::api"}
+    allowedDependencies = {"persistence::*", "audit", "members", "core::error", "mail::api", "notifications"}
 )
 package org.mlodzirazem.panel.services.panelapi.recruitment;
 

@@ -35,10 +35,21 @@ public record MailMessage(
     String textBody,
     String purpose,
     @Nullable String reference,
-    @Nullable String replyTo
+    @Nullable String replyTo,
+    @Nullable String htmlBody
 ) {
     public MailMessage(String recipient, String subject, String textBody, String purpose, @Nullable String reference) {
-        this(recipient, subject, textBody, purpose, reference, null);
+        this(recipient, subject, textBody, purpose, reference, null, null);
+    }
+
+    public MailMessage(String recipient, String subject, String textBody, String purpose, @Nullable String reference,
+                       @Nullable String replyTo) {
+        this(recipient, subject, textBody, purpose, reference, replyTo, null);
+    }
+
+    /** The same message with an HTML alternative; the text body stays for clients that do not show HTML. */
+    public MailMessage withHtml(String html) {
+        return new MailMessage(recipient, subject, textBody, purpose, reference, replyTo, html);
     }
 
     /**

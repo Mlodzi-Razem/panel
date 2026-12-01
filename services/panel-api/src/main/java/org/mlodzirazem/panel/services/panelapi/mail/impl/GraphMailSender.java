@@ -67,7 +67,9 @@ class GraphMailSender implements MailTransport {
     public Result send(String sender, MailMessage message) {
         Map<String, Object> content = new LinkedHashMap<>();
         content.put("subject", message.subject());
-        content.put("body", Map.of("contentType", "Text", "content", message.textBody()));
+        content.put("body", message.htmlBody() == null
+            ? Map.of("contentType", "Text", "content", message.textBody())
+            : Map.of("contentType", "HTML", "content", message.htmlBody()));
         content.put("toRecipients", List.of(Map.of("emailAddress", Map.of("address", message.recipient()))));
         if (message.replyTo() != null) {
             content.put("replyTo", List.of(Map.of("emailAddress", Map.of("address", message.replyTo()))));

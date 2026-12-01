@@ -64,6 +64,9 @@ public class CommunityService {
     private final TCommunityBestAnswerRepository bestAnswers;
     private final AuditLog auditLog;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    private static final java.util.regex.Pattern MENTION = java.util.regex.Pattern.compile("(?<![\\w.@])@([a-z0-9][a-z0-9._-]{1,63})");
 
     public CommunityFeed feed(CommunityTab tab, CommunityActor actor) {
         Optional<TChatBinding> found = bindings.kawiarnia();
@@ -174,6 +177,18 @@ public class CommunityService {
         }
 
         archive.appendNative(binding, threadId, body + "\n\n— " + actor.label(), actor.memberId());
+
+        java.util.Set<String> handles = new java.util.LinkedHashSet<>();
+        java.util.regex.Matcher mention = MENTION.matcher(body.toLowerCase(java.util.Locale.ROOT));
+
+        while (mention.find() && handles.size() < 10) {
+            handles.add(mention.group(1));
+        }
+
+        if (!handles.isEmpty()) {
+            events.publishEvent(new CommunityMention(actor.memberId(), threadId, handles));
+        }
+
         auditLog.record("community :: reply", AuditPayload.of("memberId", actor.memberId()).withFields(List.of("text")));
     }
 

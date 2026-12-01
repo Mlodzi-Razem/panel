@@ -18,6 +18,7 @@
 package org.mlodzirazem.panel.services.panelapi.community.impl;
 
 import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.community.ChatCard;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMessage;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMessagesPage;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMode;
@@ -43,6 +44,7 @@ final class DemoChatSpaceClient implements ChatSpaceClient {
     private final Clock clock;
     private final AtomicLong sequence = new AtomicLong(100);
     private final List<ChatThread> created = new CopyOnWriteArrayList<>();
+    private final List<ChatCard> sentCards = new CopyOnWriteArrayList<>();
 
     DemoChatSpaceClient(Clock clock) {
         this.clock = clock;
@@ -93,6 +95,22 @@ final class DemoChatSpaceClient implements ChatSpaceClient {
         created.add(thread);
 
         return thread;
+    }
+
+    @Override
+    public String directSpace(String userEmail) {
+        // a stable made-up space per user; the address itself is not kept
+        return "spaces/DM" + Integer.toHexString(userEmail.hashCode()).toUpperCase(java.util.Locale.ROOT);
+    }
+
+    @Override
+    public void sendCard(String spaceName, ChatCard card) {
+        sentCards.add(card);
+    }
+
+    /** The cards "sent" in the demo, for development and tests. */
+    List<ChatCard> sentCards() {
+        return List.copyOf(sentCards);
     }
 
     @Override

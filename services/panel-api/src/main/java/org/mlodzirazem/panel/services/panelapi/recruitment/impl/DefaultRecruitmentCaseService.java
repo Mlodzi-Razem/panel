@@ -42,6 +42,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TR
 import org.mlodzirazem.panel.services.panelapi.recruitment.NewRecruitmentCase;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCandidateField;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseService;
+import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseStatusChanged;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseTransitionOption;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseUpdate;
 import org.mlodzirazem.panel.services.panelapi.recruitment.workflow.RecruitmentRules;
@@ -83,6 +84,7 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
     private final TRecruitmentDecisionRepository decisions;
     private final AuditLog auditLog;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher publisher;
 
     @Override
     @Transactional
@@ -117,6 +119,8 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
                 .withId("districtBodyId", district.getId())
                 .withFields(knownFields)
                 .withOutcome(RecruitmentCaseStatus.NEW.name()));
+        publisher.publishEvent(new RecruitmentCaseStatusChanged(candidateCase.getId(), district.getId(), null,
+            RecruitmentCaseStatus.NEW));
 
         return candidateCase;
     }
@@ -189,6 +193,7 @@ class DefaultRecruitmentCaseService implements RecruitmentCaseService {
         candidateCase.setStatus(target);
         members.findById(actorMemberId).ifPresent(candidateCase::setUpdatedBy);
         cases.saveAndFlush(candidateCase);
+        publisher.publishEvent(new RecruitmentCaseStatusChanged(caseId, candidateCase.getDistrict().getId(), from, target));
 
         // the target status is a code, not a value: the timeline names the stage the case moved to
         events.saveAndFlush(newEvent(candidateCase, RecruitmentCaseEventType.STATUS_CHANGED,

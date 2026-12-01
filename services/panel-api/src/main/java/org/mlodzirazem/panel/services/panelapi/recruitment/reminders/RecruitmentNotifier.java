@@ -22,10 +22,15 @@ import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailDispatch;
 import org.mlodzirazem.panel.services.panelapi.mail.api.MailMessage;
 import org.mlodzirazem.panel.services.panelapi.mail.api.TransactionalMail;
+import org.mlodzirazem.panel.services.panelapi.notifications.Audience;
+import org.mlodzirazem.panel.services.panelapi.notifications.NotificationKind;
+import org.mlodzirazem.panel.services.panelapi.notifications.NotificationPublisher;
+import org.mlodzirazem.panel.services.panelapi.notifications.NotificationRequest;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentNotification;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentNotificationRepository;
 import org.mlodzirazem.panel.services.panelapi.recruitment.workflow.ZoRecommendationRecorded;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -75,6 +80,7 @@ public class RecruitmentNotifier {
     private final TransactionalMail mail;
     private final RecruitmentReminderProperties properties;
     private final Clock clock;
+    private final NotificationPublisher inApp;
     private final TransactionTemplate tx;
 
     RecruitmentNotifier(
@@ -84,6 +90,7 @@ public class RecruitmentNotifier {
         TransactionalMail mail,
         RecruitmentReminderProperties properties,
         Clock clock,
+        NotificationPublisher inApp,
         PlatformTransactionManager transactionManager
     ) {
         this.jdbc = jdbc;
@@ -92,6 +99,7 @@ public class RecruitmentNotifier {
         this.mail = mail;
         this.properties = properties;
         this.clock = clock;
+        this.inApp = inApp;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -108,6 +116,8 @@ public class RecruitmentNotifier {
         counters.bodiesWithDue = byDistrict.size();
 
         byDistrict.forEach((districtId, items) -> {
+            notifyInPanel(districtId, items);
+
             TBody board = bodies.findAllByParentBodyIdAndKind(districtId, BodyKind.DISTRICT_BOARD)
                 .stream().findFirst().orElse(null);
 
@@ -126,6 +136,36 @@ public class RecruitmentNotifier {
             counters.alreadySent, counters.notSent);
 
         return counters.report();
+    }
+
+    /**
+     * The same deadlines in the notification centre, to the members of the district board who manage recruitment
+     * (permission and mandate of today decide). Independent of the board's e-mail address and of the mail switch, and
+     * never throws: the mail below is unchanged.
+     */
+    private void notifyInPanel(long districtId, List<Due> items) {
+        for (Due due : items) {
+            try {
+                NotificationKind kind = switch (due.kind()) {
+                    case "WINDOW_OPENS" -> NotificationKind.RECRUITMENT_WINDOW_OPENS;
+                    case "WINDOW_CLOSING" -> NotificationKind.RECRUITMENT_WINDOW_CLOSING;
+                    case "SECOND_ASSESSMENT" -> NotificationKind.RECRUITMENT_SECOND_ASSESSMENT;
+                    default -> NotificationKind.RECRUITMENT_ADMISSION_RESOLUTION;
+                };
+                Map<String, String> params = new LinkedHashMap<>();
+                params.put("number", Long.toString(due.caseId()));
+
+                if (kind != NotificationKind.RECRUITMENT_WINDOW_OPENS) {
+                    params.put("dueDate", due.due().toString());
+                }
+
+                inApp.publish(new NotificationRequest(kind,
+                    Audience.WithPermission.districtBoard(PermissionType.RECRUITMENT_MANAGE, districtId), due.caseId(), params));
+            } catch (RuntimeException e) {
+                log.warn("recruitment in-panel notification for case {} failed: {}", due.caseId(),
+                    e.getClass().getSimpleName());
+            }
+        }
     }
 
     private List<Due> dueItems(LocalDate today) {

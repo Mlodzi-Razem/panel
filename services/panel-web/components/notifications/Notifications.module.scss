@@ -1,0 +1,82 @@
+/*!
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+.list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-md, 0.5rem);
+    background: var(--color-surface);
+    color: inherit;
+    text-decoration: none;
+
+    &[data-unread="true"] {
+        border-left: 4px solid var(--color-primary);
+        font-weight: 600;
+    }
+
+    &:hover,
+    &:focus-visible {
+        background: var(--gray-50);
+    }
+}
+
+.meta {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--gray-700);
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    justify-content: space-between;
+}
+
+.matrix {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+        padding: var(--space-2) var(--space-3);
+        text-align: left;
+        border-bottom: 1px solid var(--gray-200);
+    }
+
+    select {
+        min-height: var(--size-touch-target);
+    }
+}
+
+.fixed {
+    font-weight: 400;
+    color: var(--gray-700);
+}

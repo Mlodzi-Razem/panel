@@ -511,6 +511,7 @@ class DefaultRecruitmentWorkflowService implements RecruitmentWorkflowService {
         List<String> fields = new ArrayList<>(changedFields);
         fields.add("status");
 
+        RecruitmentCaseStatus previous = recruitmentCase.getStatus();
         recruitmentCase.setStatus(target);
         recruitmentCase.setUpdatedBy(members.getReferenceById(actorMemberId));
         caseRepository.saveAndFlush(recruitmentCase);
@@ -526,6 +527,8 @@ class DefaultRecruitmentWorkflowService implements RecruitmentWorkflowService {
         event.setPayload(jsonMapper.writeValueAsString(payload));
         event.setCreatedBy(members.getReferenceById(actorMemberId));
         caseEventRepository.saveAndFlush(event);
+        events.publishEvent(new org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseStatusChanged(
+            recruitmentCase.getId(), recruitmentCase.getDistrict().getId(), previous, target));
 
         return recruitmentCase;
     }

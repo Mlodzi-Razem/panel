@@ -1,0 +1,75 @@
+== Notifications: the bell, Google Chat and e-mail
+
+The Panel tells members about what needs their attention in one place (the bell and `/powiadomienia`) and, when
+switched on, also through Google Chat (direct message from the *Panel MR* app) and e-mail (at once or in a daily digest).
+
+=== Rules
+
+* A notification is *a title with an object number and a link*, for example "Sprawa rekrutacyjna nr 123 czeka na ocenę
+  ZO". Never a name, an address, a personal number or a candidate's data: the templates accept a closed list of
+  non-personal parameters (`number`, `count`, `dueDate`, `organ`, `code`) and refuse anything else. Details are seen in the
+  Panel after the link is followed, with the normal permission check.
+* The recipients are worked out *when the event happens* from permissions and mandates (a ZO member is told about the own
+  district only). Notifications are append-only (only `read_at` changes) and are deleted after
+  `panel.notifications.retention-days` (180).
+* Mandatory categories (statutory recruitment deadlines, your own mandates) cannot be switched off in the Panel channel.
+  In the other categories, switching the Panel channel off mutes the category completely.
+* Collegial decisions are *never* made from Chat. The Chat commands only read.
+
+=== Categories (version 1)
+
+[cols="2,1,3"]
+|===
+|Category |Mandatory |Examples
+|Recruitment deadlines |yes |window of the assessment opens/closes, second assessment, ZO admission resolution
+|Recruitment cases |no |new submission in the district, declaration received, ZO recommendation, ZK vote, case closed
+|Your mandates |yes |a mandate granted, ended or voided
+|Composition of your organ |no |a change in the organ you sit in (also posted into the organ's Chat space)
+|Your fees |no |a payment booked, arrears
+|District fees summary |no |Monday summary for the ZO
+|Announcements |no |a new announcement of an organ
+|Google synchronisation errors |no |to ORGANS_ADMIN
+|Mentions |no |`@handle` in a reply in the Panel (the part of the Workspace address before `@`)
+|===
+
+=== Switches (all off by default)
+
+[cols="2,3"]
+|===
+|Variable |Meaning
+|`PANEL_NOTIFICATIONS_CHAT_ENABLED` |Chat direct messages and organ space posts
+|`PANEL_NOTIFICATIONS_MAIL_ENABLED` |e-mail (needs `panel.mail.enabled` and the provider)
+|`PANEL_NOTIFICATIONS_DRY_RUN` |nothing is sent; deliveries are marked `SKIPPED/DRY_RUN` and the log shows kind and recipient number
+|`PANEL_NOTIFICATIONS_CHAT_QUIET_FROM` / `_TO` |Chat is silent from 22:00 to 07:00 (Europe/Warsaw); messages wait. E-mail ignores it
+|`PANEL_NOTIFICATIONS_MAIL_DIGEST_AT` |the daily digest, 07:30 by default
+|`PANEL_NOTIFICATIONS_SUMMARY_ENABLED` |the weekly summary of the district fees for the ZO (Monday 08:00)
+|`PANEL_CHAT_EVENTS_ENABLED`, `PANEL_CHAT_EVENTS_AUDIENCE` |the endpoint of the Chat app (below)
+|===
+
+Rollout on the stage: `dry-run`, then only the Panel, then e-mail, then Chat. A delivery that fails stays `PENDING`
+with the error as a code (never a response body) and is retried after 1, 2, 4 ... minutes (at most one hour) up to six
+times, then `FAILED`. Sending goes through the Spring Modulith event registry (`events.event_publication`), so a restart
+loses nothing.
+
+=== Owner's steps for Chat (C-pre)
+
+. Google Cloud: configure the Chat app *Panel MR* (name, avatar, visibility for the domain). Connection settings: *HTTP
+  endpoint*, URL `https://<panel-api-host>/chat/events` (the API must be reachable from Google for this one path;
+  it is protected by the token check, not by network rules). Slash commands: `/panel` (id 1), `/sprawy` (id 2),
+  `/skladki` (id 3); other ids go to `PANEL_CHAT_EVENTS_COMMAND_*`.
+. Set `PANEL_CHAT_EVENTS_AUDIENCE` to the value configured as *Authentication audience* in the Chat app (the project
+  number, or the endpoint URL). The endpoint accepts only a bearer token signed by `chat@system.gserviceaccount.com` for
+  this audience; every other request gets 401. The endpoint does not exist while `PANEL_CHAT_EVENTS_ENABLED` is not `true`.
+. Google Admin: install the app for everyone (or for the members' organisational unit). Without it the app cannot write to
+  people who did not add it.
+. The Chat client must act as the app: leave `PANEL_COMMUNITY_DELEGATED_USER` empty for direct messages (the Panel
+  refuses `CHAT_DM_NEEDS_APP_AUTH` otherwise). Organ space posts use the existing bindings with purpose `ANNOUNCEMENTS`.
+. The Chat app event format assumed is the classic HTTP app (`type`: `MESSAGE`, `CARD_CLICKED`, `ADDED_TO_SPACE`).
+
+=== What the Chat app answers
+
+* `/panel` - the asker's unread notifications, with the buttons *Open in the Panel*, *Mark as read*, *Mute this category
+  in Chat*.
+* `/sprawy` - counts of open recruitment cases in the districts the asker may see (nothing about candidates).
+* `/skladki` - the asker's own arrears.
+* Answers in a space are private to the asker (`privateMessageViewer`).

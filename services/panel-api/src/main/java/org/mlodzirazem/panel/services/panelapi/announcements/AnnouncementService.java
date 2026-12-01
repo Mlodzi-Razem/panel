@@ -75,6 +75,7 @@ public class AnnouncementService {
     private final TMemberRepository members;
     private final AuditLog auditLog;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     /** Organs the member may publish for: the organs of their current mandates; every organ for an admin. */
     @Transactional(readOnly = true)
@@ -147,6 +148,8 @@ public class AnnouncementService {
         }
         auditLog.record("announcements :: publish",
             AuditPayload.of("announcementId", row.getId()).withId("bodyId", body.getId()).withFields(fields));
+
+        events.publishEvent(new AnnouncementPublished(row.getId(), body.getId()));
 
         return view(row, body.getName(), today);
     }
