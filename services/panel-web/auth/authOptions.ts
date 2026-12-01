@@ -23,10 +23,11 @@ import { getToken } from "next-auth/jwt";
 import { cookies as requestCookies, headers as requestHeaders } from "next/headers";
 import type { NextApiRequest } from "next";
 import { Provider } from "next-auth/providers/index";
-import { entraConfig, googleConfig, identityProvider } from "@/config/env";
+import { entraConfig, googleConfig, identityProvider, mailboxEnabled } from "@/config/env";
 import { verifyTeamsSsoToken } from "@/auth/teamsSso";
 import { ENTRA_PROVIDER, GOOGLE_PROVIDER, TEAMS_SSO_PROVIDER } from "@/auth/providers";
 import { freshIdToken, GoogleProfileClaims, isWorkspaceProfile } from "@/auth/googleSignIn";
+import { GOOGLE_SIGN_IN_SCOPE, storeGoogleGrant } from "@/auth/googleGrantServer";
 import { DEV_LOGIN_PROVIDER, devLoginProvider } from "@/auth/devLogin";
 import { CLIENT_ASSERTION_TYPE, entraClientAssertion } from "@/auth/entraClientAssertion";
 
@@ -47,10 +48,18 @@ export function activeIdentityProvider(): 'entra' | 'google' {
 }
 
 function googleBrowserProvider(config: NonNullable<typeof google>): Provider {
+    const mailbox = mailboxEnabled();
     return GoogleProvider({
         clientId: config.clientId,
         clientSecret: config.clientSecret,
-        authorization: {params: {scope: 'openid email profile', prompt: 'select_account', hd: config.workspaceDomain}},
+        authorization: {
+            params: {
+                scope: mailbox ? GOOGLE_SIGN_IN_SCOPE : 'openid email profile',
+                prompt: 'select_account',
+                hd: config.workspaceDomain,
+                ...(mailbox ? {access_type: 'offline', include_granted_scopes: 'true'} : {}),
+            },
+        },
     });
 }
 
@@ -165,7 +174,7 @@ const authOptions = {
                     return false;
             }
         },
-        jwt({ token, user, account, profile }) {
+        async jwt({ token, user, account, profile }) {
             if (user) {
                 if (account?.provider === ENTRA_PROVIDER) {
                     const oid = (profile as { oid?: string } | undefined)?.oid;
@@ -185,6 +194,16 @@ const authOptions = {
                     token.sub = sub;
                     token.idp = 'google';
                     token.googleIdToken = typeof account.id_token === 'string' ? account.id_token : undefined;
+                    if (mailboxEnabled()) {
+                        await storeGoogleGrant({
+                            sub,
+                            email: user.email,
+                            name: user.name,
+                            idToken: account.id_token,
+                            refreshToken: account.refresh_token,
+                            scope: account.scope,
+                        });
+                    }
                 } else {
                     token.sub = profile?.sub ?? user.id ?? token.sub;
                     token.idp = 'google';
