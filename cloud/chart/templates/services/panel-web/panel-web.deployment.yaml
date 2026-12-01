@@ -78,6 +78,8 @@ spec:
                   name: panel-web-secret
             - name: PANEL_IDENTITY_PROVIDER
               value: {{ (.Values.panel.identity | default dict).provider | default "google" | quote }}
+            - name: PANEL_MAILBOX_ENABLED
+              value: {{ (.Values.panel.mailbox | default dict).enabled | default false | quote }}
             - name: PANEL_GOOGLE_WORKSPACE_DOMAIN
               value: {{ tpl .Values.panel.web.auth.google.workspaceDomain . | quote }}
             - name: NEXTAUTH_URL

@@ -205,6 +205,34 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- with .Values.panel.mailbox }}
+            - name: PANEL_GOOGLE_OAUTH_ENABLED
+              value: {{ .enabled | quote }}
+            - name: PANEL_MAILBOX_ENABLED
+              value: {{ .enabled | quote }}
+            {{- if .enabled }}
+            - name: PANEL_GOOGLE_OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: google-client-secret
+                  name: panel-api-auth
+            - name: PANEL_GOOGLEOAUTH_TOKENKEYS_1
+              valueFrom:
+                secretKeyRef:
+                  key: mailbox-token-key
+                  name: panel-api-auth
+            {{- end }}
+            - name: PANEL_MAILBOX_PUSH_ENABLED
+              value: {{ .push.enabled | quote }}
+            {{- if .push.enabled }}
+            - name: PANEL_MAILBOX_PUSH_TOPIC
+              value: {{ .push.topic | quote }}
+            - name: PANEL_MAILBOX_PUSH_AUDIENCE
+              value: {{ .push.audience | quote }}
+            - name: PANEL_MAILBOX_PUSH_SERVICE_ACCOUNT
+              value: {{ .push.serviceAccount | quote }}
+            {{- end }}
+            {{- end }}
             {{- if $wifEnabled }}
             - name: PANEL_GOOGLE_WORKLOAD_IDENTITY_ENABLED
               value: "true"

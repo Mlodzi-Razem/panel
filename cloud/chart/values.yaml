@@ -91,6 +91,13 @@ panel:
     audience: ''
     mode: CLASSIC
     endpointUrl: ''
+  mailbox:
+    enabled: false
+    push:
+      enabled: false
+      topic: ''
+      audience: ''
+      serviceAccount: ''
   belenios:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
@@ -192,6 +199,8 @@ panel:
       clientSecret: ''
       clientCertificate: ''
       clientCertificateKey: ''
+    mailbox:
+      tokenKey: ''
     googleDirectory:
       serviceAccountEmail: ''
       privateKey: ''
