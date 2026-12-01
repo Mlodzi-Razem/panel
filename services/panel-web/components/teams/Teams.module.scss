@@ -1,5 +1,3 @@
-// Layout of the Teams tabs: no side navigation, Teams provides the tab bar.
-
 .page {
     max-width: 72rem;
     margin: 0 auto;
@@ -34,7 +32,6 @@
     gap: calc(var(--size-spacing) * 2);
 }
 
-// Bottom row: a wide card with a narrow companion in the mockup's 2:1 proportion.
 .wideNarrowGrid {
     display: grid;
     grid-template-columns: 2fr 1fr;
@@ -99,7 +96,6 @@
     text-decoration: none;
 }
 
-// The primary action of the incident card: an outlined pill in the Panel maroon.
 .reportButton {
     display: inline-flex;
     align-items: center;

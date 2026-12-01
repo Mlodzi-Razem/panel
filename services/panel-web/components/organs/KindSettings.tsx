@@ -24,7 +24,6 @@ import ActionForm from "@/components/form/ActionForm";
 import { SelectField, TextField } from "@/components/form/Fields";
 import { KindSummary } from "@/panel-api/organs/types";
 
-/** Name for every kind; the "how many" setting only for kinds that do not follow from the statute. */
 export default function KindSettings({kind}: { kind: KindSummary }) {
     const t = useTranslations('organs');
     const onlyOne = kind.scope === 'GLOBAL' ? 'ONE_NATIONAL' : 'ONE_PER_DISTRICT';
@@ -37,7 +36,6 @@ export default function KindSettings({kind}: { kind: KindSummary }) {
         {kind.statutory
             ? <p>{t('settings.cardinalityFixed', {value: t(`cardinalityLong.${kind.cardinality}`)})}</p>
             : <SelectField name="cardinality" label={t('settings.cardinality')} defaultValue={kind.cardinality}
-                           hint={t('settings.cardinalityHint')}
                            options={[
                                {value: 'MANY', label: t('cardinalityLong.MANY')},
                                {value: onlyOne, label: t(`cardinalityLong.${onlyOne}`)},

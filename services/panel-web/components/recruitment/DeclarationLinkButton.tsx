@@ -28,17 +28,8 @@ import { generateDeclarationLinkAction } from "@/app/actions/recruitment";
 import { DeclarationLink } from "@/panel-api/members/recruitment";
 import { FormattedCaseDate } from "@/components/recruitment/format";
 
-/**
- * "Generate the declaration link" for a case awaiting the declaration. The M4a endpoint mints
- * a one-off form URL with an expiry and e-mails it to the candidate when the case has an address
- * and mail is on (M5b). The dialog keeps the link visible and copyable and adds one status line
- * saying what happened to the e-mail; the address itself is never shown.
- */
-// Rendered only for MANAGE in the case district — the page hides the button entirely without
-// the permission (STATES 4.4), so the component itself stays permission-free.
 const DISPATCH_KEYS = ["SCHEDULED", "DISABLED", "NO_EMAIL", "REFUSED_LIMIT"] as const;
 
-/** REFUSED_SENDER, INVALID_RECIPIENT and anything unknown share the generic failure line. */
 function dispatchKey(emailDispatch: string): (typeof DISPATCH_KEYS)[number] | "FAILED" {
     return (DISPATCH_KEYS as readonly string[]).includes(emailDispatch)
         ? emailDispatch as (typeof DISPATCH_KEYS)[number]

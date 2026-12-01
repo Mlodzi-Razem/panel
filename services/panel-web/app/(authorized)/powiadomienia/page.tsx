@@ -50,7 +50,7 @@ export default async function NotificationsPage({searchParams}: { searchParams: 
     const data = result.data;
     const hrefFor = (target: number) => `/powiadomienia?page=${target}${unreadOnly ? '&unread=true' : ''}`;
 
-    return <Page title={t('title')} subtitle={t('subtitle')}
+    return <Page title={t('title')}
                  actions={<LinkButton href="/powiadomienia/ustawienia">{t('preferences')}</LinkButton>}>
         <div className={styles.toolbar}>
             <nav aria-label={t('filter')}>

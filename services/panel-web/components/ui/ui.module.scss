@@ -341,11 +341,50 @@
     color: rgba(255, 255, 255, 0.8);
 }
 
+.recordJobTitle {
+    font-size: 1.05rem;
+    font-weight: 550;
+    color: #ffffff;
+}
+
+.recordOffice {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.recordContact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        padding: var(--space-2) var(--space-4);
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        border-radius: var(--radius-lg);
+        color: #ffffff;
+        font-weight: 550;
+        text-decoration: none;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+
+        &:focus-visible {
+            outline: 2px solid #ffffff;
+            outline-offset: 2px;
+        }
+    }
+}
+
 .recordFacts {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-6);
-    margin-top: var(--space-1);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
 
     div {
         display: flex;

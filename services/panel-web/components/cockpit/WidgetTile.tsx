@@ -32,7 +32,6 @@ type State =
     | { status: 'error'; error: ApiError }
     | { status: 'ready'; result: WidgetData };
 
-/** Statistics where a rise is bad news; the others are good when they rise (KSeF documents are neutral). */
 const RISE_IS_BAD = new Set(['EXPENSE', 'MISSING_DOCUMENTS']);
 const NEUTRAL = new Set(['KSEF_DOCUMENTS']);
 
@@ -43,7 +42,6 @@ export default function WidgetTile({tile, refreshKey}: { tile: Tile; refreshKey:
     useEffect(() => {
         let cancelled = false;
         const params = JSON.parse(paramsKey) as Record<string, string>;
-        // loading is the state a fresh tile starts in; a refresh keeps the old figures until the new ones arrive
         widgetDataAction(tile.widget, params).then(outcome => {
             if (!cancelled) {
                 setState(outcome.ok && outcome.data

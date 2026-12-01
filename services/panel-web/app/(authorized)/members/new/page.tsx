@@ -66,15 +66,13 @@ export default async function NewMemberPage({searchParams}: {
         {key: 'organisationalTitle', defs: FIELDS.filter(f => f.group === 'ORGANISATIONAL')},
     ] as const;
 
-    // Supporting and honorary memberships are granted by a resolution: they go through a membership act
-    // (statute art. 9 ust. 1 pkt 1, art. 12 ust. 3) and carry the date and reference of that resolution.
     const act = kind !== 'ordinary';
     const action = act
         ? createActMemberAction.bind(null, kind === 'supporting' ? 'SUPPORTING' : 'HONORARY')
         : createMemberAction;
     const title = t(act ? `acts.newTitle.${kind}` : 'newMember');
 
-    return <Page title={title} subtitle={t('newMemberHint')} backHref="/members" backLabel={t('title')}>
+    return <Page title={title} backHref="/members" backLabel={t('title')}>
         <nav aria-label={t('acts.kindNav')}>
             <Link href="/members/new">{t('acts.kindChoice.ordinary')}</Link>{' · '}
             <Link href="/members/new?type=supporting">{t('acts.kindChoice.supporting')}</Link>{' · '}

@@ -23,15 +23,8 @@ import { Badge, DescriptionList, Muted } from "@/components/page/Page";
 import { CaseDetail } from "@/panel-api/members/recruitment";
 import { FormattedCaseDate } from "@/components/recruitment/format";
 
-/** The four clock states of STATES 3.2: waiting for the window, on time, approaching, overdue (soft). */
 type ClockState = "WAITING" | "ON_TIME" | "SOON" | "OVERDUE";
 
-/**
- * Statutory clocks rendered per row with the notBefore/notLater dates visible. Every deadline
- * is a soft one: the badge says "po terminie (nieblokujący)" when crossed and no action is ever
- * blocked by the UI. The clock badge is a separate element from the status badge on purpose —
- * PROBATION (warning) with a clock ON TIME (success) is a normal, frequent pairing.
- */
 export default function CaseClocks({ candidateCase }: { candidateCase: CaseDetail }) {
     const t = useTranslations("recruitment");
     const today = new Date();
@@ -50,7 +43,6 @@ export default function CaseClocks({ candidateCase }: { candidateCase: CaseDetai
 
     const stateBadge = (notBefore: string | null | undefined, notLater: string | null | undefined,
                         daysToDeadline: number | null): {state: ClockState, tone: "info" | "success" | "warning" | "danger"} => {
-        // Z-1 waits for its window to open (not_before); the soft deadlines otherwise start ticking.
         if (notBefore && todayOn < notBefore) {
             return {state: "WAITING", tone: "info"};
         }

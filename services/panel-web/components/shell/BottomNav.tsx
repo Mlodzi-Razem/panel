@@ -25,7 +25,6 @@ import { NAV_ICONS } from "@/components/shell/navIcons";
 import { activeHref, NavGroup, NavItem } from "@/components/shell/nav";
 import styles from "./Shell.module.scss";
 
-/** Phone navigation: the same links (and so the same permissions) as the side menu, only the main ones. */
 const BOTTOM_HREFS = ['/', '/kawiarnia', '/panel', '/finanse/kokpit', '/user'];
 const BOTTOM_LABELS: Record<string, string> = {'/finanse/kokpit': 'bottomFinance', '/user': 'bottomAccount'};
 

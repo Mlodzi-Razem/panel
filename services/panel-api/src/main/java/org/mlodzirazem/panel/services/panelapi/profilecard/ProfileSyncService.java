@@ -35,12 +35,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Mirrors the business card of members into the directory. The Panel is the source of truth: the job title, the
- * department and the office it computes overwrite what Google holds. Nothing is written when Google already has the
- * value; in dry-run only the differences are logged, by member number and field name (never a value). Nothing throws
- * to a caller: a failure becomes a {@link Outcome} with a code.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -51,18 +45,13 @@ public class ProfileSyncService {
     public static final String AUDIT_OPERATION = "profilecard :: google-profile-synced";
 
     public enum State {
-        /** The profile sync is off, or the member has nothing to mirror to. */
         SKIPPED,
-        /** Google already holds the card. */
         UNCHANGED,
-        /** Differences found, nothing written (dry-run). */
         DRY_RUN,
-        /** Differences written. */
         SYNCED,
         FAILED
     }
 
-    /** @param fields the names of the fields that differ (dry-run) or were written; @param code the failure code */
     public record Outcome(State state, List<String> fields, String code) {
     }
 
@@ -76,7 +65,6 @@ public class ProfileSyncService {
         return port.mode();
     }
 
-    /** Synchronises one member now. */
     public Outcome sync(long memberId) {
         Mode mode = port.mode();
 
@@ -103,7 +91,6 @@ public class ProfileSyncService {
         }
     }
 
-    /** The nightly full reconciliation: every member with a work address; buildings are checked once each. */
     public ReconcileReport reconcileAll() {
         Mode mode = port.mode();
 

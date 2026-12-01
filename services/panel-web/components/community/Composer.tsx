@@ -38,7 +38,7 @@ export default function Composer() {
                 {t(`kind.${k}`)}
             </label>)}
         </fieldset>
-        <TextField name="topic" label={t('topic')} hint={t('topicHint')} maxLength={41}/>
+        <TextField name="topic" label={t('topic')} maxLength={41}/>
         <TextAreaField name="text" label={t(`textLabel.${kind}`)} required maxLength={3000}/>
         {kind === 'POLL' && <>
             <TextField name="options" label={t('option', {n: 1})} required maxLength={100}/>

@@ -38,14 +38,12 @@ function readCollapsed(): boolean {
     }
 }
 
-/** Sidebar collapsed to icons (desktop only); remembered in localStorage, the server render is always expanded. */
 export function useSidebarCollapsed(): [boolean, (value: boolean) => void] {
     const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
     const setCollapsed = (value: boolean) => {
         try {
             window.localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0');
         } catch {
-            // storage unavailable (private mode): the state then lasts only until reload
         }
         listeners.forEach(listener => listener());
     };
@@ -58,7 +56,6 @@ function subscribeMobile(callback: () => void) {
     return () => query.removeEventListener('change', callback);
 }
 
-/** True below 768 px, where the menu is a drawer and the bottom navigation is shown. */
 export function useIsMobile(): boolean {
     return useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
 }

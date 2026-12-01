@@ -36,7 +36,6 @@ const GROUNDS = [
     'DEATH', 'INCAPACITATION', 'LOSS_OF_PUBLIC_RIGHTS', 'RESIGNATION', 'AGE_26', 'EXCLUSION', 'HONORARY_REVOKED',
 ] as const;
 
-/** Grounds that apply to the member's type: AGE_26 only for ordinary, HONORARY_REVOKED only for honorary. */
 function groundsFor(membershipType: string): readonly string[] {
     return GROUNDS.filter(g => {
         if (g === 'AGE_26') {
@@ -49,7 +48,6 @@ function groundsFor(membershipType: string): readonly string[] {
     });
 }
 
-/** Acts were not recorded for members whose state predates the register; they are shown as such. */
 function isLegacy(acts: MembershipAct[], status: string, membershipType: string): boolean {
     const has = (kind: MembershipAct['kind']) => acts.some(a => a.kind === kind);
     return (status === 'REMOVED' && !has('REMOVAL'))
@@ -62,7 +60,6 @@ export default function MembershipActsCard({memberId, status, membershipType, ac
     status: string;
     membershipType: string;
     acts: MembershipAct[];
-    /** Honorary membership is granted by ZK only (art. 21 ust. 2 pkt 4): the same global permission the API checks. */
     canGrantHonorary?: boolean;
 }) {
     const t = useTranslations('members');
@@ -73,7 +70,7 @@ export default function MembershipActsCard({memberId, status, membershipType, ac
     const otherType = membershipType === 'ORDINARY' ? 'SUPPORTING' : 'ORDINARY';
     const canChangeType = !removed && (membershipType === 'ORDINARY' || membershipType === 'SUPPORTING');
 
-    return <Card id="member-membership-acts" title={tActs('title')} hint={tActs('hint')}>
+    return <Card id="member-membership-acts" title={tActs('title')}>
         {legacy && <p className={styles.cardHint}>{tActs('legacy')}</p>}
 
         {acts.length === 0
@@ -107,7 +104,6 @@ export default function MembershipActsCard({memberId, status, membershipType, ac
                 <TextField name="removedOn" label={tActs('field.removedOn')} type="date" required/>
                 <TextField name="decisionReference" label={tActs('field.decisionReference')} required
                            maxLength={200}/>
-                <p className={styles.cardHint}>{tActs('exclusionHint')}</p>
             </ActionForm>}
 
             {removed && <ActionForm ariaLabel={tActs('action.reinstate')}

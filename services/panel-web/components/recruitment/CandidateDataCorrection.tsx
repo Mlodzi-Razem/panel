@@ -34,12 +34,6 @@ export type CandidateFormalData = {
     pronouns: string;
 };
 
-/**
- * "Correct the data": the reasoned correction of the candidate's formal data. History is never
- * overwritten silently — the API records the changed field names and the reason in the case
- * timeline. Rendered only for RECRUITMENT_MANAGE on an open case that already has formal data.
- * The PESEL is never served, so its field starts empty and is sent only when filled in.
- */
 export default function CandidateDataCorrection({caseId, data}: { caseId: number; data: CandidateFormalData }) {
     const t = useTranslations("recruitment.correction");
     const router = useRouter();
@@ -60,7 +54,6 @@ export default function CandidateDataCorrection({caseId, data}: { caseId: number
                         extraButtons={<Button variant="outline" onClick={() => setOpen(false)}>
                             {t("cancel")}
                         </Button>}>
-                <p>{t("intro")}</p>
                 <TextField name="formalFirstName" label={t("formalFirstName")} required
                            defaultValue={data.formalFirstName}/>
                 <TextField name="formalLastName" label={t("formalLastName")} required

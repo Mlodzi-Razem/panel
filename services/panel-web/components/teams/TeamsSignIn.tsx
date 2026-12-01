@@ -28,10 +28,6 @@ import styles from "@/components/teams/Teams.module.scss";
 
 type State = 'working' | 'outside' | 'failed';
 
-/**
- * Signs the user in with the Teams SSO token, then reloads the server components.
- * Outside Teams, or when Teams cannot provide a token, it offers the browser version instead.
- */
 export default function TeamsSignIn() {
     const t = useTranslations('teams');
     const router = useRouter();

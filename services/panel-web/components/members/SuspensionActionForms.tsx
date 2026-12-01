@@ -33,7 +33,6 @@ import { Notice } from "@/components/page/Page";
 import { ActionResult, ApiError, MandateRef } from "@/panel-api/members/types";
 import type { SuspensionOptions } from "@/panel-api/members/suspensions";
 
-/** Shared submit state of the small per-entry forms. */
 function useOutcome<T>() {
     const [error, setError] = useState<ApiError | null>(null);
     const [message, setMessage] = useState<string | null>(null);
@@ -76,7 +75,7 @@ export function LiftSuspensionForm({memberId, suspensionId, bodies, mandatesNote
 
     return <form className={formStyles.form} onSubmit={onSubmit} aria-label={t('lift')}>
         <Notice tone="info">{t('liftNote')} {mandatesNote}</Notice>
-        <TextField name="liftedOn" label={t('fieldLiftedOn')} type="date" hint={t('hintLiftedOn')}/>
+        <TextField name="liftedOn" label={t('fieldLiftedOn')} type="date"/>
         <TextAreaField name="reason" label={t('fieldReason')} required maxLength={500}/>
         <SelectField name="liftingBodyId" label={t('fieldBody')} required emptyLabel=""
                      options={bodies.map(b => ({value: String(b.id), label: b.name}))}/>
@@ -89,11 +88,10 @@ export function LiftSuspensionForm({memberId, suspensionId, bodies, mandatesNote
     </form>;
 }
 
-export function AppealEndedForm({memberId, suspensionId, suggestedOn, hintDays}: {
+export function AppealEndedForm({memberId, suspensionId, suggestedOn}: {
     memberId: number;
     suspensionId: number;
     suggestedOn: string;
-    hintDays: number;
 }) {
     const t = useTranslations('suspensions');
     const {error, message, pending, run} = useOutcome<unknown>();
@@ -109,7 +107,7 @@ export function AppealEndedForm({memberId, suspensionId, suggestedOn, hintDays}:
 
     return <form className={formStyles.form} onSubmit={onSubmit} aria-label={t('appealEnded')}>
         <TextField name="endedOn" label={t('fieldEndedOn')} type="date" required defaultValue={suggestedOn}
-                   hint={t('appealHint', {days: hintDays, date: suggestedOn})}/>
+/>
         <TextField name="decisionReference" label={t('fieldReference')} required maxLength={200}/>
         {error && <ErrorStatus error={error}/>}
         {message && <Notice tone="success">{message}</Notice>}
@@ -134,7 +132,6 @@ export function VoidSuspensionForm({memberId, suspensionId}: { memberId: number;
     };
 
     return <form className={formStyles.form} onSubmit={onSubmit} aria-label={t('void')}>
-        <Notice tone="warning">{t('voidNote')}</Notice>
         <TextAreaField name="reason" label={t('fieldVoidReason')} required maxLength={500}/>
         <TextField name="decisionReference" label={t('fieldVoidReference')} maxLength={200}/>
         {error && <ErrorStatus error={error}/>}

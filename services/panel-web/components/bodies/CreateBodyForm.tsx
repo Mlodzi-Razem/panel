@@ -31,7 +31,6 @@ export default function CreateBodyForm({templates, bodies}: { templates: BodyTem
 
     const template = templates.find(x => String(x.id) === templateId);
     const parentTemplateId = template?.parentTemplateId ?? null;
-    // what can be created is the server's answer, from the same rule that refuses a creation
     const parentCandidates = parentTemplateId === null ? [] : bodies.filter(b => b.templateId === parentTemplateId);
     const parents = parentCandidates.filter(b => !template?.unavailableParentIds.includes(b.id));
     const taken = parentCandidates.filter(b => template?.unavailableParentIds.includes(b.id));
@@ -42,7 +41,6 @@ export default function CreateBodyForm({templates, bodies}: { templates: BodyTem
                      required
                      emptyLabel={t('chooseTemplate')}
                      onChange={setTemplateId}
-                     hint={t('createUnavailableHint')}
                      options={templates.filter(x => !x.archived).map(x => {
                          const label = `${x.name} (${tEnums.has(`bodyKind.${x.kind}`) ? tEnums(`bodyKind.${x.kind}`) : x.kind})`;
                          const reason = x.unavailableReason && !x.creatable && t.has(`unavailable.${x.unavailableReason}`)
@@ -63,6 +61,6 @@ export default function CreateBodyForm({templates, bodies}: { templates: BodyTem
                                                    options={parents.map(p => ({value: String(p.id), label: p.name}))}/>}
         <TextField name="name" label={t('name')} required maxLength={200}/>
         <TextField name="email" label={t('email')} type="email" maxLength={200}/>
-        <TextField name="code" label={t('code')} maxLength={50} hint={t('codeHint')}/>
+        <TextField name="code" label={t('code')} maxLength={50}/>
     </ActionForm>;
 }

@@ -118,7 +118,6 @@ export default function MatrixEditor({kind, matrix, catalog}: {
     }
 
     return <div className={styles.stack}>
-        <p className={styles.mutedText}>{t('matrixIntro')}</p>
         <div className={styles.matrixWrap} role="region" aria-label={t('matrixRegion')} tabIndex={0}>
             <table className={styles.matrix}>
                 <caption className={styles.srOnly}>{t('matrixCaption', {name: kind.name})}</caption>
@@ -154,7 +153,6 @@ export default function MatrixEditor({kind, matrix, catalog}: {
                                 {functions.map(f => {
                                     const value = valueOf(f.id, p.code);
                                     const changed = value !== originalOf(f.id, p.code);
-                                    // a value the API already holds stays selectable even if no longer offered
                                     const offered = value !== '' && !options.includes(value) ? [...options, value] : options;
                                     return <td key={f.id}>
                                         <select className={styles.cellSelect}

@@ -22,10 +22,6 @@ import styles from "@/app/(public)/rekrutacja/deklaracja/[token]/DeclarationPage
 import { getIntakeForm } from "@/panel-api/recruitment/intakeForm";
 import JoinForm from "./JoinForm";
 
-/**
- * The public "I want to join" page. Anonymous; not indexed while Panel runs on the validation environment. The
- * association website links here: the page cannot be framed by other sites (CSP frame-ancestors).
- */
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -30,7 +30,6 @@ export function readsFees(me: LinkedMe): boolean {
     return hasPermission(me, PERMISSIONS.feesRead);
 }
 
-/** Only what the person may open is offered; the API decides again on every request. */
 export default async function FeeTabs({me, active}: { me: LinkedMe; active: FeeTab }) {
     const t = await getTranslations('fees');
     const reader = readsFees(me);

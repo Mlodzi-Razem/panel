@@ -39,8 +39,7 @@ export function AddRateForm({tierId, currentMonth}: { tierId: number; currentMon
                        resetOnSuccess ariaLabel={t('addRate')}>
         <input type="hidden" name="tierId" value={tierId}/>
         <TextField name="monthlyAmount" label={t('monthlyAmount')} required maxLength={12}/>
-        <TextField name="validFrom" label={t('validFrom')} type="month" required defaultValue={currentMonth}
-                   hint={t('validFromHint')}/>
+        <TextField name="validFrom" label={t('validFrom')} type="month" required defaultValue={currentMonth}/>
         <TextField name="resolutionReference" label={t('resolution')} required maxLength={200}/>
     </ActionForm>;
 }

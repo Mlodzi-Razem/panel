@@ -17,14 +17,6 @@
 
 "use server";
 
-/*
- * Two families of server actions share this file:
- * - back-office case actions ("denyUnlessSignedIn"): the ZO/ZK operator surface;
- * - the anonymous declaration action: the candidate follows a magic link and never signs
- *   in — the token is the bearer credential, passed straight to the contract client
- *   and never logged.
- */
-
 import { revalidatePath } from "next/cache";
 import { denyUnlessSignedIn, fail, idSchema, invalid, parseId, text } from "@/app/actions/common";
 import { ActionResult } from "@/panel-api/members/types";
@@ -156,8 +148,6 @@ export async function updateRecruitmentCaseAction(id: number, formData: FormData
         return invalid(...errors);
     }
 
-    // Send only what really changed: a blank optional field is an explicit clear, an untouched
-    // field must stay as it is (PATCH blanks clear optional fields, absent fields stay).
     const currentValues: Record<string, string | null> = {
         candidateFirstName: current.data.candidateFirstName ?? '',
         candidateLastName: current.data.candidateLastName ?? '',
@@ -193,11 +183,6 @@ export async function updateRecruitmentCaseAction(id: number, formData: FormData
 
 const CORRECTION_REASON_MAX_LENGTH = 500;
 
-/**
- * Reasoned correction of the candidate's formal data. The form is prefilled with the current
- * values, so only what differs is sent (the API changes only what it receives); the PESEL field
- * is empty by design — the value is never served — and is sent only when filled in.
- */
 export async function correctCandidateDataAction(id: number, formData: FormData): Promise<ActionResult> {
     const denied = await denyUnlessSignedIn();
     if (denied) {
@@ -293,11 +278,6 @@ export async function transitionCaseAction(
     return {ok: true};
 }
 
-/**
- * Form variant of the transition with the collegial decision input for the post-declaration
- * cluster: ZO_RECOMMENDED/PROBATION_EXTENDED/rejected-after-declaration carry the deciding
- * body, the resolution date and the protocol signature, exactly as POST /transitions takes them.
- */
 export async function transitionCaseFormAction(id: number, formData: FormData): Promise<ActionResult> {
     const target = text(formData, 'target');
     if (!CASE_STATUSES.includes(target as CaseStatus)) {
@@ -326,7 +306,6 @@ function decisionInputFromForm(formData: FormData):
 
     const carriesDecision = decidingBodyId !== null || decidedOn.length > 0 || signature.length > 0;
     if (!carriesDecision) {
-        // a pre-declaration rejection has no collegial resolution, but still carries its note (reason OTHER)
         return {input: note.length > 0 ? {note} : {}};
     }
 
@@ -351,7 +330,6 @@ function decisionInputFromForm(formData: FormData):
     }};
 }
 
-/** POST /recruitment-cases/{id}/decisions: a collegial resolution logged without a status flip. */
 export async function recordCaseDecisionAction(id: number, formData: FormData): Promise<ActionResult> {
     const denied = await denyUnlessSignedIn();
     if (denied) {
@@ -385,10 +363,6 @@ export async function recordCaseDecisionAction(id: number, formData: FormData): 
     return {ok: true};
 }
 
-/**
- * POST /recruitment-cases/{id}/declaration-link: the M4a endpoint serves the declaration form URL.
- * Served to the dialog as data — the dialog copies the URL, it does not navigate anywhere.
- */
 export async function generateDeclarationLinkAction(id: number): Promise<ActionResult<DeclarationLink>> {
     const denied = await denyUnlessSignedIn();
     if (denied) {
@@ -447,7 +421,6 @@ export async function sendCaseReminderAction(id: number): Promise<ActionResult> 
     return {ok: true};
 }
 
-/** Public (anonymous) candidate submit: guarded only by the magic-link token. */
 export async function submitDeclarationFormAction(token: string, values: unknown): Promise<ActionResult<"FILLED">> {
     const normalizedToken = token.trim();
     if (normalizedToken.length < 8 || normalizedToken.length > 128) {

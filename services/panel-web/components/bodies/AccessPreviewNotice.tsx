@@ -23,10 +23,6 @@ import { accessPreviewAction } from "@/app/actions/bodyComposition";
 import { Notice } from "@/components/page/Page";
 import type { AccessPreview } from "@/panel-api/members/bodyCompositionTypes";
 
-/**
- * "What will happen" before a function is granted or ended, in plain words: groups, mailboxes, Chat spaces and what
- * the function allows in the Panel. The facts come from the API; nothing is decided here.
- */
 export default function AccessPreviewNotice({bodyId, memberTypeId, memberName, mode}: {
     bodyId: number;
     memberTypeId: number;
@@ -85,7 +81,6 @@ export default function AccessPreviewNotice({bodyId, memberTypeId, memberName, m
     return <Notice tone="info" role="status">
         <p><strong>{t(mode === 'grant' ? 'preview.grantIntro' : 'preview.revokeIntro', {name: memberName})}</strong></p>
         <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>
-        {mode === 'revoke' && <p>{t('preview.revokeNote')}</p>}
         <p>{t(`preview.${syncKey}` as 'preview.syncOn')}</p>
     </Notice>;
 }

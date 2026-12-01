@@ -255,9 +255,6 @@
     background: var(--gray-100);
     color: var(--gray-800);
 
-    /* Badże statusowe = pastel (tint + ciemny tekst), SPEC §2.3/§4.2:
-       solid+biały padał na AA — success 4.17:1, warning(orange) 3.58:1, muted 3.69:1.
-       Po zmianie: success 6.29:1, warning 4.62:1, muted ≈7.5:1 (gray-700 na gray-100). */
     &[data-tone="success"] {
         background: var(--color-success-bg);
         color: var(--success-strong);

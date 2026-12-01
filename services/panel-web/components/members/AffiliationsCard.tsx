@@ -49,7 +49,7 @@ export default function AffiliationsCard({memberId, affiliations, targetDistrict
     const options = (list: DistrictOption[]) => list.map(d => ({value: String(d.id), label: d.name}));
     const manageable = !readOnly && (addable.length > 0 || movable.length > 0);
 
-    return <Card id="affiliations" title={t('affiliationsTitle')} hint={t('affiliationsHint')}>
+    return <Card id="affiliations" title={t('affiliationsTitle')}>
         {affiliations.length === 0 && <EmptyState icon={<MapPinIcon aria-hidden/>} title={t('noAffiliations')}/>}
 
         {primary && <div className={styles.primaryDistrict}>

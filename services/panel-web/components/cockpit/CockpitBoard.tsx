@@ -77,7 +77,6 @@ export default function CockpitBoard({dashboards, current, catalog, districts, c
     const [refreshKey, setRefreshKey] = useState(0);
     const [syncedId, setSyncedId] = useState(current.id);
 
-    // another dashboard (or a saved one coming back from the server) replaces the working copy
     if (syncedId !== current.id) {
         setSyncedId(current.id);
         setEditing(false);
@@ -178,8 +177,8 @@ export default function CockpitBoard({dashboards, current, catalog, districts, c
                                                                          disabled={pending}>{t('delete')}</Button>}
             </>}
         </div>
-        {editing && <p className={styles.status} role="status">
-            {current.shared ? t('editingShared') : t('editingHint')}
+        {editing && current.shared && <p className={styles.status} role="status">
+            {t('editingShared')}
         </p>}
         {error && !nameDialog && <ErrorStatus error={error}/>}
 

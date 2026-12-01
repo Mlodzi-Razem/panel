@@ -24,12 +24,11 @@ import styles from "@/components/bodies/Bodies.module.scss";
 import Button from "@/components/button/Button";
 import ActionForm, { ErrorStatus } from "@/components/form/ActionForm";
 import { SelectField, TextField } from "@/components/form/Fields";
-import { Badge, Muted, Notice } from "@/components/page/Page";
+import { Badge, Muted } from "@/components/page/Page";
 import type { BodyResources } from "@/panel-api/members/bodyCompositionTypes";
 import { linkedResourceKinds } from "@/panel-api/members/bodyCompositionKinds";
 import type { ApiError } from "@/panel-api/members/types";
 
-/** What the organ owns besides its composition; the add form and the remove buttons only for organ administrators. */
 export default function LinkedResourcesPanel({bodyId, resources, canManage}: {
     bodyId: number;
     resources: BodyResources;
@@ -63,7 +62,6 @@ export default function LinkedResourcesPanel({bodyId, resources, canManage}: {
                         {resource.kind === 'DRIVE_FOLDER'
                             ? <a href={resource.address} target="_blank" rel="noopener noreferrer">{resource.label || resource.address}</a>
                             : <span>{resource.label ? `${resource.label}: ` : ''}{resource.address}</span>}
-                        {resource.kind === 'DRIVE_FOLDER' && <Muted>{t('folderNote')}</Muted>}
                         {canManage && <Button variant="outline"
                                               disabled={pending}
                                               ariaLabel={t('removeFor', {name: resource.label || resource.address})}
@@ -80,8 +78,7 @@ export default function LinkedResourcesPanel({bodyId, resources, canManage}: {
                     {resources.chatSpaces.map(space => <li key={space.displayName}>{space.displayName}</li>)}
                 </ul>}
         </div>
-        {canManage
-            ? <div>
+        {canManage && <div>
                 <h3>{t('addTitle')}</h3>
                 <ActionForm action={fd => addLinkedResourceAction(bodyId, fd)}
                             submitLabel={t('addTitle')}
@@ -96,10 +93,9 @@ export default function LinkedResourcesPanel({bodyId, resources, canManage}: {
                                      value: kind,
                                      label: t(`kinds.${kind}` as 'kinds.GOOGLE_GROUP'),
                                  }))}/>
-                    <TextField name="address" label={t('address')} required maxLength={300} hint={t('addressHint')}/>
+                    <TextField name="address" label={t('address')} required maxLength={300}/>
                     <TextField name="label" label={t('label')} maxLength={120}/>
                 </ActionForm>
-            </div>
-            : <Notice tone="muted">{t('adminOnly')}</Notice>}
+            </div>}
     </div>;
 }

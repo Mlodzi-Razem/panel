@@ -21,6 +21,7 @@ import { FieldValue, FormattedDate, memberName } from "@/components/members/form
 import styles from "@/components/members/record/record.module.scss";
 import { Badge, Page } from "@/components/page/Page";
 import { RecordFact, RecordHeader, Tabs } from "@/components/ui/Blocks";
+import { ProfileCard } from "@/panel-api/members/card";
 import { MemberDetail } from "@/panel-api/members/types";
 
 export type RecordTab = { key: string; label: string; count?: number };
@@ -37,10 +38,12 @@ function text(fields: Record<string, unknown>, key: string): string {
     return typeof value === 'string' ? value.trim() : '';
 }
 
-export default function RecordShell({title, image, member, actions, backHref, backLabel, basePath, tabs, activeTab, children}: React.PropsWithChildren<{
+export default function RecordShell({title, image, member, card, showContact, actions, backHref, backLabel, basePath, tabs, activeTab, children}: React.PropsWithChildren<{
     title: string;
     image?: string | null;
     member: MemberDetail;
+    card?: ProfileCard | null;
+    showContact?: boolean;
     actions?: React.ReactNode;
     backHref?: string;
     backLabel?: string;
@@ -64,9 +67,6 @@ export default function RecordShell({title, image, member, actions, backHref, ba
     const memberSince = text(fields, 'memberSince');
 
     const facts: RecordFact[] = [];
-    if (primary) {
-        facts.push({label: t('primaryDistrict'), value: primary.districtName});
-    }
     if (memberId) {
         facts.push({label: t('membershipNumber'), value: memberId});
     }
@@ -76,6 +76,12 @@ export default function RecordShell({title, image, member, actions, backHref, ba
     if (member.membershipEndsOn) {
         facts.push({label: t('membershipEnds'), value: <FormattedDate value={member.membershipEndsOn}/>});
     }
+
+    const office = card?.office?.name ?? card?.district?.name ?? primary?.districtName ?? null;
+    const email = card?.email;
+    const contact = showContact && email
+        ? <a href={`mailto:${email}`}>{t('contactEmail')}</a>
+        : undefined;
 
     const badges = <>
         {status && <FieldValue def={{name: 'status', kind: 'status'}} value={status}/>}
@@ -88,7 +94,10 @@ export default function RecordShell({title, image, member, actions, backHref, ba
                  backHref={backHref}
                  backLabel={backLabel}
                  header={<RecordHeader name={name}
-                                       image={image}
+                                       image={card?.photoUrl ?? image}
+                                       title={card?.title}
+                                       office={office}
+                                       contact={contact}
                                        badges={badges}
                                        subtitle={subtitle || undefined}
                                        facts={facts}

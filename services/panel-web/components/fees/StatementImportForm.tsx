@@ -30,7 +30,6 @@ import { Notice, TableWrap } from "@/components/page/Page";
 import { StatementReport } from "@/panel-api/fees/types";
 import { ApiError } from "@/panel-api/members/types";
 
-/** Nothing is saved until the treasurer has seen the preview of exactly the file that gets imported. */
 export default function StatementImportForm() {
     const t = useTranslations('fees');
     const router = useRouter();

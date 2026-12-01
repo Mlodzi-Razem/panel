@@ -60,7 +60,6 @@ export default function AssignFunctionForm({bodyId, bodyKind, memberTypes}: {
     const [message, setMessage] = useState<string | null>(null);
     const [pending, startTransition] = useTransition();
     const [typeId, setTypeId] = useState<number | null>(null);
-    // bumped on every edit: an answer to a check of what the form no longer says is dropped
     const revision = useRef(0);
 
     const clearOutcome = () => {
@@ -97,7 +96,6 @@ export default function AssignFunctionForm({bodyId, bodyKind, memberTypes}: {
         setResults([]);
     };
 
-    // every warning code is ticked on its own; codes confirmed in an earlier round stay ticked
     const askToConfirm = (check: AssignmentCheck, input: Input) => {
         setAcknowledged(check.warnings.filter(w => w.confirmed).map(w => w.code));
         setConfirm({check, input});
@@ -216,9 +214,7 @@ export default function AssignFunctionForm({bodyId, bodyKind, memberTypes}: {
                                    value={query}
                                    maxLength={100}
                                    autoComplete="off"
-                                   aria-describedby={`member-search-hint-${bodyId}`}
                                    onChange={event => setQuery(event.target.value)}/>
-                            <span className={formStyles.hint} id={`member-search-hint-${bodyId}`}>{t('memberSearchHint')}</span>
                         </div>
                         {searching && <ul className={formStyles.pickerResults} aria-live="polite">
                             {results.length === 0 && <li>{t('noMemberResults')}</li>}
@@ -243,12 +239,11 @@ export default function AssignFunctionForm({bodyId, bodyKind, memberTypes}: {
                              defaultValue={defaultType ? String(defaultType.id) : ''}
                              onChange={value => setTypeId(Number(value))}
                              options={memberTypes.map(m => ({value: String(m.id), label: memberTypeName(m.code, m.name)}))}/>
-                <TextField name="validFrom" label={t('validFrom')} type="date" hint={t('validFromHint')}/>
-                <TextField name="validTo" label={t('validTo')} type="date" hint={t(bodyKind === 'DISTRICT_COMMISSIONER' ? 'validToHint' : 'validToHintOptional')}/>
+                <TextField name="validFrom" label={t('validFrom')} type="date"/>
+                <TextField name="validTo" label={t('validTo')} type="date" hint={bodyKind === 'DISTRICT_COMMISSIONER' ? t('validToHint') : undefined}/>
                 <TextField name="decisionReference"
                            label={t('assignReference')}
-                           maxLength={200}
-                           hint={t('assignReferenceHint')}/>
+                           maxLength={200}/>
             </div>
             {member && previewTypeId !== null && <AccessPreviewNotice bodyId={bodyId}
                                                                       memberTypeId={previewTypeId}

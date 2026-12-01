@@ -117,7 +117,7 @@ export default async function ChangeRequestPage({params}: { params: Promise<{ id
             </div>
 
             {pending && <aside className={styles.side}>
-                <Card id="request-decision" title={t('decisionTitle')} hint={t('decisionHint')}>
+                <Card id="request-decision" title={t('decisionTitle')}>
                     <DecisionForm requestId={request.id}/>
                 </Card>
             </aside>}

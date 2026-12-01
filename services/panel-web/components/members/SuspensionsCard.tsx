@@ -35,10 +35,6 @@ function stateTone(state: string): Tone {
     }
 }
 
-/**
- * Register of suspensions of one member (art. 10). Entries are never edited or deleted: lifting, appeal and
- * correction are separate entries (or operations) with their own resolution.
- */
 export default async function SuspensionsCard({memberId, overview, options, canManage, canBodiesManage}: {
     memberId: number;
     overview: SuspensionOverview;
@@ -76,8 +72,7 @@ export default async function SuspensionsCard({memberId, overview, options, canM
                 <h4>{t('appealEnded')}</h4>
                 <AppealEndedForm memberId={memberId}
                                  suspensionId={item.id}
-                                 suggestedOn={addDays(item.decisionDate ?? item.start, hintDays)}
-                                 hintDays={hintDays}/>
+                                 suggestedOn={addDays(item.decisionDate ?? item.start, hintDays)}/>
             </>}
             {canBodiesManage && lossDue && <>
                 <h4>{t('endMandates')}</h4>
@@ -93,7 +88,7 @@ export default async function SuspensionsCard({memberId, overview, options, canM
         </details>;
     };
 
-    return <Card id="member-suspensions" title={t('title')} hint={t('hint')}>
+    return <Card id="member-suspensions" title={t('title')}>
         {effects.competencesSuspended && <Notice tone="warning">
             {t('bannerCompetences')} {t('effectCompetences')}
         </Notice>}

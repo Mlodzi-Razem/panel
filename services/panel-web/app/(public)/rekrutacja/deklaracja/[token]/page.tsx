@@ -22,15 +22,6 @@ import DeclarationShell from "./DeclarationShell";
 import DeclarationWizard from "./DeclarationWizard";
 import {FinalScreen, LinkUnavailableScreen} from "./DeclarationScreens";
 
-/**
- * Public, anonymous route of the e-declaration flow (ladder R0—candidate never signs in; the
- * magic-link token in the path is the whole credential). It sits in the (public) route group,
- * so no auth gating applies anywhere in the app, and it is marked noindex because the page is
- * personal. The token is validated server-side on every visit; the token value is never logged.
- *
- * Errors are rendered as distinct screens: 404 → link unavailable, TOKEN_EXPIRED → expired,
- * 409 → case closed; a signed case shows the final screen with no personal data.
- */
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -46,8 +37,6 @@ export default async function DeclarationFormPage({params}: {params: Promise<{to
     const result = await getDeclarationForm(token);
 
     if (result.kind !== "form") {
-        // All dead-link states (404 / TOKEN_EXPIRED / 409 / transport) collapse to ONE screen here —
-        // the candidate must not learn from the UI whether the case ever existed (review F1/F8/H4).
         return <DeclarationShell>
             <LinkUnavailableScreen/>
         </DeclarationShell>;

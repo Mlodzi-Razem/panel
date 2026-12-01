@@ -28,7 +28,7 @@ import { BodyFunction, FunctionHistoryItem, MemberDetail } from "@/panel-api/mem
 
 export function BodyFunctionsCard({functions, linkBodies = true}: { functions: BodyFunction[]; linkBodies?: boolean }) {
     const t = useTranslations('members');
-    return <Card id="functions" title={t('functionsTitle')} hint={t('functionsHint')}>
+    return <Card id="functions" title={t('functionsTitle')}>
         {functions.length === 0
             ? <EmptyState icon={<BriefcaseIcon aria-hidden/>} title={t('noFunctions')}/>
             : <TableWrap>
@@ -62,11 +62,6 @@ function daysBetween(from: string, to: string): number {
     return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 }
 
-/**
- * Timeline rows, newest mandate first. Gaps are computed chronologically: a gap is a stretch in which no function
- * covers the day, i.e. between the end of everything before (validTo is the first day without the function) and
- * the next mandate's start; the rows are then reversed, so each gap sits between the two mandates it separates.
- */
 function withGaps(history: FunctionHistoryItem[]): TimelineRow[] {
     const ascending = [...history].sort((a, b) => a.function.validFrom.localeCompare(b.function.validFrom)
         || a.function.membershipId - b.function.membershipId);
@@ -93,7 +88,6 @@ function withGaps(history: FunctionHistoryItem[]): TimelineRow[] {
 export const FUNCTION_HISTORY_PAGE_SIZE = 10;
 const FUNCTION_HISTORY_SIZE_OPTIONS = [10, 25, 50];
 
-/** Reads `page` (0-based) and `size` from search params; invalid values fall back to the first page / default size. */
 export function functionHistoryPaging(params: Record<string, string | string[] | undefined>): { page: number; size: number } {
     const one = (v: string | string[] | undefined) => Array.isArray(v) ? v[0] : v;
     const page = Number.parseInt(one(params['page']) ?? '', 10);
@@ -104,7 +98,6 @@ export function functionHistoryPaging(params: Record<string, string | string[] |
     };
 }
 
-/** Pages by mandates (`size` per page); a gap stays on the page of the newer mandate above it. */
 function pageOfRows(rows: TimelineRow[], page: number, size: number): TimelineRow[] {
     let index = -1;
     return rows.filter(row => {
@@ -126,7 +119,6 @@ export function FunctionHistoryCard({history, linkBodies = true, page = 0, size 
     linkBodies?: boolean;
     page?: number;
     size?: number;
-    /** Path of the record page; the pager keeps `tab=functions`. Without it all mandates are shown on one page. */
     basePath?: string;
 }) {
     const t = useTranslations('members');
@@ -135,7 +127,7 @@ export function FunctionHistoryCard({history, linkBodies = true, page = 0, size 
     const rows = basePath ? pageOfRows(withGaps(history), current, size) : withGaps(history);
     const hrefFor = (p: number) =>
         `${basePath}?tab=functions${p > 0 ? `&page=${p}` : ''}${size !== FUNCTION_HISTORY_PAGE_SIZE ? `&size=${size}` : ''}`;
-    return <Card id="function-history" title={t('functionHistoryTitle')} hint={t('functionHistoryHint')}>
+    return <Card id="function-history" title={t('functionHistoryTitle')}>
         {history.length === 0
             ? <EmptyState icon={<BriefcaseIcon aria-hidden/>} title={t('functionHistoryEmpty')}/>
             : <TableWrap>
@@ -192,7 +184,7 @@ export function ElectoralRights({member}: { member: MemberDetail }) {
         return null;
     }
     const votingDistrict = member.affiliations?.find(a => a.districtId === rights.votingDistrictId);
-    return <Card id="electoral-rights" title={t('title')} hint={t('hint')}>
+    return <Card id="electoral-rights" title={t('title')}>
         <DescriptionList>
             <div>
                 <dt>{t('eligibleLabel')}</dt>

@@ -23,10 +23,6 @@ import { useTranslations } from "next-intl";
 import { deleteBodyAction } from "@/app/actions/bodies";
 import ActionButton from "@/components/form/ActionButton";
 
-/**
- * "Usuń organ": only for a body created in the panel (never a seeded one), without subordinate
- * bodies and without any mandate in its history (voided ones included). The confirmation covers all of it.
- */
 export default function DeleteBodyButton({id, name}: { id: number; name: string }) {
     const t = useTranslations('bodies');
     const router = useRouter();

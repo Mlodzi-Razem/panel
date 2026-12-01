@@ -26,7 +26,6 @@ import TeamsSignIn from "@/components/teams/TeamsSignIn";
 import { TeamsPage } from "@/components/teams/TeamsBlocks";
 import { getMe } from "@/panel-api/members/me";
 
-/** The personal tabs of the Panel MR app in Teams, Outlook and the Microsoft 365 app. */
 export default async function TeamsLayout({children}: React.PropsWithChildren<object>) {
     const session = await getPanelServerSession();
     const me = session?.user ? await getMe() : null;

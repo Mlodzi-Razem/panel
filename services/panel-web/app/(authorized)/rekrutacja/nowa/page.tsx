@@ -50,7 +50,7 @@ export default async function NewRecruitmentCasePage() {
         </Page>;
     }
 
-    return <Page title={t("newCase")} subtitle={t("newCaseHint")} backHref="/rekrutacja" backLabel={t("title")}>
+    return <Page title={t("newCase")} backHref="/rekrutacja" backLabel={t("title")}>
         <ActionForm action={createRecruitmentCaseAction}
                     submitLabel={t("createCase")}
                     ariaLabel={t("newCase")}>

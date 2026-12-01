@@ -73,10 +73,6 @@ class ProfileSyncTest extends DomainTestSupport {
         return directory.read(member.getDomainEmail()).orElseThrow();
     }
 
-    /**
-     * A new member is mirrored by the listener as soon as the primary district is set (as in production); wait for that
-     * to settle, so that the explicit synchronisations below are the only changes left.
-     */
     private TMember member(String first, String last, String slug) throws InterruptedException {
         TMember member = newMember(first, last, slug);
 
@@ -105,16 +101,16 @@ class ProfileSyncTest extends DomainTestSupport {
     }
 
     @Test
-    void severalFunctionsAreJoinedAndAMemberWithoutOneIsJustAMember() throws InterruptedException {
+    void theMostImportantFunctionIsTheTitleAndAMemberWithoutOneIsJustAMember() throws InterruptedException {
         TMember busy = member("Basia", "Wielofunkcyjna", "slaskie");
         TBodyMembership first = grant(busy, body("press-spokesperson"), "SPOKESPERSON", today.minusYears(2), null);
-        TBodyMembership second = grant(busy, body("audit-commission"), "MEMBER", today.minusYears(1), null);
+        grant(busy, body("audit-commission"), "MEMBER", today.minusYears(1), null);
         TMember plain = member("Cezary", "Zwykly", "slaskie");
 
         sync.sync(busy.getId());
         sync.sync(plain.getId());
 
-        assertThat(remote(busy).title()).isEqualTo(label(first) + " · " + label(second));
+        assertThat(remote(busy).title()).isEqualTo(label(first));
         assertThat(remote(plain).title()).isEqualTo("Członek");
     }
 
@@ -123,7 +119,6 @@ class ProfileSyncTest extends DomainTestSupport {
         int buildings = directory.buildingWrites();
         int writes = directory.userWrites();
 
-        // the listener mirrors both new members: two card writes, one building for their district
         TMember one = member("Dana", "Pierwsza", "pomorskie");
         TMember two = member("Edyta", "Druga", "pomorskie");
         assertThat(directory.buildingWrites() - buildings).isEqualTo(1);

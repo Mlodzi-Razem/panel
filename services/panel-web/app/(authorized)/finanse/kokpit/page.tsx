@@ -42,7 +42,7 @@ export default async function CockpitPage({searchParams}: { searchParams: Search
     const requested = Number(params['d']);
 
     const [catalog, list, districts] = await Promise.all([getCockpitCatalog(), listDashboards(), listDistricts()]);
-    const shell = (content: React.ReactNode) => <Page title={t('title')} subtitle={t('subtitle')}>
+    const shell = (content: React.ReactNode) => <Page title={t('title')}>
         <FeeTabs me={me} active="cockpit"/>
         {content}
     </Page>;

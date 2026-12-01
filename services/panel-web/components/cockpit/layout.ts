@@ -17,8 +17,6 @@
 
 import type { Tile } from "@/panel-api/finance/types";
 
-/** Pure helpers of the dashboard grid (12 columns). Tiles are kept in reading order and packed row by row. */
-
 export const GRID_COLUMNS = 12;
 
 export type TileSize = 'S' | 'M' | 'L';
@@ -30,7 +28,6 @@ const SIZES: Record<TileSize, { w: number; h: number }> = {
     L: {w: 12, h: 5},
 };
 
-/** Statistics are one row of numbers: only the width changes. */
 const STAT_SIZES: Record<TileSize, { w: number; h: number }> = {
     S: {w: 3, h: 2},
     M: {w: 6, h: 2},
@@ -41,7 +38,6 @@ export function inReadingOrder(tiles: readonly Tile[]): Tile[] {
     return [...tiles].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
 }
 
-/** Lays the tiles out in the given order: left to right, a new row when the next one does not fit. */
 export function pack(ordered: readonly Tile[], columns: number = GRID_COLUMNS): Tile[] {
     const result: Tile[] = [];
     let x = 0;
@@ -95,7 +91,6 @@ export function canMove(tiles: readonly Tile[], id: string, direction: MoveDirec
     return direction === 'up' ? rowIndex > 0 : rowIndex < rows.length - 1;
 }
 
-/** Left/right swap with the neighbour; up/down jump over the neighbouring row. */
 export function moveTile(tiles: readonly Tile[], id: string, direction: MoveDirection): Tile[] {
     if (!canMove(tiles, id, direction)) {
         return repack(tiles);

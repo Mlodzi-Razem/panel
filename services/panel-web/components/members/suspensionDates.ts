@@ -15,7 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/** Adds whole days to an ISO calendar date (UTC arithmetic, so the result never depends on the viewer's zone). */
 export function addDays(iso: string, days: number): string {
     const date = new Date(`${iso}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + days);

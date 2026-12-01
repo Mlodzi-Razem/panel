@@ -45,7 +45,7 @@ export function ConnectForm() {
                      options={['GENERAL', 'ANNOUNCEMENTS'].map(v => ({value: v, label: t(`purposes.${v}`)}))}/>
         <SelectField name="provider" label={t('provider')} required defaultValue="GOOGLE_CHAT"
                      options={['GOOGLE_CHAT', 'PANEL_NATIVE'].map(v => ({value: v, label: t(`providers.${v}`)}))}/>
-        <TextField name="spaceName" label={t('spaceName')} hint={t('spaceNameHint')} placeholder="spaces/AAAA…" maxLength={120}/>
+        <TextField name="spaceName" label={t('spaceName')} placeholder="spaces/AAAA…" maxLength={120}/>
         <TextField name="membershipGroup" label={t('membershipGroup')} type="email" maxLength={200}/>
         <TextField name="driveFolderUrl" label={t('driveFolder')} type="url" maxLength={500} placeholder="https://"/>
     </ActionForm>;
@@ -74,7 +74,7 @@ export function BindingRow({binding, importEnabled}: { binding: ChatBinding; imp
                 <summary>{t('reconnect')}</summary>
                 <ActionForm action={reconnectBindingAction.bind(null, binding.id)} submitLabel={t('reconnect')}
                             successMessage={t('reconnected')} ariaLabel={t('reconnect')}>
-                    <TextField name="spaceName" label={t('spaceName')} hint={t('spaceNameHint')} required
+                    <TextField name="spaceName" label={t('spaceName')} required
                                placeholder="spaces/AAAA…" maxLength={120}/>
                 </ActionForm>
             </details>

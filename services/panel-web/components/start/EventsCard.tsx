@@ -28,7 +28,6 @@ function When({event}: { event: CalendarEvent }) {
 
     if (event.startDate) {
         const start = new Date(`${event.startDate}T00:00:00Z`);
-        // the end date of an all-day event is exclusive
         const last = event.endDate ? new Date(new Date(`${event.endDate}T00:00:00Z`).getTime() - 86_400_000) : start;
         const options = {dateStyle: 'medium', timeZone: 'UTC'} as const;
         return <time dateTime={event.startDate}>

@@ -46,7 +46,7 @@ export default function ChangeRequestList({requests}: { requests: ChangeRequest[
     const tf = useTranslations('fields');
     const tc = useTranslations('common');
 
-    return <Card id="my-change-requests" title={t('requestsTitle')} hint={t('requestsHint')}>
+    return <Card id="my-change-requests" title={t('requestsTitle')}>
         {requests.length === 0
             ? <EmptyState icon={<ClipboardTextIcon aria-hidden/>} title={t('requestsEmpty')}/>
             : <TableWrap>

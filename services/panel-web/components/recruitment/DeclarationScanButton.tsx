@@ -57,14 +57,6 @@ function FileField({name, label, hint}: { name: string; label: string; hint: str
     </div>;
 }
 
-/**
- * "Upload the declaration scan" for a case awaiting the declaration (paper fallback). The
- * declaration data on the paper (formal names, PESEL, consents) goes along with the file when the
- * case has none yet; when the candidate already filled the e-form only the file is uploaded and
- * data changes go through the reasoned correction. The upload is a multipart POST to the BFF
- * route (a server action would cap the body at 1 MiB); the API enforces permission and rules.
- * Rendered only for RECRUITMENT_MANAGE in the case district — the page hides it otherwise.
- */
 export default function DeclarationScanButton({caseId, formalIdentifierPresent}: {
     caseId: number;
     formalIdentifierPresent: boolean;
@@ -114,7 +106,6 @@ export default function DeclarationScanButton({caseId, formalIdentifierPresent}:
                 return {ok: false, error: json.error};
             }
         } catch {
-            // fall through to the generic failure
         }
         return failure(response.status, `HTTP_${response.status}`);
     };

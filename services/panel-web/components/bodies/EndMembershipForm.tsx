@@ -49,7 +49,7 @@ export default function EndMembershipForm({bodyId, membershipId, memberName, mem
                                                                 memberTypeId={memberTypeId}
                                                                 memberName={memberName}
                                                                 mode="revoke"/>}
-            <TextField name="endDate" label={t('endDate')} type="date" hint={t('endDateHint')}/>
+            <TextField name="endDate" label={t('endDate')} type="date"/>
             <TextField name="decisionReference"
                        label={t('endReference')}
                        maxLength={200}

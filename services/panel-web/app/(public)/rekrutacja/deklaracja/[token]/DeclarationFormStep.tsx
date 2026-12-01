@@ -49,12 +49,6 @@ const EMPTY_VALUES: Record<TextFieldName, string> = {
     email: "",
 };
 
-/**
- * Step 2: the declaration itself, laid out like the paper form (sections A and B.7).
- * Client-side gate: required names, the PESEL checksum and the two required confirmations
- * must pass before the server action is called; panel-api (M4a) re-validates and owns
- * the domain rules (admission age, ban list, consent consistency).
- */
 export default function DeclarationFormStep({token, onSubmitted, onFatal}: {
     token: string;
     onSubmitted: () => void;
@@ -126,8 +120,6 @@ export default function DeclarationFormStep({token, onSubmitted, onFatal}: {
                 const trimmed = value.trim();
                 return trimmed.length > 0 ? trimmed : undefined;
             };
-            // Wire keys are the contract's canonical names (panel-api DeclarationFormRequest);
-            // the birth-date confirmation stays a local UX gate and is never sent.
             const result = await submitDeclarationFormAction(token, {
                 formalFirstName: values.formalFirstName.trim(),
                 formalLastName: values.formalLastName.trim(),
@@ -177,7 +169,6 @@ export default function DeclarationFormStep({token, onSubmitted, onFatal}: {
         });
     };
 
-    /** Server fields are canonical wire names; the form's local ids differ for two of them. */
     function localFieldOf(serverField: string): string {
         if (serverField === "personalId") {
             return "personalIdNumber";

@@ -55,14 +55,12 @@ export function GrantAdjustmentForm({memberId, currentMonth}: { memberId: number
         <input type="hidden" name="memberId" value={memberId}/>
         <SelectField name="kind" label={t('kind')} required defaultValue="EXEMPTION" onChange={setKind}
                      options={ADJUSTMENT_KINDS.map(v => ({value: v, label: t(`adjustmentKind.${v}`)}))}/>
-        <TextField name="from" label={t('fromMonth')} type="month" required defaultValue={currentMonth}
-                   hint={t('retroactiveHint')}/>
+        <TextField name="from" label={t('fromMonth')} type="month" required defaultValue={currentMonth}/>
         <TextField name="to" label={t('toMonth')} type="month" hint={t('toMonthHint')}/>
         {kind === 'DISCOUNT' && <TextField name="discountAmount" label={t('discountAmount')} required maxLength={12}/>}
         <SelectField name="reasonCategory" label={t('reasonCategoryLabel')} required emptyLabel={t('choose')}
                      options={ADJUSTMENT_REASONS.map(v => ({value: v, label: t(`reasonCategory.${v}`)}))}/>
-        <TextAreaField name="justification" label={t('justification')} required maxLength={2000}
-                       hint={t('confidentialHint')}/>
+        <TextAreaField name="justification" label={t('justification')} required maxLength={2000}/>
         <TextField name="resolutionReference" label={t('resolutionOptional')} maxLength={200}/>
     </ActionForm>;
 }
@@ -97,8 +95,7 @@ export function AssignTierForm({memberId, tiers, currentMonth}: {
         <input type="hidden" name="memberId" value={memberId}/>
         <SelectField name="tierId" label={t('tier')} required emptyLabel={t('choose')}
                      options={tiers.map(tier => ({value: String(tier.id), label: tier.name}))}/>
-        <TextField name="validFrom" label={t('validFrom')} type="month" required defaultValue={currentMonth}
-                   hint={t('validFromHint')}/>
+        <TextField name="validFrom" label={t('validFrom')} type="month" required defaultValue={currentMonth}/>
     </ActionForm>;
 }
 

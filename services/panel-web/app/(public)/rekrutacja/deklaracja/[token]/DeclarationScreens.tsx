@@ -20,15 +20,8 @@ import {useTranslations} from "next-intl";
 import {CheckCircleIcon, WarningCircleIcon} from "@phosphor-icons/react/ssr";
 import styles from "./DeclarationPage.module.scss";
 
-/**
- * Diagnostic failure kinds of the contract (404 / TOKEN_EXPIRED / 409 / transport). They stay a
- * server-side and BFF concept only — the presentation NEVER distinguishes them (anti-enumeration,
- * review F1/F8/H4): every dead link renders the same single screen. Kept as a type for prop
- * signatures of the step components that receive the mapped kind.
- */
 export type DeclarationStatusKind = "unavailable" | "expired" | "closed" | "error";
 
-/** THE terminal screen for every dead link — identical DOM and copy for any reason. */
 export function LinkUnavailableScreen() {
     const t = useTranslations("recruitmentDeclaration.status");
     return <section className={styles.card}>
@@ -43,7 +36,6 @@ export function LinkUnavailableScreen() {
     </section>;
 }
 
-/** SIGNED status: declaration complete. Deliberately generic — admission-clock details stay internal (ZO/ZK). */
 export function FinalScreen() {
     const t = useTranslations("recruitmentDeclaration.final");
     const tContact = useTranslations("recruitmentDeclaration.status");

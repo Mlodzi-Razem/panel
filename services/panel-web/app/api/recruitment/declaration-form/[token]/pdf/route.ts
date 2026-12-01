@@ -17,11 +17,6 @@
 
 import {streamDeclarationFormPdf} from "@/panel-api/recruitment/declarationForm";
 
-/**
- * Public BFF proxy: streams the declaration PDF out of the contract API (or the mock)
- * so the browser never needs the panel-api base URL. The token stays in the path and
- * is never logged. Cached never — the PDF contains personal data.
- */
 export async function GET(request: Request, context: {params: Promise<{token: string}>}): Promise<Response> {
     const {token} = await context.params;
     const upstream = await streamDeclarationFormPdf(token);

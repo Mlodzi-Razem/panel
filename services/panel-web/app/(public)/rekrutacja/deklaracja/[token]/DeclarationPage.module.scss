@@ -15,9 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* Anonymous candidate declaration form — the same brand as the login page (plum gradient band,
-   white logo), mobile-first: a single column of cards. Uses the shared design tokens. */
-
 .shell {
     display: flex;
     flex-direction: column;
@@ -397,22 +394,14 @@
     border: 0;
 }
 
-/* REVIEW A4/C1 (BLOCKER #4): tekst sukcesu w success-strong — wzorzec var(--token, fallback):
- * token wyląduje w theme przy merge gałęzi designu; fallback trzyma kontrast samodzielnie
- * (#14663A na tincie #E7F6ED = 6,29:1). Selectora nie kładziemy na .notice w Page.module.scss
- * (plik wspólny — patch J6). */
 .successText {
     color: var(--success-strong, #14663A);
 }
 
-/* NICE #14 (SPEC §2.5): identyfikatory w fontzie mono. */
 .monoInput {
     font-family: var(--font-mono, monospace);
 }
 
-/* C4/SHOULD #9: na ekranach dotykowych inputy ≥16px (anty-auto-zoom iOS).
- * Form.module.scss jest wspólny (nie ruszamy) — nadklasa w moim module, który jest
- * dodanym className na <form> tego widoku. */
 .formCard {
     align-self: stretch;
 }
@@ -425,7 +414,6 @@
     }
 }
 
-/* NICE #16: chip pliku — rozmiar + przycisk ghost „Usuń” (prototyp 4b). */
 .fileChipMeta {
     flex: none;
     color: var(--color-text-muted);

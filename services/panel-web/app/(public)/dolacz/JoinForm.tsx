@@ -26,7 +26,6 @@ import { renewIntakeFormTokenAction, submitIntakeAction } from "@/app/actions/in
 import styles from "./JoinForm.module.scss";
 
 const UNKNOWN_DISTRICT = "unknown";
-/** A renewed stamp is only accepted after a few seconds; sending sooner would be mistaken for a robot. */
 const RENEWAL_PAUSE_MS = 5000;
 const REQUIRED = ["firstName", "lastName", "email", "birthDate", "district"] as const;
 

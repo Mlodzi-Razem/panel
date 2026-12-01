@@ -27,21 +27,19 @@ import { Cardinality, KindSummary } from "@/panel-api/organs/types";
 
 type Level = 'GLOBAL' | 'LOCAL';
 
-function Choice({name, value, checked, onChange, title, description}: {
+function Choice({name, value, checked, onChange, title}: {
     name: string;
     value: string;
     checked: boolean;
     onChange: () => void;
     title: string;
-    description?: string;
 }) {
     return <label className={styles.choice}>
         <input type="radio" name={name} value={value} checked={checked} onChange={onChange}/>
-        <span>{title}{description && <small>{description}</small>}</span>
+        <span>{title}</span>
     </label>;
 }
 
-/** New organ kind in four plain steps: what it is called, how wide, how many, who sits in it. */
 export default function NewKindWizard({kinds}: { kinds: KindSummary[] }) {
     const t = useTranslations('organs');
     const [level, setLevel] = useState<Level>('GLOBAL');
@@ -57,16 +55,16 @@ export default function NewKindWizard({kinds}: { kinds: KindSummary[] }) {
         <ol className={styles.steps}>
             <li>
                 <h2 className={styles.stepTitle}>{t('wizard.stepName')}</h2>
-                <TextField name="name" label={t('wizard.name')} required maxLength={200} hint={t('wizard.nameHint')}/>
+                <TextField name="name" label={t('wizard.name')} required maxLength={200}/>
             </li>
             <li>
                 <h2 className={styles.stepTitle}>{t('wizard.stepLevel')}</h2>
                 <fieldset className={styles.choices}>
                     <legend className={styles.srOnly}>{t('wizard.stepLevel')}</legend>
                     <Choice name="scope" value="GLOBAL" checked={level === 'GLOBAL'} onChange={() => chooseLevel('GLOBAL')}
-                            title={t('wizard.levelNational')} description={t('wizard.levelNationalHint')}/>
+                            title={t('wizard.levelNational')}/>
                     <Choice name="scope" value="LOCAL" checked={level === 'LOCAL'} onChange={() => chooseLevel('LOCAL')}
-                            title={t('wizard.levelDistrict')} description={t('wizard.levelDistrictHint')}/>
+                            title={t('wizard.levelDistrict')}/>
                 </fieldset>
             </li>
             <li>
@@ -75,20 +73,19 @@ export default function NewKindWizard({kinds}: { kinds: KindSummary[] }) {
                     <legend className={styles.srOnly}>{t('wizard.stepCount')}</legend>
                     <Choice name="cardinality" value="MANY" checked={cardinality === 'MANY'}
                             onChange={() => setCardinality('MANY')}
-                            title={t('cardinalityLong.MANY')} description={t('wizard.manyHint')}/>
+                            title={t('cardinalityLong.MANY')}/>
                     <Choice name="cardinality" value={onlyOne} checked={cardinality === onlyOne}
                             onChange={() => setCardinality(onlyOne)}
-                            title={t(`cardinalityLong.${onlyOne}`)} description={t('wizard.oneHint')}/>
+                            title={t(`cardinalityLong.${onlyOne}`)}/>
                 </fieldset>
             </li>
             <li>
                 <h2 className={styles.stepTitle}>{t('wizard.stepFunctions')}</h2>
-                <TextAreaField name="functions" label={t('wizard.functions')} required maxLength={2000}
-                               hint={t('wizard.functionsHint')}/>
+                <TextAreaField name="functions" label={t('wizard.functions')} required maxLength={2000}/>
                 <SelectField name="copyPermissionsFromKindId"
                              label={t('wizard.copyFrom')}
                              emptyLabel={t('wizard.copyNone')}
-                             hint={level === 'GLOBAL' ? t('wizard.copyHintNational') : t('wizard.copyHint')}
+                             hint={level === 'GLOBAL' ? t('wizard.copyHintNational') : undefined}
                              options={kinds.filter(k => !k.archived).map(k => ({value: String(k.id), label: k.name}))}/>
             </li>
         </ol>

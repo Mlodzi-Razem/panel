@@ -159,7 +159,6 @@ export async function setFunctionArchivedAction(id: number, archived: boolean): 
     return {ok: true};
 }
 
-/** Preview (dryRun) or save of the edited cells; the server checks scopes against the catalogue again. */
 export async function saveMatrixAction(
     kindId: number,
     cells: unknown,

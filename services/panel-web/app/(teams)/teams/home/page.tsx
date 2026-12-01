@@ -52,20 +52,19 @@ export default async function TeamsHome() {
               </>}/>
 
         <CardGrid>
-            <ComingSoon title={t('voteTitle')}>{t('voteSoon')}</ComingSoon>
-            <ComingSoon title={t('feeTitle')}>{t('feeSoon')}</ComingSoon>
+            <ComingSoon title={t('voteTitle')}/>
+            <ComingSoon title={t('feeTitle')}/>
             <Card title={t('districtTitle')}>
                 <p>{district ?? t('noDistrict')}</p>
                 <Link href="/teams/district" className={styles.link}>{t('districtMore')}</Link>
             </Card>
             <Card title={t('dataTitle')}>
-                <p>{t('dataHint')}</p>
                 <LinkButton href="/teams/membership#own-formal">{t('dataChange')}</LinkButton>
             </Card>
         </CardGrid>
 
         <WideNarrowGrid>
-            <ComingSoon title={t('newsTitle')}>{t('newsSoon')}</ComingSoon>
+            <ComingSoon title={t('newsTitle')}/>
             <Card title={t('helpTitle')}>
                 <p>{t('helpBody')}</p>
                 <a href={`mailto:${SECURITY_MAILBOX}`} className={styles.reportButton}>

@@ -19,11 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.profilecard;
 
 import org.jspecify.annotations.Nullable;
 
-/**
- * What the directory should hold for a member, computed from the register. Held in memory for one operation.
- *
- * @param memberNumber the number with leading zeros, the only identifier that reaches a log
- */
 record ProfileTarget(
     long memberId,
     @Nullable String memberNumber,

@@ -66,7 +66,7 @@ export default async function OrganKindsPage() {
     const result = await listKinds();
     const actions = <LinkButton href="/ustawienia/organy/nowy" primary>{t('newKind')}</LinkButton>;
     if (!result.ok) {
-        return <Page title={t('title')} subtitle={t('subtitle')}><ApiErrorNotice error={result.error}/></Page>;
+        return <Page title={t('title')}><ApiErrorNotice error={result.error}/></Page>;
     }
 
     const labels: Labels = {
@@ -81,11 +81,11 @@ export default async function OrganKindsPage() {
     const district = active.filter(k => k.scope === 'LOCAL');
     const archived = result.data.filter(k => k.archived);
 
-    return <Page title={t('title')} subtitle={t('subtitle')} actions={actions}>
-        <Card title={t('nationalKinds')} hint={t('nationalKindsHint')}>
+    return <Page title={t('title')} actions={actions}>
+        <Card title={t('nationalKinds')}>
             <div className={styles.kindGrid}>{national.map(k => <KindCard key={k.id} kind={k} labels={labels}/>)}</div>
         </Card>
-        <Card title={t('districtKinds')} hint={t('districtKindsHint')}>
+        <Card title={t('districtKinds')}>
             <div className={styles.kindGrid}>{district.map(k => <KindCard key={k.id} kind={k} labels={labels}/>)}</div>
         </Card>
         {archived.length > 0 && <Card title={t('archivedKinds')}>

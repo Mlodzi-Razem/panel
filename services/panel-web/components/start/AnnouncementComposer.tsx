@@ -37,7 +37,7 @@ export default function AnnouncementComposer({bodies}: { bodies: { id: number; n
             <TextField name="title" label={t('fieldTitle')} required maxLength={120}/>
             <TextAreaField name="content" label={t('fieldContent')} maxLength={2000}/>
             <TextField name="linkUrl" label={t('fieldLink')} type="url" maxLength={500} placeholder="https://"/>
-            <TextField name="urgentUntil" label={t('fieldUrgentUntil')} type="date" hint={t('fieldUrgentHint')}/>
+            <TextField name="urgentUntil" label={t('fieldUrgentUntil')} type="date"/>
         </ActionForm>
     </details>;
 }

@@ -20,11 +20,6 @@
 import React, { useId } from "react";
 import styles from "./Cockpit.module.scss";
 
-/**
- * Charts drawn as plain SVG. Every chart names itself with <title> and <desc> (read by screen readers) and the tile
- * offers the same numbers as a table. Colours come from CSS variables so light and dark themes both stay legible.
- */
-
 const WIDTH = 640;
 const HEIGHT = 260;
 const MARGIN = {top: 14, right: 14, bottom: 30, left: 62};
@@ -169,7 +164,6 @@ function truncate(text: string, max: number): string {
     return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** Horizontal bars with the label on the left and the value after the bar. */
 export function HBarChart({title, description, items}: { title: string; description: string; items: HBarItem[] }) {
     const id = useId();
     const height = Math.max(items.length, 1) * ROW_HEIGHT + 8;

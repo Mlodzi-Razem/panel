@@ -46,7 +46,7 @@ export default async function SuspensionsPage({searchParams}: { searchParams: Se
     const params = await searchParams;
 
     if (!hasPermission(me, PERMISSIONS.suspensionsRead)) {
-        return <Page title={t('listTitle')} subtitle={t('hint')}>
+        return <Page title={t('listTitle')}>
             <Notice tone="info">{t('noAccess')}</Notice>
         </Page>;
     }
@@ -68,7 +68,7 @@ export default async function SuspensionsPage({searchParams}: { searchParams: Se
         return `/suspensions?${query.toString()}`;
     };
 
-    return <Page title={t('listTitle')} subtitle={t('hint')}>
+    return <Page title={t('listTitle')}>
         <Toolbar>
             <UrlFilterSelect param="state"
                              label={t('listFilterState')}
@@ -123,7 +123,7 @@ export default async function SuspensionsPage({searchParams}: { searchParams: Se
             </>
             : <ApiErrorNotice error={result.error}/>}
 
-        {candidates?.ok && <Card id="suspension-candidates" title={t('candidatesTitle')} hint={t('candidatesHint')}>
+        {candidates?.ok && <Card id="suspension-candidates" title={t('candidatesTitle')}>
             {candidates.data.length === 0
                 ? <Muted>{t('candidatesEmpty')}</Muted>
                 : <TableWrap>
@@ -150,6 +150,5 @@ export default async function SuspensionsPage({searchParams}: { searchParams: Se
                 </TableWrap>}
         </Card>}
         {candidates && !candidates.ok && <ApiErrorNotice error={candidates.error}/>}
-        <Notice tone="info">{t('candidatesNote')}</Notice>
     </Page>;
 }

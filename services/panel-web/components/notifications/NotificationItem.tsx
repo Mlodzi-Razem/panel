@@ -25,7 +25,6 @@ import styles from "./Notifications.module.scss";
 
 const formatter = new Intl.DateTimeFormat('pl-PL', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw'});
 
-/** A notification is a title and a link; opening it marks it read (the target page checks permissions itself). */
 export default function NotificationItem({notification}: { notification: AppNotification }) {
     const open = () => {
         if (!notification.read) {

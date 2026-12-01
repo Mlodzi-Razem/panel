@@ -30,7 +30,6 @@ import { ApiError } from "@/panel-api/members/types";
 
 type Split = { member: PickedMember; amount: string };
 
-/** Matches one transfer to one or more members; the API checks that the parts add up. */
 export function AssignTransferForm({transactionId, amount, hasIban}: {
     transactionId: number;
     amount: string;

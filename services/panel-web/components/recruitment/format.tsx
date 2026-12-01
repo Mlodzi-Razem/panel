@@ -19,7 +19,6 @@ import React from "react";
 import { useFormatter } from "next-intl";
 import { Tone } from "@/components/page/Page";
 
-/** Name fields of a case summary or detail; the display fields are absent on responses without them. */
 export type CandidateNameFields = {
     candidateFirstName?: string | null;
     candidateLastName?: string | null;
@@ -32,10 +31,6 @@ const nonEmpty = (v: string | null | undefined): v is string => typeof v === "st
 
 const normalizeName = (v: string) => v.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
 
-/**
- * The name the Panel uses (declared preferred, else the case name, else formal). Falls back to the intake
- * fields when the response carries no display source. M2 requires first and last together.
- */
 export function candidateName(item: CandidateNameFields): string {
     const parts = item.candidateNameSource == null
         ? [item.candidateFirstName, item.candidateLastName]
@@ -44,10 +39,6 @@ export function candidateName(item: CandidateNameFields): string {
     return parts.filter(nonEmpty).join(" ");
 }
 
-/**
- * The intake name, shown as a muted second line in the list when the displayed name is a declared preferred
- * name that differs from it (PN-3). Null in every other case.
- */
 export function intakeNameIfDiffers(item: CandidateNameFields): string | null {
     if (item.candidateNameSource !== "DECLARATION_PREFERRED") {
         return null;
@@ -78,11 +69,6 @@ export function FormattedCaseDate({value}: { value: string | null | undefined })
     </time>;
 }
 
-/**
- * Colour = phase (STATES 1), the exact status stays in the badge text. Four semantic groups
- * instead of eleven shades: I Kontakt=info, II Okres wstępny=warning, III Decyzyjne=brand,
- * IV Terminalne: ACCEPTED=success, REJECTED=danger.
- */
 export function caseStatusTone(status: string): Tone {
     switch (status) {
         case "NEW":
@@ -106,7 +92,6 @@ export function caseStatusTone(status: string): Tone {
     }
 }
 
-/** Whole days since the case was opened — a proxy for the statutory clocks the API does not expose yet. */
 export function caseAgeDays(createdAt: string): number {
     const opened = new Date(createdAt).getTime();
     if (Number.isNaN(opened)) {

@@ -39,7 +39,7 @@ export default async function TiersPage() {
     const rates = tiers.ok ? await Promise.all(tiers.data.map(tier => listRates(tier.id))) : [];
     const currentMonth = new Date().toISOString().slice(0, 7);
 
-    return <Page title={t('title')} subtitle={t('tiersSubtitle')}>
+    return <Page title={t('title')}>
         <FeeTabs me={me} active="tiers"/>
         {manager && <Notice tone="warning">{t('rateEffect')}</Notice>}
         {!tiers.ok ? <ApiErrorNotice error={tiers.error}/> : <>

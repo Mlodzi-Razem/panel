@@ -50,8 +50,6 @@ $mobile: 767px;
     white-space: nowrap;
 }
 
-/* ---------- Pasek górny ---------- */
-
 .topbar {
     position: sticky;
     top: 0;
@@ -275,8 +273,6 @@ $mobile: 767px;
     }
 }
 
-/* ---------- Menu boczne ---------- */
-
 .sidebar {
     flex: 0 0 auto;
     width: var(--size-sidebar-width);
@@ -473,8 +469,6 @@ $mobile: 767px;
     }
 }
 
-/* ---------- Dolna nawigacja (telefon) ---------- */
-
 .bottomNav {
     display: none;
 
@@ -532,7 +526,6 @@ $mobile: 767px;
     }
 }
 
-/* C9: skupowalny skip-link — ukryty do momentu fokusu klawiatury, potem pełny kontrast. */
 .skipLink {
     position: absolute;
     inset-inline-start: 0;

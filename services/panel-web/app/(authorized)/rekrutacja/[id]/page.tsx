@@ -50,7 +50,6 @@ import { PERMISSIONS } from "@/panel-api/members/types";
 
 const nonBlank = (v: string | null | undefined): v is string => typeof v === "string" && v.trim() !== "";
 
-/** The statuses whose edges belong to the M3 engine — decision input appears from here on. */
 const POST_DECLARATION_STATUSES = [
     'DECLARATION_RECEIVED', 'PROBATION', 'PROBATION_EXTENDED', 'ZO_RECOMMENDED', 'ZK_VOTING', 'ACCEPTED', 'REJECTED',
 ];
@@ -74,7 +73,6 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
     }
 
     const candidateCase = detail.data;
-    // the API omits null fields (NON_NULL), so an open case has no closedAt at all
     const open = candidateCase.closedAt == null;
     const postDeclaration = POST_DECLARATION_STATUSES.includes(candidateCase.status);
     const transitionsResult = await getCaseTransitions(caseId);
@@ -85,8 +83,6 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
             && d.permissions.includes(PERMISSIONS.recruitmentManage));
     const canApprove = open && me.permissions.global.includes(PERMISSIONS.recruitmentApprove);
 
-    // The deciding bodies the decision forms offer: the ZO of the case district (assessment,
-    // resolution) and the ZK (national approvals); any other body would fail the engine checks.
     let districtBoard: DecidingBodyOption | null = null;
     let nationalBoard: DecidingBodyOption | null = null;
     if (bodiesResult.ok) {
@@ -96,7 +92,6 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
         nationalBoard = bodiesResult.data.find(body => body.kind === "NATIONAL_BOARD") ?? null;
     }
 
-    // the latest refused declaration, if any: the board sees why the candidate could not file it
     const lastBlock = [...candidateCase.events].reverse().find(event => event.eventType === "DECLARATION_BLOCKED");
     const blockPayload = (lastBlock?.payload && typeof lastBlock.payload === "object"
         ? lastBlock.payload : {}) as Record<string, unknown>;
@@ -173,12 +168,11 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
             </DescriptionList>
         </Card>
 
-        {postDeclaration && candidateCase.declarationReceivedOn && <Card title={t("clocksCard")}
-                                                                          hint={t("clocksCardHint")}>
+        {postDeclaration && candidateCase.declarationReceivedOn && <Card title={t("clocksCard")}>
             <CaseClocks candidateCase={candidateCase}/>
         </Card>}
 
-        <Card title={t("transitionsCard")} hint={t("transitionsHint")}>
+        <Card title={t("transitionsCard")}>
             <CaseStageTrack stages={stages}>
                 {transitionsResult.ok && bodiesResult.ok && districtBoard
                     ? <CaseTransitions caseId={caseId} transitions={transitionsResult.data.transitions}
@@ -206,7 +200,7 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
             </div>}
         </Card>
 
-        <Card title={t("stageNamesCard")} hint={t("stageNamesHint")}>
+        <Card title={t("stageNamesCard")}>
             <DescriptionList>
                 <div><dt>{t("stageCase")}</dt><dd>{intakeName || "—"}</dd></div>
                 <div>
@@ -231,7 +225,7 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
             </DescriptionList>
         </Card>
 
-        {candidateCase.formalIdentifierPresent && <Card title={t("formalDataCard")} hint={t("formalDataHint")}>
+        {candidateCase.formalIdentifierPresent && <Card title={t("formalDataCard")}>
             <DescriptionList>
                 <div><dt>{t("correction.formalFirstName")}</dt><dd>{candidateCase.candidateFormalFirstName ?? "—"}</dd></div>
                 <div><dt>{t("correction.formalLastName")}</dt><dd>{candidateCase.candidateFormalLastName ?? "—"}</dd></div>
@@ -252,7 +246,7 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
         </Card>}
 
         {postDeclaration && candidateCase.status !== "REJECTED" && candidateCase.status !== "ACCEPTED"
-            && <Card title={t("decisionsCard")} hint={t("decisionsCardHint")}>
+            && <Card title={t("decisionsCard")}>
                 <CaseDecisions caseId={caseId}
                                decisions={candidateCase.decisions}
                                status={candidateCase.status}
@@ -260,7 +254,7 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
                                canApprove={canApprove}/>
             </Card>}
 
-        {canManage && open && <Card title={t("editCard")} hint={t("editHint")}>
+        {canManage && open && <Card title={t("editCard")}>
             <ActionForm action={updateRecruitmentCaseAction.bind(null, caseId)}
                         submitLabel={t("save")}
                         successMessage={t("saved")}>
@@ -292,7 +286,7 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
             </ActionForm>
         </Card>}
 
-        {canManage && <Card title={t("noteCard")} hint={t("noteHint")}>
+        {canManage && <Card title={t("noteCard")}>
             <ActionForm action={addCaseNoteAction.bind(null, caseId)}
                         submitLabel={t("addNote")}
                         successMessage={t("noteAdded")}>
@@ -300,11 +294,8 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
             </ActionForm>
         </Card>}
 
-        <Card title={t("timelineCard")} hint={t("timelineHint")}>
+        <Card title={t("timelineCard")}>
             <CaseTimeline events={candidateCase.events} rejectionNote={candidateCase.rejectionNote ?? null}/>
-            <Notice tone="info">
-                <p>{t("clocksHint")}</p>
-            </Notice>
         </Card>
     </Page>;
 }

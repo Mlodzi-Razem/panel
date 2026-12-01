@@ -31,7 +31,6 @@ import { listDistricts } from "@/panel-api/members/members";
 import { requireMe } from "@/panel-api/members/requireMe";
 import { PERMISSIONS } from "@/panel-api/members/types";
 
-/** All overdue members, or only those past the 3 months after which Panel grants no electoral rights. */
 const THRESHOLDS = [0, 3] as const;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -69,7 +68,7 @@ export default async function FinancePage({searchParams}: { searchParams: Search
         return qs ? `/fees/finance?${qs}` : '/fees/finance';
     };
 
-    return <Page title={t('title')} subtitle={t('financeSubtitle')}>
+    return <Page title={t('title')}>
         <FeeTabs me={me} active="finance"/>
         <Toolbar>
             <UrlFilterSelect param="district" label={t('district')} allLabel={t('allDistricts')}
@@ -78,7 +77,7 @@ export default async function FinancePage({searchParams}: { searchParams: Search
         {me.canSeeMembers && <Card title={t('openCard')} id="member-search">
             <MemberPicker label={t('findMember')} hrefBase="/fees/members"/>
         </Card>}
-        <Card title={t('arrears')} hint={t('arrearsHint')} id="arrears">
+        <Card title={t('arrears')} id="arrears">
             <Tabs label={t('arrearsFilter')}
                   items={THRESHOLDS.map(v => ({
                       href: hrefWith(v), label: t(`thresholds.t${v}`), active: v === over,

@@ -84,7 +84,6 @@ function Todo({ownPending, pending, canDecide}: {
             <ClipboardTextIcon aria-hidden/>
             <span>
                 <strong>{t('ownPending')}</strong>
-                <small>{t('ownPendingHint')}</small>
             </span>
         </Link>}
         {canDecide && preview.length > 0 && <>
@@ -139,7 +138,7 @@ export default async function Dashboard() {
     const showMembers = membersResult?.ok;
 
     return <Page title={t('title')}
-                 subtitle={firstName ? t('greeting', {name: firstName}) : t('subtitle')}>
+                 subtitle={firstName ? t('greeting', {name: firstName}) : undefined}>
         <Stats>
             {showPending && <StatCard label={t('statPending')}
                                       value={pending.length}

@@ -23,7 +23,7 @@ import { addFunctionAction, renameFunctionAction, setFunctionArchivedAction } fr
 import ActionButton from "@/components/form/ActionButton";
 import ActionForm from "@/components/form/ActionForm";
 import { TextField } from "@/components/form/Fields";
-import { Badge, Notice } from "@/components/page/Page";
+import { Badge } from "@/components/page/Page";
 import styles from "@/components/organs/Organs.module.scss";
 import { KindSummary } from "@/panel-api/organs/types";
 import type { FunctionView } from "@/panel-api/organs/types";
@@ -60,7 +60,6 @@ export default function FunctionsPanel({kind, functions}: { kind: KindSummary; f
     const t = useTranslations('organs');
 
     return <div className={styles.stack}>
-        {kind.statutory && <Notice tone="info">{t('functions.statutoryNotice')}</Notice>}
         <ul className={styles.functionList}>
             {functions.map(f => <FunctionRow key={f.id} f={f} statutory={kind.statutory}/>)}
         </ul>

@@ -22,11 +22,6 @@ import { FormattedCaseDate, caseStatusTone } from "@/components/recruitment/form
 import styles from "@/components/recruitment/recruitment.module.scss";
 import { Stage } from "@/components/recruitment/stages";
 
-/**
- * The case stages as a track: horizontal on wide screens, vertical below 768 px. Past stages carry their date,
- * the current one is marked with aria-current="step" and owns the actions (children), which the page fills from
- * the server's transitions. Purely presentational: no state machine lives here.
- */
 export default function CaseStageTrack({stages, children}: {
     stages: Stage[];
     children?: React.ReactNode;

@@ -47,7 +47,7 @@ export default async function EndingThisYearPage({searchParams}: { searchParams:
     const year = years.find(y => String(y) === yearRaw) ?? thisYear;
     const result = await membersEndingThisYear(year);
 
-    return <Page title={t('endingTitle')} subtitle={t('endingHint')} backHref="/members" backLabel={t('title')}>
+    return <Page title={t('endingTitle')} backHref="/members" backLabel={t('title')}>
         <Notice tone="info">{te('notice')}</Notice>
         <Toolbar end={result.ok && <ResultCount>{te('resultCount', {count: result.data.length})}</ResultCount>}>
             <UrlFilterSelect param="year"

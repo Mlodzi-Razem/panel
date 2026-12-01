@@ -26,10 +26,8 @@ import {Notice} from "@/components/page/Page";
 import {DeclarationStatusKind} from "./DeclarationScreens";
 import styles from "./DeclarationPage.module.scss";
 
-/** Signed-PDF ceiling of this proxy (10 MiB); the mObywatel/eDO outputs are ~5 MiB. */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-/** „1,2 MB" / „345 kB" per locale — used in the file chip (prototype 4b). */
 function formatFileSize(locale: string, bytes: number): string {
     const megabyte = 1024 * 1024;
     if (bytes >= megabyte) {
@@ -38,13 +36,6 @@ function formatFileSize(locale: string, bytes: number): string {
     return new Intl.NumberFormat(locale, {style: "unit", unit: "kilobyte", maximumFractionDigits: 0}).format(bytes / 1024);
 }
 
-/**
- * Step 3: render the filled declaration PDF (through the public proxy route), instruct the candidate
- * to sign it with a qualified signature (mObywatel / eDO) OUTSIDE the panel, and upload the signed
- * file. On server-side signature validation failure (SIGNATURE_INVALID) the candidate may retry;
- * on success the wizard lets the server take over: router.refresh() re-fetches the case and the
- * page swaps to the final "Deklaracja złożona" screen rendered from the SIGNED status.
- */
 export default function DeclarationUploadStep({token, onFatal}: {
     token: string;
     onFatal: (kind: DeclarationStatusKind) => void;

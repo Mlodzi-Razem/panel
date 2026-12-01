@@ -25,10 +25,6 @@ import Dialog from "@/components/dialog/Dialog";
 import formStyles from "@/components/form/Form.module.scss";
 import { ActionResult } from "@/panel-api/members/types";
 
-/**
- * Removing one's own function takes two separate confirmations. The API decides whose function it is: the first
- * request goes without any, and only its SELF_REMOVAL_CONFIRMATION_REQUIRED answer opens the two dialogs.
- */
 export function useSelfRemoval() {
     const t = useTranslations('bodies');
     const tc = useTranslations('common');
@@ -55,7 +51,6 @@ export function useSelfRemoval() {
             : {ok: false, error: {status: 0, code: CANCELLED, message: ''}};
     }
 
-    // the buttons swap places between the steps, so a double click cannot give both confirmations
     const dialog = <Dialog open={step !== 0}
                            title={step === 2 ? t('selfRemovalFinalTitle') : t('selfRemovalTitle')}
                            onClose={() => finish(false)}>

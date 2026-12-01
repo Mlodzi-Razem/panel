@@ -38,7 +38,7 @@ export default async function ChangeRequestsPage() {
     const result = await listPendingChangeRequests();
 
     return <Page title={t('title')}
-                 subtitle={t('hint')}
+                
                  backHref="/members"
                  backLabel={tm('title')}
                  actions={result.ok && <ResultCount>{t('resultCount', {count: result.data.length})}</ResultCount>}>

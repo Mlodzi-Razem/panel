@@ -28,7 +28,6 @@ import type { Catalog, ParamSpec, Tile, WidgetSpec } from "@/panel-api/finance/t
 
 export type DistrictOption = { id: number; name: string };
 
-/** Which optional parameters make sense for the chosen widget and its main choice. */
 function relevant(spec: WidgetSpec, param: ParamSpec, values: Record<string, string>): boolean {
     if (spec.type === 'stat' && param.name === 'districtId') {
         return values.metric === 'COLLECTION_RATE' || values.metric === 'ARREARS_AMOUNT';
@@ -101,7 +100,6 @@ export default function AddTileDialog({open, onClose, catalog, districts, onAdd}
                         {label(`widgetNames.${w.type}`, w.type)}
                     </option>)}
                 </select>
-                <span className={formStyles.hint}>{label(`widgetHints.${spec.type}`, '')}</span>
             </div>
             <div className={formStyles.field}>
                 <label className={formStyles.label} htmlFor={`${id}-title`}>{t('tileTitle')}</label>

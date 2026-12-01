@@ -40,7 +40,7 @@ export default async function ImportPage({searchParams}: { searchParams: SearchP
     const page = Math.max(0, Number.parseInt(String((await searchParams)['page'] ?? '0'), 10) || 0);
     const imports = await listStatementImports(page);
 
-    return <Page title={t('title')} subtitle={t('importSubtitle')}>
+    return <Page title={t('title')}>
         <FeeTabs me={me} active="import"/>
         <Card title={t('newImport')} id="new-import">
             <StatementImportForm/>

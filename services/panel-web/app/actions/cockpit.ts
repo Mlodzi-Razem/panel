@@ -29,8 +29,6 @@ import {
 import { Dashboard, tileSchema, WidgetData } from "@/panel-api/finance/types";
 import { ActionResult } from "@/panel-api/members/types";
 
-// Permissions, the widget catalog and every rule are enforced by the API; these actions only shape the requests.
-
 const nameSchema = z.string().trim().min(1).max(80);
 const layoutSchema = z.array(tileSchema).max(60);
 const paramsSchema = z.record(z.string().max(40), z.string().max(200));

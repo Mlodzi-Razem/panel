@@ -24,8 +24,6 @@ import { feeWrite, uploadStatement } from "@/panel-api/fees/fees";
 import { StatementReport } from "@/panel-api/fees/types";
 import { ActionResult, ApiResult } from "@/panel-api/members/types";
 
-// Permissions and rules are enforced by the API; these actions only shape the requests.
-
 function refresh() {
     revalidatePath('/fees', 'layout');
     revalidatePath('/members', 'layout');
@@ -45,7 +43,6 @@ async function write(path: string, body: object, method: 'POST' | 'PATCH' = 'POS
     return {ok: true};
 }
 
-/** People type 12,50 as often as 12.50. */
 function amount(formData: FormData, name: string): string | undefined {
     return optionalText(formData, name)?.replace(',', '.');
 }

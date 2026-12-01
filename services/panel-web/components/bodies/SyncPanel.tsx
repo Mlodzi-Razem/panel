@@ -37,7 +37,6 @@ const TONES: Record<string, Tone> = {
     NO_GROUPS: 'muted',
 };
 
-/** The synchronisation of the organ with Google: state, the way it works now and the differences, in words. */
 export default function SyncPanel({bodyId, initial}: { bodyId: number; initial: SyncResponse }) {
     const t = useTranslations('bodyComposition.sync');
     const [current, setCurrent] = useState(initial);

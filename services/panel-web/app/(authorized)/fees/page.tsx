@@ -33,7 +33,7 @@ export default async function FeesPage() {
     const t = await getTranslations('fees');
     const result = await getMyFees();
 
-    return <Page title={t('title')} subtitle={t('subtitle')}>
+    return <Page title={t('title')}>
         <FeeTabs me={me} active="mine"/>
         {!result.ok ? <ApiErrorNotice error={result.error}/> : <>
             {result.data.arrears.suspendsElectoralRights && <Notice tone="danger">{t('rightsSuspended')}</Notice>}

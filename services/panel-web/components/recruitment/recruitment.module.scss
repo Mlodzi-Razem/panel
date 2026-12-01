@@ -69,7 +69,6 @@
     color: var(--color-text-muted);
 }
 
-/* STATES 4.3: the irreversible-step warning shown inside the REJECTED (and any terminal) form. */
 .terminalWarning {
     margin: 0;
     font-size: 0.875rem;
@@ -93,7 +92,6 @@
     gap: var(--space-3);
 }
 
-/* M3b: the collegial decisions block and the declaration-link dialog. */
 .decisions {
     display: flex;
     flex-direction: column;
@@ -129,7 +127,6 @@
     gap: var(--space-3);
 }
 
-/* REK: the stage track (horizontal wide, vertical below 768 px) and its actions. */
 .stageTrackWrap {
     display: flex;
     flex-direction: column;

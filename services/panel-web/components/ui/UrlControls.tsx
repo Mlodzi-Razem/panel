@@ -90,7 +90,6 @@ export type UrlFilterSelectProps = {
     allLabel?: string;
     icon?: React.ReactNode;
     options: { value: string; label: string }[];
-    /** Optional phase groups (E3): rendered as <optgroup>s before the flat options. */
     groups?: { label: string; options: { value: string; label: string }[] }[];
     defaultValue?: string;
     resetParams?: readonly string[];

@@ -22,11 +22,6 @@ import { NavGroup } from "@/components/shell/nav";
 
 export type PanelAppRootProps = React.PropsWithChildren<{ user: SidebarUser; groups: NavGroup[] }>;
 
-/**
- * The application shell (top bar, menu, bottom navigation — see AppShell). Only the content area is wrapped in
- * <ViewTransition>: navigation cross-fades and slides the page, while the bar and the menu stay still.
- * The "page-fade" class is styled in app/theme/theme.scss; browsers without View Transitions navigate as usual.
- */
 export default function PanelAppRoot({user, groups, children}: PanelAppRootProps) {
     return <AppShell user={user} groups={groups}>
         <ViewTransition default="page-fade">

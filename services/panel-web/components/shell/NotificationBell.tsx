@@ -26,7 +26,6 @@ import styles from "./Shell.module.scss";
 
 const POLL_MS = 60_000;
 
-/** The bell: the number of unread notifications, refreshed every 60 s while the tab is visible. */
 export default function NotificationBell({pending}: { pending: number }) {
     const t = useTranslations('menu');
     const [unread, setUnread] = useState(0);

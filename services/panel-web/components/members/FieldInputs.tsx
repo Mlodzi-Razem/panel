@@ -61,14 +61,12 @@ function Input({def, values, requireMandatory}: {
                               type={def.name.toLowerCase().includes('email') ? 'email'
                                   : def.name === 'phoneNumbers' ? 'tel' : 'text'}/>;
         case 'status': {
-            // REMOVED is reached only by a removal act; it is offered only when the member already has it
             const current = asString(values[def.name]);
             return <SelectField name={def.name}
                                 label={label}
                                 defaultValue={current || (requireMandatory ? 'ACTIVE' : '')}
                                 emptyLabel={requireMandatory ? undefined : tMembers('notSet')}
                                 options={MEMBER_STATUSES
-                                    // G-10: "suspended" is recorded in the suspensions register, not as a status
                                     .filter(v => v !== 'SUSPENDED' || current === 'SUSPENDED')
                                     .filter(v => v !== 'REMOVED' || current === 'REMOVED')
                                     .map(v => ({value: v, label: tEnums(`memberStatus.${v}`)}))}/>;

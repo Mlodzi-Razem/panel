@@ -49,7 +49,6 @@ type Input = {
     decisionSignature: string;
 };
 
-/** Records a suspension: a dry run first, then the entry; warnings need an explicit confirmation (art. 10). */
 export default function SuspendMemberForm({memberId, options}: { memberId: number; options: SuspensionOptions }) {
     const t = useTranslations('suspensions');
     const tEnums = useTranslations('enums');
@@ -80,7 +79,6 @@ export default function SuspendMemberForm({memberId, options}: { memberId: numbe
             ...(scopeValue === 'PARTIAL_OTHER' && description ? {scopeDescription: description} : {}),
             ...(start ? {start} : {}),
             ...(end ? {end} : {}),
-            // data uchwały (W4): a resolution exists for ARREARS and BY_ORGAN only
             ...(decisionDate && kindOf(formData) !== 'VOLUNTARY' ? {decisionDate} : {}),
         };
     };
@@ -176,10 +174,9 @@ export default function SuspendMemberForm({memberId, options}: { memberId: numbe
                          emptyLabel=""
                          hint={kind ? undefined : t('pickKindFirst')}/>
             {kind !== '' && kind !== 'VOLUNTARY' && <TextField name="decisionDate" label={t('fieldDecisionDate')}
-                                                              type="date" required hint={t('hintDecisionDate')}/>}
-            <TextField name="start" label={t('fieldStart')} type="date"
-                       hint={kind === 'VOLUNTARY' ? t('hintStartVoluntary') : t('hintStart')}/>
-            <TextField name="end" label={t('fieldEnd')} type="date" hint={t('hintEnd')}/>
+                                                              type="date" required/>}
+            <TextField name="start" label={t('fieldStart')} type="date"/>
+            <TextField name="end" label={t('fieldEnd')} type="date"/>
             <TextField name="decisionSignature" label={t('fieldSignature')} required maxLength={200}/>
             {error && <ErrorStatus error={error}/>}
             {message && <Notice tone="success">{message}</Notice>}

@@ -25,7 +25,6 @@ import formStyles from "@/components/form/Form.module.scss";
 
 export type PickedMember = { id: number; name: string; memberId?: string };
 
-/** Member search by name or number; with `hrefFor` the results are links, otherwise `onPick` gets the choice. */
 export default function MemberPicker({label, onPick, hrefBase}: {
     label: string;
     onPick?: (member: PickedMember) => void;
@@ -63,9 +62,7 @@ export default function MemberPicker({label, onPick, hrefBase}: {
                type="search"
                autoComplete="off"
                value={query}
-               onChange={e => setQuery(e.target.value)}
-               aria-describedby={`${id}-hint`}/>
-        <span className={formStyles.hint} id={`${id}-hint`}>{t('memberSearchHint')}</span>
+               onChange={e => setQuery(e.target.value)}/>
         {searching && results !== null && <ul>
             {results.length === 0 && <li>{t('noMemberResults')}</li>}
             {results.map(m => <li key={m.id}>

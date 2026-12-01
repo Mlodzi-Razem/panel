@@ -46,7 +46,7 @@ export default async function IntakeQueuePage({searchParams}: {
     const hrefFor = (target: string, page = 0) =>
         `/rekrutacja/zgloszenia?status=${target}${page > 0 ? `&page=${page}` : ""}`;
 
-    return <Page title={t("title")} subtitle={t("subtitle")}
+    return <Page title={t("title")}
                  backHref="/rekrutacja" backLabel={tRecruitment("title")}>
         <Tabs label={t("statusLabel")}
               items={INTAKE_STATUSES.map(s => ({
@@ -55,9 +55,7 @@ export default async function IntakeQueuePage({searchParams}: {
         {!result.ok
             ? <ApiErrorNotice error={result.error}/>
             : result.data.items.length === 0
-                ? <EmptyState icon={<TrayIcon aria-hidden/>} title={t("empty")}>
-                    <span>{t("emptyHint")}</span>
-                </EmptyState>
+                ? <EmptyState icon={<TrayIcon aria-hidden/>} title={t("empty")}/>
                 : <>
                     <TableWrap>
                         <thead>
@@ -70,7 +68,6 @@ export default async function IntakeQueuePage({searchParams}: {
                         </thead>
                         <tbody>
                             {result.data.items.map(item => <tr key={item.id}>
-                                {/* no personal data in the list: it lives in the detail view only */}
                                 <td><Link href={`/rekrutacja/zgloszenia/${item.id}`}>
                                     {t("submissionNumber", {id: String(item.id)})}
                                 </Link></td>

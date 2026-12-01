@@ -72,7 +72,7 @@ export default async function BodiesPage({searchParams}: { searchParams: SearchP
         : sorted(NATIONAL_ORDER, bodies.filter(b => b.kind !== 'DISTRICT' && (b.parentBodyId ?? null) === null));
     const details = await Promise.all(shown.map(b => getBody(b.id)));
 
-    return <Page title={t('title')} subtitle={t('subtitle')}>
+    return <Page title={t('title')}>
         <Toolbar end={selectedDistrict && me.canManageBodies
             ? <LinkButton href={`/bodies/${selectedDistrict.id}`}>{t('manageDistrict')}</LinkButton>
             : undefined}>
@@ -90,7 +90,7 @@ export default async function BodiesPage({searchParams}: { searchParams: SearchP
                 : <ApiErrorNotice key={shown[index]!.id} error={detail.error}/>)}
         </div>
 
-        {me.canManageBodies && <Card id="create-body" title={t('createTitle')} hint={t('createHint')}>
+        {me.canManageBodies && <Card id="create-body" title={t('createTitle')}>
             {templatesResult?.ok
                 ? <CreateBodyForm templates={templatesResult.data} bodies={bodies}/>
                 : templatesResult && <ApiErrorNotice error={templatesResult.error}/>}

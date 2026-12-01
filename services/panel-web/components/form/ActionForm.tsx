@@ -35,10 +35,8 @@ export function useFormState(): FormState {
     return useContext(FormStateContext);
 }
 
-/** Names the API reports that no input in any form stands for: they are never shown to people. */
 const TECHNICAL_FIELDS = new Set(['selfRemovalConfirmations', 'confirmedWarnings', 'kind', 'children', 'memberships']);
 
-/** The outcome of an action the person backed out of: nothing happened, so nothing is reported. */
 export const CANCELLED = 'CANCELLED';
 
 export function useErrorMessage() {

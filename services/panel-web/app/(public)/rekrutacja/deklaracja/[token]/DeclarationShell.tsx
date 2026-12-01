@@ -20,7 +20,6 @@ import React from "react";
 import mrLogo from "@/assets/mr-logo.svg";
 import styles from "./DeclarationPage.module.scss";
 
-/** Brand shell of the public candidate flow: slim plum band with the white MR logo above the card column. */
 export default function DeclarationShell({children}: React.PropsWithChildren<object>) {
     return <div className={styles.shell}>
         <header className={styles.band}>

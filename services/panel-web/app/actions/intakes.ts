@@ -17,8 +17,6 @@
 
 "use server";
 
-/* Back-office actions on join-form submissions; panel-api enforces who may do what. */
-
 import { revalidatePath } from "next/cache";
 import { denyUnlessSignedIn, idSchema, invalid, parseId, text } from "@/app/actions/common";
 import { ActionResult } from "@/panel-api/members/types";
@@ -64,7 +62,6 @@ export async function assignIntakeDistrictAction(id: number, formData: FormData)
         return result;
     }
     refresh();
-    // the submission may have left the caller's scope, so go back to the queue
     return {...result, redirectTo: "/rekrutacja/zgloszenia"};
 }
 

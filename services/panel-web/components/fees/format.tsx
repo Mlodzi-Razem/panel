@@ -25,7 +25,6 @@ export function Money({value}: { value: string | null | undefined }) {
         : format.number(Number(value), {style: 'currency', currency: 'PLN'})}</>;
 }
 
-/** A "2026-11" month, shown by its name; UTC keeps it from sliding into the neighbouring month. */
 export function Month({value}: { value: string | null | undefined }) {
     const format = useFormatter();
     if (!value) {

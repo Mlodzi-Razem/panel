@@ -48,7 +48,7 @@ export default function AccessMatrix({permissions}: { permissions: LinkedMe['per
     const columns = [...KNOWN.filter(p => used.has(p)), ...[...used].filter(p => !KNOWN.includes(p)).sort()];
     const label = (permission: string) => t.has(`permissions.${permission}`) ? t(`permissions.${permission}`) : permission;
 
-    return <Card id="access" title={t('accessTitle')} hint={t('accessHint')}>
+    return <Card id="access" title={t('accessTitle')}>
         {rows.length === 0
             ? <EmptyState icon={<ShieldCheckIcon aria-hidden/>} title={t('accessNone')}/>
             : <TableWrap>

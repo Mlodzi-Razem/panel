@@ -17,8 +17,6 @@
 
 "use server";
 
-/* The anonymous "I want to join" form: no session, and the values are only passed on, never logged. */
-
 import { headers } from "next/headers";
 import { trustedProxyHops } from "@/config/env";
 import {
@@ -29,7 +27,6 @@ import {
     sendIntake,
 } from "@/panel-api/recruitment/intakeForm";
 
-/** The address the outermost trusted proxy saw; entries further left can be forged by the sender. */
 async function clientAddress(): Promise<string | undefined> {
     const hops = trustedProxyHops();
     if (hops === 0) {
@@ -48,7 +45,6 @@ export async function submitIntakeAction(values: IntakeValues): Promise<IntakeSe
     return sendIntake(parsed.data, await clientAddress());
 }
 
-/** A new stamp for a form that was open too long (or across a restart); null when the page must be reloaded. */
 export async function renewIntakeFormTokenAction(): Promise<string | null> {
     return (await getIntakeForm())?.formToken ?? null;
 }

@@ -21,10 +21,6 @@ import { useTranslations } from "next-intl";
 import { Notice } from "@/components/page/Page";
 import { DuplicateWarning } from "@/panel-api/members/recruitment";
 
-/**
- * Soft hints about the candidate's e-mail address (never a block). Back office only: the API serves them to
- * RECRUITMENT_READ viewers and the member reference only to those who may read members.
- */
 export default function DuplicateWarnings({warnings}: { warnings: DuplicateWarning[] }) {
     const t = useTranslations("recruitment");
 

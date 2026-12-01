@@ -40,10 +40,6 @@ function currentFunctions(functions: BodyFunction[]): BodyFunction[] {
     return functions.filter(f => !f.validTo || f.validTo >= now);
 }
 
-/**
- * The home page after sign-in. Every block loads on its own: a failing one is replaced by a short notice and never
- * takes the page down. The earlier dashboard ("Pulpit") lives at /panel.
- */
 export default async function StartPage() {
     const me = await requireMe();
     if (!me) {

@@ -54,7 +54,6 @@ export default async function KawiarniaPage({searchParams}: { searchParams: Sear
             <CoffeeIcon aria-hidden weight="duotone"/>
             <div className={styles.headerText}>
                 <h1>{t('title')}</h1>
-                <p>{t('about')}</p>
             </div>
             <div className={styles.headerActions}>
                 {feed.spaceUrl && <a href={feed.spaceUrl} target="_blank" rel="noopener noreferrer">
@@ -87,13 +86,12 @@ export default async function KawiarniaPage({searchParams}: { searchParams: Sear
                     : feed.threads.map(thread => <ThreadCard key={thread.id} thread={thread} nativeReplies={feed.nativeReplies}/>)}
             </div>
             <aside className={styles.column} aria-label={t('sidebar')}>
-                <Card title={t('aboutTitle')}>
-                    <p>{t('aboutLong')}</p>
-                    {feed.binding?.driveFolderUrl && <a href={feed.binding.driveFolderUrl} target="_blank" rel="noopener noreferrer">
+                {feed.binding?.driveFolderUrl && <Card title={t('aboutTitle')}>
+                    <a href={feed.binding.driveFolderUrl} target="_blank" rel="noopener noreferrer">
                         <FolderOpenIcon aria-hidden/> {t('sharedFiles')}
                         <span className={styles.srOnly}> {t('opensInNewTab')}</span>
-                    </a>}
-                </Card>
+                    </a>
+                </Card>}
                 <Card title={t('topicsTitle')}>
                     {feed.sidebar.topics.length === 0
                         ? <p>{t('topicsEmpty')}</p>

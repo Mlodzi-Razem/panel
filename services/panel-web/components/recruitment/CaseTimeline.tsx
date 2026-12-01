@@ -22,10 +22,6 @@ import styles from "@/components/recruitment/recruitment.module.scss";
 import { FormattedCaseDate } from "@/components/recruitment/format";
 import { CaseEvent } from "@/panel-api/members/recruitment";
 
-/**
- * The timeline as the API serves it, oldest first. Event payloads carry field names, not values
- * (the module's GDPR discipline); the note text is the one value the intake records on purpose.
- */
 function payloadSummary(event: CaseEvent): string | null {
     if (!event.payload || typeof event.payload !== "object") {
         return null;
@@ -40,7 +36,6 @@ function payloadSummary(event: CaseEvent): string | null {
     return null;
 }
 
-/** A data correction: which fields changed (names, never values) and the reason the operator gave. */
 function CorrectionSummary({payload}: { payload: unknown }) {
     const t = useTranslations("recruitment");
     const data = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
@@ -55,7 +50,6 @@ function CorrectionSummary({payload}: { payload: unknown }) {
     </>;
 }
 
-/** A refused declaration: the rule that refused it and the channel (codes only, never the PESEL). */
 function BlockedSummary({payload}: { payload: unknown }) {
     const t = useTranslations("recruitment");
     const data = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
@@ -74,7 +68,6 @@ function BlockedSummary({payload}: { payload: unknown }) {
 
 export default function CaseTimeline({events, rejectionNote = null}: {
     events: CaseEvent[];
-    /** The note of the closing decision, shown with the rejection event (it lives on the case, not in the payload). */
     rejectionNote?: string | null;
 }) {
     const t = useTranslations("recruitment");
@@ -87,8 +80,6 @@ export default function CaseTimeline({events, rejectionNote = null}: {
     return <ol className={styles.timeline}>
         {events.map(event => <li key={event.id} className={styles.timelineItem}>
             <div className={styles.timelineHead}>
-                {/* Collegial acts carry the brand colour; closing is neutral unless it was a
-                    rejection (the case detail badge shows that); danger stays reserved for refusals. */}
                 <Badge tone={event.eventType === "DECISION_RECORDED"
                     ? "brand"
                     : event.eventType === "CASE_CREATED" ? "brand" : "neutral"}>

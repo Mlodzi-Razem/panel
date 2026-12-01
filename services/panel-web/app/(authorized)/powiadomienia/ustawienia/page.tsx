@@ -37,7 +37,7 @@ export default async function NotificationPreferencesPage() {
         </Page>;
     }
 
-    return <Page title={t('preferencesTitle')} subtitle={t('preferencesSubtitle')} backHref="/powiadomienia"
+    return <Page title={t('preferencesTitle')} backHref="/powiadomienia"
                  backLabel={t('title')}>
         <Card hint={t('preferencesHint')}>
             <PreferencesForm preferences={result.data}/>

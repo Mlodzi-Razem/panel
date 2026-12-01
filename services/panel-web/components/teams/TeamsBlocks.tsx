@@ -35,16 +35,14 @@ export function CardGrid({children}: React.PropsWithChildren<object>) {
     return <div className={styles.grid}>{children}</div>;
 }
 
-/** Bottom row of two cards: a wide lead card and its narrow companion (mockup proportion 2:1). */
 export function WideNarrowGrid({children}: React.PropsWithChildren<object>) {
     return <div className={styles.wideNarrowGrid}>{children}</div>;
 }
 
-/** A mockup section whose Panel module does not exist yet. It shows what will appear, never placeholder data. */
 export function ComingSoon({title, children}: React.PropsWithChildren<{ title: string }>) {
     const t = useTranslations('teams');
     return <Card title={title} actions={<Badge tone="muted">{t('soon')}</Badge>}>
-        <p className={styles.soon}>{children}</p>
+        {children && <p className={styles.soon}>{children}</p>}
     </Card>;
 }
 

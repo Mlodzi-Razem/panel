@@ -30,7 +30,6 @@ import {
 } from "@/panel-api/notifications/notifications";
 import { ActionResult } from "@/panel-api/members/types";
 
-/** Polled by the bell every minute; any failure simply keeps the last number on screen. */
 export async function unreadCountAction(): Promise<number | null> {
     if (await denyUnlessSignedIn()) {
         return null;
@@ -79,7 +78,6 @@ export async function savePreferencesAction(formData: FormData): Promise<ActionR
     if (denied) {
         return denied;
     }
-    // inputs are named "<CATEGORY>:<CHANNEL>" and hold the mode
     const changes = [...formData.entries()]
         .filter(([name]) => /^[A-Z_]+:[A-Z]+$/.test(name))
         .map(([name, value]) => {

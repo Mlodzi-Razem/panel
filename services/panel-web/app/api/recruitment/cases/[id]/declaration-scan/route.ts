@@ -18,10 +18,8 @@
 import { revalidatePath } from "next/cache";
 import { uploadDeclarationScan } from "@/panel-api/members/recruitment";
 
-/** The API caps uploads itself; this ceiling only spares a pointless hop for an obviously huge file. */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-/** The data parts the API accepts next to the file — anything else is dropped here. */
 const DATA_PARTS = [
     "formalFirstName", "formalLastName", "preferredFirstName", "preferredLastName", "pronouns",
     "personalId", "phone", "email", "imageConsent", "specialCategoryConsent",
@@ -31,11 +29,6 @@ function jsonError(status: number, code: string, message = code): Response {
     return Response.json({error: {status, code, message}}, {status, headers: {"Cache-Control": "no-store"}});
 }
 
-/**
- * CSRF guard. The session cookie is SameSite=None (it must survive inside the Teams frame), so a
- * cross-site multipart form would carry it. Server actions compare Origin with the host on their
- * own; route handlers do not, so this route compares them the same way.
- */
 function isSameOrigin(request: Request): boolean {
     const origin = request.headers.get("origin");
     const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host"))?.split(",")[0].trim();
@@ -49,12 +42,6 @@ function isSameOrigin(request: Request): boolean {
     }
 }
 
-/**
- * Authenticated BFF route for the paper-declaration scan (a route handler, not a server action:
- * server actions cap bodies at 1 MiB). The session is resolved and the service token minted by
- * the panel-api client; RECRUITMENT_MANAGE for the case and every data rule are enforced by the
- * API, so this route only forwards. Values are never logged.
- */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
     if (!isSameOrigin(request)) {
         return jsonError(403, "FORBIDDEN");

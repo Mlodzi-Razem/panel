@@ -21,7 +21,6 @@ import MemberTypeName from "@/components/bodies/MemberTypeName";
 import { BodyFunction } from "@/panel-api/members/types";
 import styles from "./Start.module.scss";
 
-/** The crimson welcome section of Start: date, greeting, district and functions, with the quick-link tiles inside. */
 export default function Hero({name, district, functions, now, children}: React.PropsWithChildren<{
     name: string;
     district?: string | null;

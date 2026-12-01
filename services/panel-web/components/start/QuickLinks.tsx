@@ -34,7 +34,6 @@ import styles from "./Start.module.scss";
 
 type Entry = { key: string; icon: React.ReactNode; href?: string };
 
-/** Fixed order; addresses of the Google links come from the server configuration, a missing one hides the link. */
 const ENTRIES: Entry[] = [
     {key: 'mail', icon: <EnvelopeSimpleIcon aria-hidden/>},
     {key: 'chat', icon: <ChatCircleDotsIcon aria-hidden/>},

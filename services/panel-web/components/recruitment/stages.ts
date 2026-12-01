@@ -17,11 +17,6 @@
 
 import { CaseDetail, CaseStatus, CaseEvent } from "@/panel-api/members/recruitment";
 
-/**
- * The display order of the stages on the case page. This is presentation only: which moves are open from the
- * current stage still comes from GET /recruitment-cases/{id}/transitions (the server owns the state machine).
- * Side stages sit next to the stage they branch from and are shown only when the case is, or was, there.
- */
 const MAIN_PATH: CaseStatus[] = [
     "NEW", "IN_PROGRESS", "AWAITING_DECLARATION", "DECLARATION_RECEIVED", "PROBATION", "ZO_RECOMMENDED",
     "ZK_VOTING", "ACCEPTED",
@@ -37,7 +32,6 @@ export type StageState = "done" | "current" | "upcoming" | "skipped";
 export type Stage = {
     status: CaseStatus;
     state: StageState;
-    /** ISO date or date-time; null when the case history does not tell. */
     date: string | null;
 };
 
@@ -49,7 +43,6 @@ function payloadTarget(event: CaseEvent): string | null {
     return typeof to === "string" ? to : null;
 }
 
-/** When the case reached the stage: the status-change event naming it, else what the case record itself holds. */
 function stageDate(status: CaseStatus, detail: CaseDetail): string | null {
     const moved = detail.events.find(event => payloadTarget(event) === status);
     if (moved) {
@@ -78,7 +71,6 @@ function stageDate(status: CaseStatus, detail: CaseDetail): string | null {
     }
 }
 
-/** The stages to draw for the case, each with its state (done / current / upcoming / skipped) and date. */
 export function buildStages(detail: CaseDetail): Stage[] {
     const visited = new Set(detail.events.map(payloadTarget).filter((to): to is string => to !== null));
     const sequence: CaseStatus[] = [];
@@ -94,7 +86,6 @@ export function buildStages(detail: CaseDetail): Stage[] {
 
     const rejected = detail.status === "REJECTED";
     if (rejected) {
-        // a rejected case leaves the main path: the last stage is the rejection itself
         sequence.pop();
         sequence.push("REJECTED");
     }
@@ -108,7 +99,6 @@ export function buildStages(detail: CaseDetail): Stage[] {
             return {status, state: "current", date};
         }
         if (index < currentIndex) {
-            // before a rejection, only the stages the case really went through count as done
             const reached = !rejected || date !== null || visited.has(status);
             return {status, state: reached ? "done" : "skipped", date};
         }

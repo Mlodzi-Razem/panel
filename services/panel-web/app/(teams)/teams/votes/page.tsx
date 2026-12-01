@@ -22,6 +22,6 @@ export default async function TeamsVotes() {
     const t = await getTranslations('teams');
     return <TeamsPage>
         <Hero title={t('votesTitle')}/>
-        <ComingSoon title={t('votesTitle')}>{t('votesSoon')}</ComingSoon>
+        <ComingSoon title={t('votesTitle')}/>
     </TeamsPage>;
 }

@@ -18,10 +18,6 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 
-/**
- * The register keeps one (English) name per function; the UI translates by the function's stable code and falls
- * back to the API's name for a code it does not know.
- */
 export function useMemberTypeName() {
     const t = useTranslations('enums');
     return (code: string | null | undefined, name: string) =>

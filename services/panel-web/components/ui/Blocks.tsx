@@ -156,11 +156,14 @@ export function Chips({items}: { items: string[] }) {
 
 export type RecordFact = { label: string; value: React.ReactNode };
 
-export function RecordHeader({name, image, subtitle, badges, facts, actions}: {
+export function RecordHeader({name, image, subtitle, title, office, badges, contact, facts, actions}: {
     name: string;
     image?: string | null;
     subtitle?: React.ReactNode;
+    title?: string | null;
+    office?: string | null;
     badges?: React.ReactNode;
+    contact?: React.ReactNode;
     facts?: RecordFact[];
     actions?: React.ReactNode;
 }) {
@@ -172,6 +175,9 @@ export function RecordHeader({name, image, subtitle, badges, facts, actions}: {
                 {badges}
             </div>
             {subtitle && <p className={styles.recordSubtitle}>{subtitle}</p>}
+            {title && <p className={styles.recordJobTitle}>{title}</p>}
+            {office && <p className={styles.recordOffice}>{office}</p>}
+            {contact && <div className={styles.recordContact}>{contact}</div>}
             {facts && facts.length > 0 && <dl className={styles.recordFacts}>
                 {facts.map(fact => <div key={fact.label}>
                     <dt>{fact.label}</dt>

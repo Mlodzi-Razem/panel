@@ -23,8 +23,6 @@ import { dateSchema, denyUnlessSignedIn, fail, idSchema, invalid, optionalText, 
 import { publishAnnouncement, withdrawAnnouncement } from "@/panel-api/start/start";
 import { ActionResult } from "@/panel-api/members/types";
 
-// The API decides who may publish; the actions only shape and bound the requests.
-
 const publishSchema = z.object({
     bodyId: idSchema,
     title: z.string().trim().min(1).max(120),

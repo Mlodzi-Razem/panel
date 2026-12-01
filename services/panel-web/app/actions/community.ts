@@ -34,8 +34,6 @@ import {
 } from "@/panel-api/community/community";
 import { ActionResult, ApiResult } from "@/panel-api/members/types";
 
-// Rules (who marks, which kinds, how many options) are the API's; these actions only shape the requests.
-
 const idText = z.string().trim().min(1).max(300);
 
 const createSchema = z.object({
@@ -120,8 +118,6 @@ export async function replyAction(threadId: string, formData: FormData): Promise
     revalidatePath('/kawiarnia');
     return {ok: true};
 }
-
-// Binding administration: the API allows admins only; these actions shape and bound the input.
 
 const bindingSchema = z.object({
     ownerKind: z.enum(['COMMUNITY', 'BODY', 'DISTRICT', 'GROUP']),

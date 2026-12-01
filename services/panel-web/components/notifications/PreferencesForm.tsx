@@ -26,7 +26,6 @@ import styles from "./Notifications.module.scss";
 
 const CHANNEL_ORDER = ['PANEL', 'CHAT', 'EMAIL'] as const;
 
-/** The matrix category x channel. The panel channel of a mandatory category is fixed (on). */
 export default function PreferencesForm({preferences}: { preferences: NotificationPreferences }) {
     const t = useTranslations('notifications');
 

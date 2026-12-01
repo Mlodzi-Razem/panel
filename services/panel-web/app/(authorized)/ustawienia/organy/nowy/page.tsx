@@ -38,7 +38,7 @@ export default async function NewOrganKindPage() {
 
     const kinds = await listKinds();
 
-    return <Page title={t('wizard.title')} subtitle={t('wizard.subtitle')} backHref="/ustawienia/organy"
+    return <Page title={t('wizard.title')} backHref="/ustawienia/organy"
                  backLabel={t('backToList')}>
         {kinds.ok
             ? <Card><NewKindWizard kinds={kinds.data}/></Card>

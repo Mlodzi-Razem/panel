@@ -104,7 +104,6 @@ export default async function MembersPage({searchParams}: { searchParams: Search
     };
 
     return <Page title={t('title')}
-                 subtitle={t('subtitle')}
                  actions={canCreate && <LinkButton href="/members/new" primary><PlusIcon aria-hidden/>{t('newMember')}</LinkButton>}>
         <Toolbar end={membersResult.ok && <ResultCount>{t('resultCount', {count: membersResult.data.totalItems})}</ResultCount>}>
             <UrlSearchField label={t('search')} placeholder={t('searchPlaceholder')}/>

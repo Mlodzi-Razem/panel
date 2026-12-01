@@ -23,8 +23,6 @@ import {ArrowRightIcon} from "@phosphor-icons/react/ssr";
 import Button from "@/components/button/Button";
 import DeclarationFormStep from "./DeclarationFormStep";
 import DeclarationUploadStep from "./DeclarationUploadStep";
-// Mid-flow failures carry a diagnostic kind in the steps' onFatal, but the wizard renders ONE
-// flattened dead-link screen for all of them (anti-enumeration, review F1/F8/H4).
 import {LinkUnavailableScreen} from "./DeclarationScreens";
 import styles from "./DeclarationPage.module.scss";
 
@@ -32,11 +30,6 @@ export type WizardStep = "landing" | "form" | "upload";
 
 const STEP_ORDER: readonly WizardStep[] = ["landing", "form", "upload"];
 
-/**
- * The candidate's multi-step flow behind a magic link (RODO ladder R0): no sign-in, no account —
- * the token in the URL is the whole credential. The wizard holds the step state client-side and
- * falls back to the terminal screens the server renders when the link cannot be used at all.
- */
 export default function DeclarationWizard({token, expiresAt, initialStep}: {
     token: string;
     expiresAt: string;
@@ -50,7 +43,6 @@ export default function DeclarationWizard({token, expiresAt, initialStep}: {
     const expiresLabel = formatDateTime(expiresAt, locale);
     const currentIndex = STEP_ORDER.indexOf(step);
 
-    // Anti-enumeration (review F1/F8/H4): every terminal link state renders the SAME screen.
     if (linkDead) {
         return <LinkUnavailableScreen/>;
     }
@@ -94,8 +86,6 @@ function formatDateTime(iso: string, locale: string): string {
         if (Number.isNaN(date.getTime())) {
             return "";
         }
-        // Fixed zone: this client component is also rendered on the server (UTC on stage); formatting in the
-        // runtime's own zone made the two renders differ and broke hydration (minified React error #418).
         return new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw"}).format(date);
     } catch {
         return "";

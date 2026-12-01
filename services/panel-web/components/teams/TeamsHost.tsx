@@ -21,7 +21,6 @@ import { useEffect } from "react";
 import { app } from "@microsoft/teams-js";
 import { initializeTeams } from "@/components/teams/teamsJs";
 
-/** Tells the host the tab has loaded and exposes the Teams theme as `data-teams-theme` on the root element. */
 export default function TeamsHost() {
     useEffect(() => {
         let active = true;

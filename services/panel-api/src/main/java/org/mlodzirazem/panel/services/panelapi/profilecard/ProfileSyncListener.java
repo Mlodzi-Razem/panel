@@ -25,7 +25,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-/** Mirrors the card after the change commits (a mandate granted, ended, voided or corrected; the district moved). */
 @Slf4j
 @Component
 @RequiredArgsConstructor

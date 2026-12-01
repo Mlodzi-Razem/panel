@@ -25,7 +25,6 @@ export default async function TeamsAbout() {
     return <TeamsPage>
         <Hero title={t('aboutTitle')}/>
         <Card>
-            <p>{t('aboutBody')}</p>
             <p>{t('privacy')}</p>
         </Card>
         <Card title={t('links')}>

@@ -19,7 +19,6 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import styles from "./Skeleton.module.scss";
 
-/** A shimmering placeholder block; decorative, so hidden from assistive technology. */
 export function Bone({width = '100%', height = '1rem'}: { width?: string; height?: string }) {
     return <span className={styles.block} style={{width, height}} aria-hidden/>;
 }
@@ -31,7 +30,6 @@ function Card({lines = 3, title = true}: { lines?: number; title?: boolean }) {
     </div>;
 }
 
-/** Wrapper of a loading screen: announces "loading" once, the rest is decoration. */
 function Frame({children}: React.PropsWithChildren<object>) {
     const t = useTranslations('suspense');
     return <main className={styles.page} aria-busy="true">
@@ -40,7 +38,6 @@ function Frame({children}: React.PropsWithChildren<object>) {
     </main>;
 }
 
-/** Start: crimson welcome section with tiles, then two columns of cards. */
 export function StartSkeleton() {
     return <Frame>
         <div className={styles.hero}>
@@ -58,7 +55,6 @@ export function StartSkeleton() {
     </Frame>;
 }
 
-/** Kawiarnia: violet header with tabs, a column of threads and a side column. */
 export function CommunitySkeleton() {
     return <Frame>
         <div className={`${styles.hero} ${styles.violet}`}>
@@ -73,7 +69,6 @@ export function CommunitySkeleton() {
     </Frame>;
 }
 
-/** A page with a heading and a table-like card (Rekrutacja, Kokpit). */
 export function ListSkeleton({rows = 6}: { rows?: number }) {
     return <Frame>
         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
@@ -86,7 +81,6 @@ export function ListSkeleton({rows = 6}: { rows?: number }) {
     </Frame>;
 }
 
-/** Cockpit: tiles of statistics and two wide chart cards. */
 export function CockpitSkeleton() {
     return <Frame>
         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>

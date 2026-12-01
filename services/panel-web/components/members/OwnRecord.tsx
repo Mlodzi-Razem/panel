@@ -28,21 +28,15 @@ import { Empty, GroupedFieldList, hasAnyField } from "@/components/members/forma
 import { BodyFunctionsCard, ElectoralRights, FunctionHistoryCard, functionHistoryPaging, MembershipEndNotice } from "@/components/members/MemberOverview";
 import AccessMatrix from "@/components/members/record/AccessMatrix";
 import RecordShell, { RecordTab, resolveTab } from "@/components/members/record/RecordShell";
-import ProfileCardView from "@/components/members/ProfileCardView";
 import { Card, LinkButton } from "@/components/page/Page";
 import { getOwnCard } from "@/panel-api/members/card";
 import { fieldsOfGroups } from "@/panel-api/members/fields";
 import { listOwnChangeRequests } from "@/panel-api/members/me";
 import { requireMe } from "@/panel-api/members/requireMe";
 
-/**
- * The signed-in member's own record: profile, formal data change requests, districts, functions and access.
- * Rendered at `/user` and in the Teams tab _Moje członkostwo_.
- */
 export default async function OwnRecord({basePath, tab, query = {}}: {
     basePath: string;
     tab: string | string[] | undefined;
-    /** Search params of the page (function history paging). */
     query?: Record<string, string | string[] | undefined>;
 }) {
     const me = await requireMe();
@@ -76,17 +70,15 @@ export default async function OwnRecord({basePath, tab, query = {}}: {
     return <RecordShell title={t('title')}
                         image={session?.user?.image}
                         member={member}
+                        card={card.ok ? card.data : null}
                         basePath={basePath}
                         tabs={tabs}
                         activeTab={activeTab}
                         actions={hasFormal && !me.pendingChangeRequest
                             && <LinkButton href={`${basePath}#own-formal`} primary>{t('requestChange')}</LinkButton>}>
         {activeTab === 'details' && <>
-            {card.ok && <ProfileCardView card={card.data} own/>}
-
             <EditCard id="own-profile"
                       title={t('profileTitle')}
-                      hint={t('profileHint')}
                       action={updateOwnProfileAction}
                       successMessage={t('profileSaved')}
                       readView={<GroupedFieldList defs={selfDefs} values={fields}/>}>
@@ -95,7 +87,6 @@ export default async function OwnRecord({basePath, tab, query = {}}: {
 
             {hasFormal && <EditCard id="own-formal"
                                     title={t('formalTitle')}
-                                    hint={t('formalHint')}
                                     editLabel={t('requestChange')}
                                     submitLabel={t('sendRequest')}
                                     successMessage={t('requestSent')}
@@ -109,7 +100,7 @@ export default async function OwnRecord({basePath, tab, query = {}}: {
                                                                         : <Empty/>,
                                                                 }}/>}>
                 <FieldInputs defs={formalDefs} values={fields} showGroupTitles={false}/>
-                <TextAreaField name="reason" label={t('reasonLabel')} hint={t('reasonHint')} maxLength={2000}/>
+                <TextAreaField name="reason" label={t('reasonLabel')} maxLength={2000}/>
             </EditCard>}
 
             {hasAnyField(fields, orgDefs) && <Card id="own-organisational" title={t('organisationalTitle')}>

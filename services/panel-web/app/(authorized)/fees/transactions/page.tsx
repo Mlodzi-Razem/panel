@@ -45,7 +45,7 @@ export default async function TransactionsPage({searchParams}: { searchParams: S
     const page = Math.max(0, Number.parseInt(String(params['page'] ?? '0'), 10) || 0);
     const result = await listTransactions(status, page);
 
-    return <Page title={t('title')} subtitle={t('transactionsSubtitle')}>
+    return <Page title={t('title')}>
         <FeeTabs me={me} active="transactions"/>
         <Tabs label={t('transactionFilter')}
               items={TRANSACTION_STATUSES.map(s => ({

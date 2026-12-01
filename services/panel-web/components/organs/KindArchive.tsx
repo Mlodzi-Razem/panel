@@ -24,7 +24,6 @@ import ActionButton from "@/components/form/ActionButton";
 import { Notice } from "@/components/page/Page";
 import { KindSummary } from "@/panel-api/organs/types";
 
-/** Archive or restore of a kind that does not follow from the statute; the reason it cannot be archived is said in words. */
 export default function KindArchive({kind, blocker}: { kind: KindSummary; blocker: string | null }) {
     const t = useTranslations('organs');
 
@@ -38,7 +37,6 @@ export default function KindArchive({kind, blocker}: { kind: KindSummary; blocke
     }
 
     return <div>
-        <p>{t('archive.hint')}</p>
         <ActionButton action={() => setKindArchivedAction(kind.id, true)} label={t('archive.archive')}
                       variant="danger" confirmMessage={t('archive.confirm', {name: kind.name})}/>
     </div>;

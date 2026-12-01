@@ -28,10 +28,6 @@ import { requireMe } from "@/panel-api/members/requireMe";
 import { hasPermission } from "@/panel-api/members/me";
 import { CASE_STATUSES, CASE_VIEWS, CaseStatus, getRecruitmentViewCounts, listRecruitmentCases } from "@/panel-api/members/recruitment";
 
-/**
- * The semantic phases of STATES 1 drive the status filter groups (E3): the exact status
- * stays the option value, the group carries the phase meaning.
- */
 const STATUS_PHASES: { key: string, statuses: CaseStatus[] }[] = [
     { key: "contact", statuses: ["NEW", "IN_PROGRESS", "NO_CONTACT", "AWAITING_DECLARATION"] },
     { key: "probation", statuses: ["DECLARATION_RECEIVED", "PROBATION", "PROBATION_EXTENDED"] },
@@ -91,7 +87,6 @@ export default async function RecruitmentPage({searchParams}: { searchParams: Se
             view,
         }),
         getRecruitmentViewCounts(district),
-        // answers 403 to people who do not handle submissions; the link is then not shown
         listIntakes("PENDING", 0, 1),
     ]);
     const viewCounts = viewCountsResult.ok ? viewCountsResult.data : {};
@@ -119,7 +114,6 @@ export default async function RecruitmentPage({searchParams}: { searchParams: Se
     };
 
     return <Page title={t("title")}
-                 subtitle={t("subtitle")}
                  actions={<>
                      {intakeResult.ok && <LinkButton href="/rekrutacja/zgloszenia">
                          <TrayIcon aria-hidden/>{t("intakeQueue", {count: intakeResult.data.totalItems})}

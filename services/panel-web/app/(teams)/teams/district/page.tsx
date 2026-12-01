@@ -45,7 +45,7 @@ export default async function TeamsDistrict() {
         {affiliations.length > 0
             && <AffiliationsCard memberId={me.member.id} affiliations={affiliations} readOnly/>}
 
-        {pending && <Card title={t('pendingTitle')} hint={t('pendingHint')}>
+        {pending && <Card title={t('pendingTitle')}>
             {!pending.ok && <ApiErrorNotice error={pending.error}/>}
             {pending.ok && pending.data.length === 0 && <p>{t('pendingNone')}</p>}
             {pending.ok && pending.data.length > 0 && <ul className={styles.links}>

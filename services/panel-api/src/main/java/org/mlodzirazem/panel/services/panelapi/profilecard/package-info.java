@@ -15,11 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/**
- * The member's business card: the functions held today, the district and the office, computed from the register and
- * mirrored into the Google directory (job title, department, office) after every change of a mandate or district. The
- * Panel is the source of truth. The card never carries a phone number or the private address.
- */
 @NullMarked
 @ApplicationModule(
     displayName = "Business card",

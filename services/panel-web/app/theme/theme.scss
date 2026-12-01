@@ -21,8 +21,6 @@
     --font-normal: 'GeneralSans-Variable';
     --font-mono: 'SourceCodePro-VariableFont';
 
-    /* Brand (maroon) — SPEC design/SPEC.md §2.1 (kanon makiety „Teams-Panel”, akcent #7A0E3E).
-       Stare --plum-* zostają jako aliasi (SPEC §7.1), żeby istniejące komponenty nie wymagały zmian. */
     --brand-950: #2a0619;
     --brand-900: #4a0725;
     --brand-800: #540838;
@@ -34,8 +32,6 @@
     --brand-100: #f7e3ee;
     --brand-50: #fcf3f8;
 
-    /* Aliasy legacy (cleanup po scaleniu M2b/M3b/M4b). Wartości zgodne ze SPEC §2.1:
-       900/800/700/600/100/50 podniesione do brand, 950/500/200 bez zmian (zero regresji gradientów). */
     --plum-950: var(--brand-950);
     --plum-900: var(--brand-900);
     --plum-800: var(--brand-800);
@@ -75,17 +71,11 @@
     --color-shadow: rgba(36, 29, 39, 0.08);
     --color-hover-layer: black;
     --color-table-head: var(--gray-900);
-    /* Focus ring pełnobarwny (SPEC §6.2): był color-mix 35% = #d7aac5 nad bielą = 2.01:1,
-       łamał WCAG 1.4.11; --brand-600 #93275d = 7.81:1 na bieli, 7.17:1 na #f5f5f7. */
+
     --color-focus: var(--brand-600);
-    /* Mocny wariant ringu dla własnych outline'ów (typing kandydata używa go na jasnych
-       przekązkach): ta sama wartość co ring globalny — 7.81:1 na bieli, 7.17:1 na #f5f5f7;
-       w dark przechodzi na biel (14.25:1 na #1c1016). Kończy zależność od fallbacku
-       var(--color-focus-strong, #93275d) w treści publicznej. */
+
     --color-focus-strong: var(--brand-600);
-    /* Wyciszona płaszczyzna dla chipów/wypustek kodu (formUrl, cytaty): #f5f5f7 = gray-50,
-       tekst gray-950 = 15.66:1, muted gray-600 = 5.82:1. Kończy zależność od fallbacku
-       var(--color-surface-muted, #f5f5f7) w module rekrutacji. */
+
     --color-surface-muted: #f5f5f7;
 
     --color-danger: #c62a3b;
@@ -100,8 +90,6 @@
     --color-orange-bg: #fff0e6;
     --color-muted: var(--gray-600);
 
-    /* Semantyka „strong” — tekst/ikony informacyjne (SPEC §2.3). --color-success #1e8e4e daje
-       jako tekst 3.73:1 na tincie i 4.17:1 na bieli (łamiąc AA); #14663a: 6.29 / 7.02. */
     --success-strong: #14663a;
     --warning-strong: var(--color-warning);
     --danger-strong: var(--color-danger);
@@ -126,7 +114,6 @@
     --space-8: 2rem;
     --control-height: 2.5rem;
 
-    /* Szkielet aplikacji wg makiet (płótno „Panel Młodego Razemka”): pasek górny, menu 232 px / 68 px. */
     --size-sidebar-width: 14.5rem;
     --size-sidebar-collapsed-width: 4.25rem;
     --size-topbar-height: 3.75rem;
@@ -138,7 +125,6 @@
     --color-nav-active-text: var(--brand-800);
     --color-backdrop: rgba(24, 19, 26, 0.45);
     --shadow-card: 0 1px 2px rgba(36, 29, 39, 0.04);
-    /* Animacje przejść między stronami (View Transitions) — 180–240 ms */
     --vt-duration-out: 0.12s;
     --vt-duration-in: 0.22s;
     --size-content-max-width: 88rem;
@@ -152,10 +138,6 @@
     --transition-all: all var(--duration-transition) var(--animation-default);
 }
 
-/* ---------- Animacje przejść między stronami ----------
-   Next (experimental.viewTransition) opakowuje nawigację w document.startViewTransition;
-   <ViewTransition default="page-fade"> w PanelAppRoot oznacza obszar treści (bez paska i menu).
-   Przeglądarki bez View Transitions nawigują zwyczajnie. */
 @keyframes vt-fade-out {
     to {
         opacity: 0;
@@ -229,25 +211,16 @@ button, input, select, textarea {
     outline-offset: 2px;
 }
 
-/* Na ciemnych pasach (nagłówki tabel) akcent nie osiąga 3:1 (≈2.07:1 na gray-900) — ring biel (SPEC §6.2). */
 thead th :focus-visible {
     outline-color: #ffffff;
 }
 
-/* ---------- Urządzenia (SPEC §2.6/§2.7) ----------
-   Uwaga konwencyjna (checklista A11): media queries nie mogą czytać custom properties,
-   więc jedyny breakpoint to deklaracja: wszystkie NOWE zapytania — (max-width: 900px).
-   Istniejące strony z innymi wartościami (login 800px, ui 600px, Dashboard 1000px,
-   Requests 1100px) to legacy — do sprowadzenia do 900px przy generalnym sprzątaniu. */
-
-/* Dotyk ≥44px przy ≤900px (SPEC §2.6/§7.2-5, checklista C3). Desktop bez zmian (2.5rem). */
 @media (max-width: 900px) {
     :root {
         --control-height: 2.75rem;
     }
 }
 
-/* Honorowanie prefers-reduced-motion: przejścia i animacje zatrzymane (SPEC §2.7, checklista A10). */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -259,9 +232,6 @@ thead th :focus-visible {
     }
 }
 
-/* ---------- Dark mode (forward, SPEC §2.8) — Teams ustawia data-teams-theme="dark" na <html> ----------
-   Kontrasty policzone: tekst 15.66:1 na tle / 14.25:1 na powierzchni; muted 8.72:1;
-   akcent-on-dark 8.07:1; biały na primary(#93275d) 7.81:1; ring #fff na powierzchni 14.25:1. */
 :root[data-teams-theme="dark"] {
     --color-text: #f2eaee;
     --color-text-muted: #c5b7bd;

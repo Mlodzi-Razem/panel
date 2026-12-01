@@ -24,10 +24,6 @@ import { useSelfRemoval } from "@/components/bodies/useSelfRemoval";
 import ActionForm from "@/components/form/ActionForm";
 import { TextField } from "@/components/form/Fields";
 
-/**
- * "Wpis omyłkowy" (void): the mandate never happened. Separate from ending a function — the row
- * stays in the register with status VOIDED, so the reason is required and the copy warns.
- */
 export default function VoidMembershipForm({bodyId, membershipId, memberName}: {
     bodyId: number;
     membershipId: number;
@@ -58,8 +54,7 @@ export default function VoidMembershipForm({bodyId, membershipId, memberName}: {
                        hint={t('voidReasonHint')}/>
             <TextField name="decisionReference"
                        label={t('voidReference')}
-                       maxLength={120}
-                       hint={t('voidReferenceHint')}/>
+                       maxLength={120}/>
         </ActionForm>
         {selfRemoval.dialog}
     </>;

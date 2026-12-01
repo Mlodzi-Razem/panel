@@ -28,17 +28,11 @@ import { transitionCaseAction, transitionCaseFormAction } from "@/app/actions/re
 import type { CaseTransition, RejectionReason } from "@/panel-api/members/recruitment";
 import { NOTE_REQUIRED_REASON, REJECTION_NOTE_MAX_LENGTH } from "@/panel-api/members/recruitment-rules";
 
-/** A body the decision forms offer as the deciding one: the ZO of the case district or the ZK. */
 export type DecidingBodyOption = {
     id: number;
     name: string;
 };
 
-/**
- * The fields of a rejection: the reason, the note (required for OTHER, optional otherwise) and, after the
- * declaration, the collegial resolution. The note is one field for both: the API stores it on the case and,
- * after the declaration, on the REJECTION decision as well.
- */
 function RejectionFields({reasons, decisionOptions}: {
     reasons: RejectionReason[];
     decisionOptions: DecidingBodyOption[] | null;
@@ -62,7 +56,7 @@ function RejectionFields({reasons, decisionOptions}: {
                        label={t("rejectionNote")}
                        required={noteRequired}
                        maxLength={REJECTION_NOTE_MAX_LENGTH}
-                       hint={noteRequired ? t("rejectionNoteRequiredHint") : t("rejectionNoteOptionalHint")}/>
+                       hint={noteRequired ? t("rejectionNoteRequiredHint") : undefined}/>
         {decisionOptions && <>
             <SelectField name="decidingBodyId"
                          label={t("decidingBody")}
@@ -78,19 +72,11 @@ function RejectionFields({reasons, decisionOptions}: {
                        required/>
             <TextField name="signature"
                        label={t("resolutionSignature")}
-                       required
-                       hint={t("resolutionSignatureHint")}/>
+                       required/>
         </>}
     </>;
 }
 
-/**
- * The available moves, rendered exactly as GET /recruitment-cases/{id}/transitions serves them:
- * allowed edges become buttons, blocked edges stay visible as disabled with the server's own
- * blockedReason, and the post-declaration edges that carry a collegial resolution (PROBATION_EXTENDED,
- * ZO_RECOMMENDED, REJECTED after the declaration) ask for the deciding body, the resolution date
- * and the protocol signature. No local copy of the state map.
- */
 export default function CaseTransitions({
     caseId,
     transitions,
@@ -116,7 +102,6 @@ export default function CaseTransitions({
         return <p className={styles.blockedReason}>{t("noTransitions")}</p>;
     }
 
-    // The post-declaration cluster shares the MANAGE-in-district or the global APPROVE gate.
     const canDecide = canManage || canApprove;
 
     const decisionOptions: DecidingBodyOption[] = [districtBoard];
@@ -138,15 +123,10 @@ export default function CaseTransitions({
                 </div>;
             }
 
-            // D11/STATES 4.4: an edge the caller has no role for is not rendered at all —
-            // a disabled button would reveal that the action exists. Only the server's own
-            // blockedReason (allowed:false) stays visible as disabled, because the refusal
-            // belongs to the case state, not to the caller.
             if (!(postDeclaration ? canDecide : canManage)) {
                 return null;
             }
 
-            // Post-declaration rejections carry a collegial resolution like every other decision.
             const decisionBearing = postDeclaration
                 && (option.target === "REJECTED" || option.target === "PROBATION_EXTENDED"
                     || option.target === "ZO_RECOMMENDED");
@@ -176,8 +156,6 @@ export default function CaseTransitions({
                                      required
                                      emptyLabel={t("chooseBody")}
                                      options={decisionOptions
-                                         // ZO_RECOMMENDED and PROBATION_EXTENDED are the ZO assessment;
-                                         // the engine rejects any other deciding body (DECIDING_BODY_NOT_ZO).
                                          .filter(body => body.id === districtBoard.id)
                                          .map(body => ({value: String(body.id), label: body.name}))}/>
                         <TextField name="decidedOn"
@@ -187,12 +165,10 @@ export default function CaseTransitions({
                                    defaultValue={""}/>
                         <TextField name="signature"
                                    label={t("resolutionSignature")}
-                                   required
-                                   hint={t("resolutionSignatureHint")}/>
+                                   required/>
                         <TextAreaField name="note"
                                        label={t("resolutionNote")}
-                                       maxLength={2000}
-                                       hint={t("resolutionNoteHint")}/>
+                                       maxLength={2000}/>
                     </ActionForm>
                 </div>;
             }

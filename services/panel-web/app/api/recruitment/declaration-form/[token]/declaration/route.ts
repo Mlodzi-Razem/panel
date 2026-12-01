@@ -17,19 +17,12 @@
 
 import {uploadSignedDeclaration} from "@/panel-api/recruitment/declarationForm";
 
-/** Signed declarations are small vector PDFs; the 10 MiB ceiling leaves a margin over
- *  the ~5 MiB output of the mObywatel/eDO signing flows. */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 function jsonError(status: number, code: string): Response {
     return Response.json({code}, {status, headers: {"Cache-Control": "no-store"}});
 }
 
-/**
- * Public BFF proxy for the signed-declaration upload (a route handler, not a server action:
- *  server actions cap bodies at 1 MiB). Validates the obvious client mistakes itself, then
- *  forwards to the contract API whose signature verification decides. The token is never logged.
- */
 export async function POST(request: Request, context: {params: Promise<{token: string}>}): Promise<Response> {
     const {token} = await context.params;
 
@@ -54,8 +47,6 @@ export async function POST(request: Request, context: {params: Promise<{token: s
     const result = await uploadSignedDeclaration(token, file);
     switch (result.kind) {
         case "signed":
-            // The wire carries no timestamps (contract: `{status:"SIGNED"}`) — the final
-            // screen is content-free by design (anti-enumeration, review fix-pass).
             return Response.json(
                 {status: "SIGNED"},
                 {status: 200, headers: {"Cache-Control": "no-store"}},

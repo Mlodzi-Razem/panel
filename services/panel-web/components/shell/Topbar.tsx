@@ -43,7 +43,6 @@ export default function Topbar({groups, menuExpanded, onToggleMenu, account}: {
     const submit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const q = String(new FormData(event.currentTarget).get('q') ?? '').trim();
-        // TODO: one search over people, threads and files; for now the existing member search is the only target
         if (canSearchMembers && q) {
             router.push(`/members?q=${encodeURIComponent(q.slice(0, 100))}`);
         }

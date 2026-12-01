@@ -30,10 +30,6 @@ import styles from "./Shell.module.scss";
 
 export type SidebarUser = { name: string; email?: string | null; image?: string | null };
 
-/**
- * Application frame from the mock-ups: white top bar, light side menu (collapsible to 68 px icons on desktop,
- * a drawer below 768 px) and a bottom navigation on phones. The skip link is the first focusable element (C9).
- */
 export default function AppShell({user, groups, children}: React.PropsWithChildren<{
     user: SidebarUser;
     groups: NavGroup[];
@@ -42,7 +38,6 @@ export default function AppShell({user, groups, children}: React.PropsWithChildr
     const pathname = usePathname();
     const mobile = useIsMobile();
     const [collapsed, setCollapsed] = useSidebarCollapsed();
-    // the drawer closes itself on navigation: it is "open" only for the path it was opened on
     const [drawerPath, setDrawerPath] = useState<string | null>(null);
     const drawerOpen = mobile && drawerPath === pathname;
     const expanded = mobile ? drawerOpen : !collapsed;

@@ -26,13 +26,6 @@ import { recordCaseDecisionAction } from "@/app/actions/recruitment";
 import { CaseDecision } from "@/panel-api/members/recruitment";
 import { FormattedCaseDate } from "@/components/recruitment/format";
 
-/**
- * The collegial resolutions of the admission: ZK approval (the global RECRUITMENT_APPROVE role records
- * it) and the ZO admission resolution (the district RECRUITMENT_MANAGE role records it, after the ZK
- * approval exists). Both are only writable in ZK_VOTING and never flip the status by themselves —
- * they are the conditions the ACCEPTED admission checks. The kind is pinned by which
- * form the operator is allowed to see; the deciding body is implied by the kind.
- */
 export default function CaseDecisions({
     caseId,
     decisions,
@@ -75,16 +68,13 @@ export default function CaseDecisions({
             <TextField name="decidedOn"
                        type="date"
                        label={t("decidedOn")}
-                       required
-                       hint={t("decisions.zkApprovalHint")}/>
+                       required/>
             <TextField name="signature"
                        label={t("resolutionSignature")}
-                       required
-                       hint={t("resolutionSignatureHint")}/>
+                       required/>
             <TextAreaField name="note"
                            label={t("resolutionNote")}
-                           maxLength={2000}
-                           hint={t("resolutionNoteHint")}/>
+                           maxLength={2000}/>
         </ActionForm>}
 
         {inVoting && canManage && !hasResolution && <ActionForm
@@ -97,17 +87,13 @@ export default function CaseDecisions({
                        type="date"
                        label={t("decidedOn")}
                        required
-                       hint={hasZkApproval
-                           ? t("resolutionSignatureHint")
-                           : t("decisions.resolutionNeedsZkFirst")}/>
+                       hint={hasZkApproval ? undefined : t("decisions.resolutionNeedsZkFirst")}/>
             <TextField name="signature"
                        label={t("resolutionSignature")}
-                       required
-                       hint={t("resolutionSignatureHint")}/>
+                       required/>
             <TextAreaField name="note"
                            label={t("resolutionNote")}
-                           maxLength={2000}
-                           hint={t("resolutionNoteHint")}/>
+                           maxLength={2000}/>
         </ActionForm>}
 
         {inVoting && !canApprove && !hasZkApproval && canManage && !hasResolution

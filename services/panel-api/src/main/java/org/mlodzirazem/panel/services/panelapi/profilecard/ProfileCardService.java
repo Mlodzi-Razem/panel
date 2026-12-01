@@ -25,8 +25,11 @@ import org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException;
 import org.mlodzirazem.panel.services.panelapi.directory.sync.ProfileSyncPort;
 import org.mlodzirazem.panel.services.panelapi.directory.sync.ProfileSyncProperties;
 import org.mlodzirazem.panel.services.panelapi.members.AffiliationService;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyScope;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyMembership;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyTemplate;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMemberRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -34,22 +37,28 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * Computes the business card and the directory target of a member from the register: active mandates (the same source
- * as the function history), the primary district and the office derived from it. Nothing here talks to Google except
- * the optional photo lookup, which fails soft.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 @EnableConfigurationProperties(ProfileSyncProperties.class)
 public class ProfileCardService {
     private static final String ELLIPSIS = "…";
+    private static final List<BodyKind> KIND_ORDER = List.of(BodyKind.NATIONAL_BOARD, BodyKind.NATIONAL_COUNCIL,
+        BodyKind.PRESS_SPOKESPERSON, BodyKind.NATIONAL_IT_PROXY, BodyKind.PEER_COURT, BodyKind.AUDIT_COMMISSION,
+        BodyKind.ELECTORAL_COMMISSION, BodyKind.TEAM, BodyKind.GENERAL_ASSEMBLY, BodyKind.DISTRICT_BOARD,
+        BodyKind.DISTRICT_COMMISSIONER, BodyKind.LOCAL_CIRCLE, BodyKind.DISTRICT_ASSEMBLY, BodyKind.DISTRICT);
+    private static final List<String> ROLE_ORDER = List.of("CHAIR", "PRESIDIUM_CO_CHAIR", "COORDINATOR", "VICE_CHAIR",
+        "VICE_COORDINATOR", "SECRETARY", "TREASURER", "DISTRICT_TREASURER", "SPOKESPERSON", "PROXY");
+    private static final Comparator<TBodyMembership> IMPORTANCE = Comparator
+        .comparingInt((TBodyMembership bm) -> scopeRank(bm.getBody()))
+        .thenComparingInt(bm -> kindRank(bm.getBody()))
+        .thenComparingInt(bm -> roleRank(bm.getMemberType().getCode()))
+        .thenComparing(TBodyMembership::getValidFrom)
+        .thenComparing(TBodyMembership::getId);
 
     private final TMemberRepository members;
     private final BodyMembershipService memberships;
@@ -72,7 +81,6 @@ public class ProfileCardService {
             functions, title(active), email == null ? null : photo(email));
     }
 
-    /** The directory target of the member, empty when the member has no work address (nothing to mirror to). */
     @Transactional(readOnly = true)
     Optional<ProfileTarget> target(long memberId) {
         TMember member = members.findById(memberId).orElse(null);
@@ -93,18 +101,41 @@ public class ProfileCardService {
         return properties.buildingPrefix() + districtId;
     }
 
-    /** Functions joined with the configured separator; a member without one gets the member title; cut to the limit. */
     String title(List<TBodyMembership> active) {
-        LinkedHashSet<String> labels = new LinkedHashSet<>();
-        active.forEach(bm -> labels.add(bm.getMemberType().getName().strip() + " " + bm.getBody().getName().strip()));
+        String label = active.stream().min(IMPORTANCE)
+            .map(bm -> bm.getMemberType().getName().strip() + " " + bm.getBody().getName().strip())
+            .orElse(properties.memberTitle());
 
-        return limit(labels.isEmpty() ? properties.memberTitle() : String.join(properties.titleSeparator(), labels));
+        return limit(label);
     }
 
     String limit(String title) {
         int max = Math.max(properties.maxTitleLength(), 2);
 
         return title.length() <= max ? title : title.substring(0, max - 1).stripTrailing() + ELLIPSIS;
+    }
+
+    private static int scopeRank(TBody body) {
+        TBodyTemplate template = body.getBodyTemplate();
+
+        return template != null && template.getScope() == BodyScope.GLOBAL ? 0 : 1;
+    }
+
+    private static int kindRank(TBody body) {
+        BodyKind kind = body.kind();
+        int index = kind == null ? -1 : KIND_ORDER.indexOf(kind);
+
+        return index < 0 ? KIND_ORDER.size() : index;
+    }
+
+    private static int roleRank(@Nullable String code) {
+        int index = code == null ? -1 : ROLE_ORDER.indexOf(code);
+
+        if (index >= 0) {
+            return index;
+        }
+
+        return "MEMBER".equals(code) ? ROLE_ORDER.size() + 1 : ROLE_ORDER.size();
     }
 
     private static List<TBodyMembership> sorted(List<TBodyMembership> active) {

@@ -62,8 +62,6 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
     }
 
     const {body, composition, memberTypes, advisories, access} = result.data;
-    // details, deletion and the correction of a mistaken entry stay with BODIES_MANAGE; the composition itself
-    // is edited by everyone whose BODY_COMPOSITION_MANAGE reaches this organ
     const canManage = access.canManageBodies;
     const canEdit = access.canManageComposition;
     const canSeeResources = canEdit || access.canManageLinkedResources;
@@ -99,7 +97,7 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
             </EditCard>
             : null}
 
-        <Card id="composition" title={tc('title')} hint={canEdit ? tc('hint') : undefined}>
+        <Card id="composition" title={tc('title')}>
             {advisories.map(advisory => <Notice key={advisory.code} tone="warning">
                 {t.has(`advisories.${advisory.code}`)
                     ? t(`advisories.${advisory.code}`, {current: advisory.current, expected: advisory.expected ?? ''})
@@ -146,25 +144,24 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
                 </TableWrap>}
         </Card>
 
-        {canEdit && <Card id="assign" title={tc('addTitle')} hint={tc('addHint')}>
+        {canEdit && <Card id="assign" title={tc('addTitle')}>
             {memberTypes.length === 0
                 ? <p>{tc('noRoles')}</p>
                 : <AssignFunctionForm bodyId={id} bodyKind={body.kind} memberTypes={memberTypes}/>}
         </Card>}
 
         {resources && (resources.ok
-            ? <Card id="resources" title={tc('resources.title')} hint={tc('resources.hint')}>
+            ? <Card id="resources" title={tc('resources.title')}>
                 <LinkedResourcesPanel bodyId={id} resources={resources.data} canManage={access.canManageLinkedResources}/>
             </Card>
             : <ApiErrorNotice error={resources.error}/>)}
 
         {sync && (sync.ok
-            ? <Card id="sync" title={tc('sync.title')} hint={tc('sync.hint')}>
+            ? <Card id="sync" title={tc('sync.title')}>
                 <SyncPanel bodyId={id} initial={sync.data}/>
             </Card>
             : <ApiErrorNotice error={sync.error}/>)}
 
-        {/* A seeded organ never shows the action — the panel's catalogue is not editable here. */}
         {canManage && !body.seeded && <Card id="hazard"
                                             title={t('hazardTitle')}
                                             hint={t('hazardHint')}>

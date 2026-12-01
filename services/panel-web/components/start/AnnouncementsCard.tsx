@@ -31,7 +31,7 @@ export default function AnnouncementsCard({news}: { news: Announcements }) {
     const t = useTranslations('start');
     const manageable = new Set(news.publishableBodies.map(b => b.id));
 
-    return <Card id="start-news" title={t('newsTitle')} hint={t('newsHint')}>
+    return <Card id="start-news" title={t('newsTitle')}>
         {news.items.length === 0
             ? <EmptyState icon={<MegaphoneIcon aria-hidden/>} title={t('newsEmpty')}/>
             : <ul className={styles.news}>

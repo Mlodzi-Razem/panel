@@ -54,7 +54,6 @@ export default function RecruitmentCasesTable({page}: { page: CasePage }) {
         <tbody>
             {page.items.map(item => <tr key={item.id}>
                 <td>
-                    {/* RODO: the candidate's contact data lives in the detail view only — the list row shows the name alone. */}
                     <NameCell
                         name={candidateName(item) || `#${item.id}`}
                         href={`/rekrutacja/${item.id}`}/>

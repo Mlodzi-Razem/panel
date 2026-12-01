@@ -58,12 +58,10 @@ export default async function FeeCardPage({params}: { params: Promise<{ id: stri
         </Page>;
     }
 
-    // a decision about one's own fees belongs to another fee manager
     const manager = managesFees(me);
     const own = me.member.id === memberId;
     const canEdit = manager && !own;
     const [member, tiers, ibans] = await Promise.all([
-        // reading the member record needs its own permission; without it the card shows the reference only
         me.canSeeMembers ? getMember(memberId) : Promise.resolve(null),
         listTiers(),
         manager ? listIbans(memberId) : Promise.resolve(null),
@@ -104,7 +102,7 @@ export default async function FeeCardPage({params}: { params: Promise<{ id: stri
             {canEdit && tiers.ok && <AssignTierForm memberId={memberId} currentMonth={currentMonth}
                                                     tiers={tiers.data.filter(tier => tier.active)}/>}
         </Card>
-        {manager && <Card title={t('ibans')} hint={t('ibansHint')} id="ibans">
+        {manager && <Card title={t('ibans')} id="ibans">
             {ibans && !ibans.ok && <ApiErrorNotice error={ibans.error}/>}
             {ibans?.ok && (ibans.data.length === 0
                 ? <p><Muted>{t('noIbans')}</Muted></p>

@@ -23,10 +23,6 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * The business card of a member as the API shows it. By design it has no phone number and no private address; the
- * photo is the Google profile picture (when the directory is on).
- */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ProfileCard(
     long memberId,
@@ -43,7 +39,6 @@ public record ProfileCard(
     public record District(long id, String name) {
     }
 
-    /** The office mirrored in Google as a building; one per district, no address. */
     public record Office(String buildingId, String name) {
     }
 
