@@ -1,15 +1,9 @@
 panel:
   k8s:
     prometheus:
-      release: kube-prometheus-stack #make sure that it matches the release name used during installation
-      # PodMonitors require the monitoring.coreos.com CRDs (kube-prometheus-stack
-      # or the prometheus-operator-crd bundle). On clusters without them — e.g. a
-      # plain MicroK8s — turn this off; the services then run without scrape objects.
+      release: kube-prometheus-stack
       podMonitors:
         enabled: true
-  # ----------------------------------
-  # version: 1.35.0
-  # ----------------------------------
   jaeger:
     enabled: true
     image: jaegertracing/jaeger:2.13.0
@@ -37,55 +31,35 @@ panel:
           username: superuser
           password: TEST_SUPERUSER_PASSWORD
 
-  # ----------------------------------
-  # jdbcUrl: jdbc:postgresql://postgres.mrpanel-database.svc.cluster.local:5432/mrpanel
-  # ----------------------------------
   api:
     affinity: { }
     replicaResources:
       maximumMemoryMb: 2048
       requestedCpuCores: 2
     image: ghcr.io/mlodzi-razem/panel-api:0.0.0-MRPANEL-SNAPSHOT
-    # Name of a pre-created docker-registry Secret (dockerconfigjson) for
-    # pulling private images; unset = no imagePullSecrets.
     imagePullSecret: ''
     service:
       type: ClusterIP
-    # Persistent volume of the signed declarations and paper scans (personal data). The chart keeps the claim on
-    # helm uninstall. ReadWriteOnce: on a multi-node cluster a rolling update needs both pods on one node.
     declarations:
-      # Use a claim created outside the chart instead of "panel-api-declarations"; the two settings below are then unused.
       existingClaim: ''
-      # Empty = the cluster's default StorageClass. Immutable once the claim exists.
       storageClassName: ''
       sizeGigabytes: 1
     hpa:
-      enabled: false #multiple replicas are not supported at the moment because of the lack of external cache support
+      enabled: false
     cache:
-      externalized: false #cache externalization is not supported at the moment
+      externalized: false
     networkPolicy:
       enabled: true
-      monitoringNamespace: monitoring #namespace from which the management port (9080) may be scraped
+      monitoringNamespace: monitoring
     config:
-      #-- application.yaml format. Can be string or map. --
-      # See `services/panel-api/src/main/resources/panel.yaml` for reference
       panel: {}
-      #------------------------------
-  # Transactional e-mail through Microsoft Graph (the Entra app sends as one mailbox via Exchange RBAC for Applications, see panel.secrets.entra).
-  # Off by default; the sender must be a mailbox in the association's own domain, never *.onmicrosoft.com.
-  # provider graph (default) | gmail. gmail sends through the Gmail API as the sender mailbox with the Google service
-  # account (panel.secrets.googleDirectory; domain-wide delegation of the gmail.send scope). Needs no Graph credential.
   mail:
     enabled: false
     provider: graph
     sender: ''
     dailyExternalLimit: 300
-  # Identity provider of the sign-in. entra (default): Microsoft 365 + Teams (panel.secrets.entra).
-  # google: Google Workspace (needs the OAuth client in panel.secrets.google.oauth and a real workspaceDomain below);
-  # the stage keeps entra and needs no Google secret.
   identity:
-    provider: entra
-  # Google Workspace adapters of panel-api, off by default (the key is panel.secrets.googleDirectory).
+    provider: google
   google:
     directory:
       enabled: false
@@ -94,15 +68,12 @@ panel:
       enabled: false
       dryRun: true
       removalsEnabled: false
-    # Keyless service account access (Workload Identity Federation); see docs/adoc/google-workspace/workload-identity.adoc.
     workloadIdentity:
       enabled: false
       audience: ''
-    # Business card mirror (docs/adoc/google-workspace/profile-sync.adoc): dry-run first; writes need directory.writeEnabled.
     profileSync:
       enabled: false
       dryRun: true
-  # Activity notifications (docs/adoc/google-workspace/notifications.adoc). The Panel bell is always on.
   notifications:
     dryRun: false
     retentionDays: 180
@@ -115,12 +86,9 @@ panel:
       digestAt: '07:30'
     summary:
       enabled: true
-  # Panel MR Chat app endpoint (POST /chat/events); the gateway routes it only while enabled.
   chatEvents:
     enabled: false
     audience: ''
-  # Payment instructions on the members' fees page. While bankAccount is empty the page shows no account number.
-  # titleTemplate must contain {reference}; the default is the association's transfer title.
   fees:
     bankAccount: ''
     recipientName: ''
@@ -137,8 +105,6 @@ panel:
       maximumMemoryMb: 768
       requestedCpuCores: 0.5
     image: ghcr.io/mlodzi-razem/panel-web:0.0.0-MRPANEL-SNAPSHOT
-    # Name of a pre-created docker-registry Secret (dockerconfigjson) for
-    # pulling private images; unset = no imagePullSecrets.
     imagePullSecret: ''
     service:
       type: ClusterIP
@@ -153,47 +119,25 @@ panel:
           stabilizationWindowSeconds: 300
         scaleUp:
           stabilizationWindowSeconds: 5
-    # ----------------------------------
-    # hpa:
-    #   enabled: false
-    # replicas: 2
-    # ----------------------------------
     rollingUpdates:
-      enabled: true #requires `replicas` or `minReplicas` > 1
+      enabled: true
       maxSurge: 1
       maxUnavailable: 1
-    # ----------------------------------
-    # rollingUpdates:
-    #   enabled: false
-    # ----------------------------------
   gateway:
     install: true
-    # ----------------------------------
-    # install: false
-    # ----------------------------------
     gatewayClass: istio
     domains:
       - panel.mlodzirazem.org
     tls:
-      # Which issuer provisions panel-ssl-cert. "origin-ca" keeps the Cloudflare
-      # Origin CA flow this chart was built with (origin-ca-issuer controller +
-      # an API token; the zone is proxy=orange in Cloudflare). "letsencrypt"
-      # switches to a cert-manager ACME ClusterIssuer whose HTTP-01 challenge is
-      # solved through the extra port-80 listener on the panel Gateway — use it
-      # when the domain resolves straight to this cluster without Cloudflare's
-      # proxy; it needs cert-manager >= 1.16 with Gateway API support enabled.
       issuer: origin-ca
-      # ACME account e-mail for the Lets Encrypt issuer (required when issuer
-      # is "letsencrypt"; a public value, not a secret).
       acmeEmail: ''
 
-  #For autocompletion and linting purposes only. Define your secrets in a separate file.
   secrets:
     panel:
       web:
         metricsToken: '{{ fail "Missing panel.secrets.panel.web.metricsToken" }}'
         nextauthToken: '{{ fail "Missing panel.secrets.panel.web.nextauthToken" }}'
-      apiAuthSecret: '{{ fail "Missing panel.secrets.panel.apiAuthSecret" }}' #at least 32 bytes, e.g. `openssl rand -base64 48`
+      apiAuthSecret: '{{ fail "Missing panel.secrets.panel.apiAuthSecret" }}'
     postgres:
       database: '{{ fail "Missing panel.secrets.postgres.database" }}'
       admin:
@@ -215,16 +159,12 @@ panel:
       password: '{{ fail "Missing panel.secrets.smtp.password" }}'
     cloudflare:
       apiKey: '{{ fail "Missing panel.secrets.cloudflare.apiKey" }}'
-    # The Panel MR app registration in Microsoft Entra. Leave empty to disable Microsoft 365 sign-in and the Teams app;
-    # the tenant and client IDs alone enable the Teams app, the secret also enables sign-in in the browser,
-    # and the certificate with its key signs panel-api's Graph lookups (the tenant blocks client secrets).
     entra:
       tenantId: ''
       clientId: ''
       clientSecret: ''
       clientCertificate: ''
       clientCertificateKey: ''
-    # Google Directory adapter (service account with domain-wide delegation). Leave empty unless panel.google.directory.enabled.
     googleDirectory:
       serviceAccountEmail: ''
       privateKey: ''

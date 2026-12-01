@@ -30,7 +30,6 @@ spec:
         instrumentation.opentelemetry.io/inject-java: "panel-otel-instrumentation"
     spec:
       serviceAccountName: panel-api
-      {{- /* Optional pre-created docker-registry Secret for private images. */ -}}
       {{- with .Values.panel.api.imagePullSecret }}
       imagePullSecrets:
         - name: {{ tpl . $ | quote }}
@@ -45,21 +44,17 @@ spec:
           persistentVolumeClaim:
             claimName: {{ tpl (.Values.panel.api.declarations.existingClaim | default "panel-api-declarations") . }}
         {{- if $wifEnabled }}
-        # Workload Identity Federation: a short-lived token of the panel-api service account for Google STS only
         - name: google-token
           projected:
             defaultMode: 0444
             sources:
               - serviceAccountToken:
-                  # the provider's default audience: https: + its resource name (//iam.googleapis.com/...)
                   audience: {{ print "https:" $wif.audience | quote }}
                   expirationSeconds: 3600
                   path: token
         {{- end }}
       hostname: {{ .Release.Namespace }}-panel-api
       initContainers:
-        # Hands the volume to the API user and closes it to everyone else. Needed because kubelet's fsGroup
-        # does not apply to hostPath-backed classes (microk8s-hostpath). The only root container of the pod.
         - name: declarations-permissions
           image: {{ tpl (.Values.panel.api.image | default $defaultImage) . }}
           imagePullPolicy: IfNotPresent
@@ -122,12 +117,10 @@ spec:
                   key: password
                   name: {{ $postgresSecret }}
                   optional: false
-            # e-declaration: files go to the persistent volume, the candidate link to the public web address
             - name: PANEL_DECLARATIONS_DIR
               value: {{ $declarationsMountPath }}
             - name: PANEL_WEB_URL
               value: {{ tpl .Values.panel.web.url . | quote }}
-            # use the configuration file defined in panel.api.config
             - name: PANEL_CONFIG_FILE_PATH
               value: {{ $configMountPath }}/panel-pod-config.yaml
             - name: PANEL_API_AUTH_SECRET
@@ -144,9 +137,8 @@ spec:
                   name: panel-api-auth
                   optional: true
             {{- end }}
-            # identity provider (entra by default) and the Google Workspace adapters: all off unless values enable them
             - name: PANEL_IDENTITY_PROVIDER
-              value: {{ (.Values.panel.identity | default dict).provider | default "entra" | quote }}
+              value: {{ (.Values.panel.identity | default dict).provider | default "google" | quote }}
             - name: PANEL_GOOGLE_WORKSPACE_DOMAIN
               value: {{ tpl .Values.panel.web.auth.google.workspaceDomain . | quote }}
             - name: PANEL_GOOGLE_CLIENT_ID
@@ -182,7 +174,6 @@ spec:
             {{- end }}
             {{- end }}
             {{- with .Values.panel.notifications }}
-            # activity notifications: the Panel bell is always on; Chat and e-mail only when enabled here
             - name: PANEL_NOTIFICATIONS_DRY_RUN
               value: {{ .dryRun | quote }}
             - name: PANEL_NOTIFICATIONS_RETENTION_DAYS
@@ -217,7 +208,6 @@ spec:
               value: {{ print $googleTokenDir "/token" | quote }}
             {{- end }}
             {{- with .Values.panel.mail }}
-            # transactional mail (M5): off unless panel.mail.enabled; the sender must be in the association's own domain
             - name: PANEL_MAIL_ENABLED
               value: {{ .enabled | default false | quote }}
             - name: PANEL_MAIL_PROVIDER
@@ -249,9 +239,14 @@ spec:
               value: {{ .Release.Namespace }}
             - name: management.observations.key-values.version
               value: {{ .Chart.AppVersion }}
-            # enable JSON logging
             - name: logging.structured.format.console
               value: "ecs"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 9080
+            periodSeconds: 5
+            failureThreshold: 30
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness

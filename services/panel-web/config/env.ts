@@ -51,7 +51,7 @@ const PanelEnv: Record<PanelEnvKeyName, string> = REQUIRED_ENV_VARS_NAMES
 export default PanelEnv;
 
 const OPTIONAL_ENV_VARS = {
-    PANEL_IDENTITY_PROVIDER: 'The identity provider members sign in with: "entra" (the default, Microsoft 365 and Teams) or "google" (Google Workspace)',
+    PANEL_IDENTITY_PROVIDER: 'The identity provider members sign in with: "google" (the default, Google Workspace) or "entra" (Microsoft 365 and Teams)',
     PANEL_GOOGLE_CLIENT_ID: 'The OAuth client ID of the Panel web client in Google Cloud; with the secret, enables Google sign-in when PANEL_IDENTITY_PROVIDER=google',
     PANEL_GOOGLE_CLIENT_SECRET: 'The OAuth client secret of PANEL_GOOGLE_CLIENT_ID',
     PANEL_GOOGLE_WORKSPACE_DOMAIN: 'The Google Workspace primary domain whose accounts may sign in (the hd claim); defaults to mlodzirazem.org',
@@ -71,24 +71,14 @@ function optional(name: PanelOptionalEnvKeyName): string | undefined {
 export type EntraConfig = {
     tenantId: string;
     clientId: string;
-    /** Browser sign-in credential (client secret); used when no certificate is configured. */
     clientSecret?: string;
-    /**
-     * Browser sign-in credential (certificate + PKCS#8 key, PEM); signs an OAuth 2.0 client assertion and takes
-     * precedence over the client secret, as in panel-api.
-     */
     clientCertificate?: { certificate: string; key: string };
 };
 
-/** PEM from an env value: Kubernetes passes real newlines, .env files often carry literal "\n". */
 function pem(name: PanelOptionalEnvKeyName): string | undefined {
     return optional(name)?.replace(/\\n/g, '\n');
 }
 
-/**
- * Microsoft Entra settings, or undefined when Entra is not configured. Teams SSO needs the tenant and client IDs;
- * browser sign-in additionally needs a credential: a certificate with its key, or a client secret.
- */
 export function entraConfig(): EntraConfig | undefined {
     const tenantId = optional('PANEL_ENTRA_TENANT_ID');
     const clientId = optional('PANEL_ENTRA_CLIENT_ID');
@@ -110,19 +100,14 @@ export function entraConfig(): EntraConfig | undefined {
 
 export type IdentityProviderKind = 'entra' | 'google';
 
-/**
- * Which identity provider panel-web signs members in with. "entra" (the default, also for an empty value) is the
- * Microsoft 365 behaviour and needs nothing of Google; "google" switches to Google Workspace. Any other value is a
- * configuration error, not a silent fallback.
- */
 export function identityProvider(): IdentityProviderKind {
     const value = optional('PANEL_IDENTITY_PROVIDER')?.toLowerCase();
 
-    if (value === undefined || value === 'entra') {
-        return 'entra';
-    }
-    if (value === 'google') {
+    if (value === undefined || value === 'google') {
         return 'google';
+    }
+    if (value === 'entra') {
+        return 'entra';
     }
     throw new Error('PANEL_IDENTITY_PROVIDER must be "entra" or "google"');
 }
@@ -130,11 +115,9 @@ export function identityProvider(): IdentityProviderKind {
 export type GoogleConfig = {
     clientId: string;
     clientSecret: string;
-    /** The Workspace primary domain: the required `hd` claim and e-mail domain. */
     workspaceDomain: string;
 };
 
-/** Google sign-in settings, or undefined when the client ID or secret is missing. */
 export function googleConfig(): GoogleConfig | undefined {
     const clientId = optional('PANEL_GOOGLE_CLIENT_ID');
     const clientSecret = optional('PANEL_GOOGLE_CLIENT_SECRET');
@@ -152,11 +135,6 @@ export function googleConfig(): GoogleConfig | undefined {
 
 const TRUSTED_PROXY_HOPS_ENV_VAR = 'PANEL_TRUSTED_PROXY_HOPS';
 
-/**
- * How many trusted proxies in front of panel-web append to X-Forwarded-For. 0 (the default, and whenever the
- * chain does not preserve the client address, e.g. behind a plain TCP forwarder) disables the per-client limit
- * of the public join form; the global limits of panel-api still apply.
- */
 export function trustedProxyHops(): number {
     const hops = Number(process.env[TRUSTED_PROXY_HOPS_ENV_VAR]?.trim() || '0');
     return Number.isInteger(hops) && hops > 0 ? hops : 0;
@@ -164,12 +142,6 @@ export function trustedProxyHops(): number {
 
 const RECRUITMENT_DECLARATION_MOCK_ENV_VAR = 'PANEL_RECRUITMENT_DECLARATION_MOCK';
 
-/**
- * When "1", the anonymous candidate declaration form at /rekrutacja/deklaracja/[token]
- * answers from the in-panel mock adapter (panel-api/recruitment/mockDeclarationFormApi)
- * instead of the real backend. Development and demo switch only; production leaves it unset
- * and routes the contract calls to PANEL_API_URL. See the README next to the page.
- */
 export function recruitmentDeclarationMockEnabled(): boolean {
     return process.env[RECRUITMENT_DECLARATION_MOCK_ENV_VAR]?.trim() === '1';
 }

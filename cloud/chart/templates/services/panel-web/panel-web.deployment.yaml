@@ -28,7 +28,6 @@ spec:
         instrumentation.opentelemetry.io/inject-nodejs: "panel-otel-instrumentation"
     spec:
       hostname: {{ .Release.Namespace }}-panel-web
-      {{- /* Optional pre-created docker-registry Secret for private images. */ -}}
       {{- with .Values.panel.web.imagePullSecret }}
       imagePullSecrets:
         - name: {{ tpl . $ | quote }}
@@ -78,7 +77,7 @@ spec:
                   key: nextauth-secret
                   name: panel-web-secret
             - name: PANEL_IDENTITY_PROVIDER
-              value: {{ (.Values.panel.identity | default dict).provider | default "entra" | quote }}
+              value: {{ (.Values.panel.identity | default dict).provider | default "google" | quote }}
             - name: PANEL_GOOGLE_WORKSPACE_DOMAIN
               value: {{ tpl .Values.panel.web.auth.google.workspaceDomain . | quote }}
             - name: NEXTAUTH_URL
