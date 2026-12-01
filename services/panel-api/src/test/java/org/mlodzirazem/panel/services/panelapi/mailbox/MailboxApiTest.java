@@ -17,6 +17,7 @@
 
 package org.mlodzirazem.panel.services.panelapi.mailbox;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,8 +34,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,7 +91,7 @@ class MailboxApiTest extends ApiTestSupport {
     @Test
     void unreadReturnsTheInboxCount() {
         connect();
-        GMAIL.stubFor(get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).willReturn(aResponse()
+        GMAIL.stubFor(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).willReturn(aResponse()
             .withHeader("Content-Type", "application/json").withBody("{\"threadsUnread\":3}")));
 
         Res res = get(member, "/mailbox/unread");
@@ -104,7 +103,7 @@ class MailboxApiTest extends ApiTestSupport {
     @Test
     void jsonSendReturnsIdAndThread() {
         connect();
-        GMAIL.stubFor(post(urlPathEqualTo("/gmail/v1/users/me/messages/send")).willReturn(aResponse()
+        GMAIL.stubFor(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/messages/send")).willReturn(aResponse()
             .withHeader("Content-Type", "application/json").withBody("{\"id\":\"m1\",\"threadId\":\"t1\"}")));
 
         Res res = post(member, "/mailbox/send", Map.of("to", java.util.List.of("jan@example.org"), "subject", "Temat", "text", "Treść"));
@@ -117,7 +116,7 @@ class MailboxApiTest extends ApiTestSupport {
     @Test
     void throttlingBecomesServiceUnavailable() {
         connect();
-        GMAIL.stubFor(get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).willReturn(aResponse().withStatus(429)));
+        GMAIL.stubFor(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).willReturn(aResponse().withStatus(429)));
 
         Res res = get(member, "/mailbox/unread");
 

@@ -182,8 +182,4 @@ class GoogleUserTokensTest extends DomainTestSupport {
         assertThat(grants.view(member.getId()).status()).isEqualTo(GrantStatus.MISSING);
         assertThat(tokens.access(member.getId(), Set.of(GMAIL))).isEmpty();
     }
-
-    private int auditCount(String operation) {
-        return jdbc.queryForObject("SELECT count(*) FROM audited_operations WHERE operation_id = ?", Integer.class, operation);
-    }
 }
