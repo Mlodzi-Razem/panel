@@ -28,8 +28,8 @@ panel:
     summary:
       enabled: true
   chatEvents:
-    enabled: false
-    audience: ''
+    enabled: true
+    audience: '59865501255'
   jaeger:
     enabled: false
     gateway:
