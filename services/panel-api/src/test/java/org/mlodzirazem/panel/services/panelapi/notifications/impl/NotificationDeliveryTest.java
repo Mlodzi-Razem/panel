@@ -63,6 +63,8 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(properties = {
     "panel.notifications.chat.enabled=true",
     "panel.notifications.chat.min-interval=0s",
+    "panel.notifications.chat.quiet-from=00:00",
+    "panel.notifications.chat.quiet-to=00:00",
     "panel.notifications.mail.enabled=true",
     "panel.notifications.mail.digest-at=00:00",
     "panel.notifications.panel-base-url=https://panel.example.org"
