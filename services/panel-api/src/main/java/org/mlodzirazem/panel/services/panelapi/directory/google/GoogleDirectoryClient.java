@@ -62,6 +62,7 @@ public class GoogleDirectoryClient {
     private static final Pattern NUMERIC_ID = Pattern.compile("^[0-9]{1,32}$");
     private static final Pattern MEMBER_NUMBER = Pattern.compile("^[0-9]{6}$");
     private static final String ORGANIZATION = "organization";
+    private static final Pattern BUILDING_ID = Pattern.compile("^[a-z0-9-]{1,100}$");
     private static final int MAX_PAGES = 100;
 
     /** A group member entry; {@code role} is OWNER, MANAGER or MEMBER. */
@@ -74,11 +75,22 @@ public class GoogleDirectoryClient {
 
     private final GoogleDirectoryProperties properties;
     private final GoogleAccessToken token;
+    private final GoogleAccessToken buildingsToken;
     private final RestClient restClient;
 
     public GoogleDirectoryClient(GoogleDirectoryProperties properties, GoogleAccessToken token, RestClient restClient) {
+        this(properties, token, token, restClient);
+    }
+
+    /**
+     * @param buildingsToken the token for the Buildings API ({@code admin.directory.resource.calendar}); a separate one,
+     *                       so that a domain-wide delegation lacking that scope does not break the users and groups
+     */
+    public GoogleDirectoryClient(GoogleDirectoryProperties properties, GoogleAccessToken token,
+                                 GoogleAccessToken buildingsToken, RestClient restClient) {
         this.properties = properties;
         this.token = token;
+        this.buildingsToken = buildingsToken;
         this.restClient = restClient;
     }
 
@@ -175,6 +187,159 @@ public class GoogleDirectoryClient {
         }
 
         send(HttpMethod.PATCH, "/admin/directory/v1/users/{key}", checkedKey(userKey), Map.of("externalIds", externalIds));
+        return true;
+    }
+
+    /** The business card part of a user: organisations, desk locations and the photo; the rest of the user is not read. */
+    public Optional<GoogleProfile> getProfile(String userKey) {
+        requireEnabled();
+        String key = checkedKey(userKey);
+
+        try {
+            Map<String, Object> body = restClient.get()
+                .uri(properties.apiUrl() + "/admin/directory/v1/users/{key}?projection=full&viewType=admin_view", key)
+                .header("Authorization", "Bearer " + token.bearer())
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(JSON_OBJECT);
+
+            return Optional.ofNullable(body).map(GoogleDirectoryClient::toProfile);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) {
+                return Optional.empty();
+            }
+            throw failure(e);
+        } catch (RestClientException e) {
+            throw failure(e);
+        }
+    }
+
+    /**
+     * Writes the job title and department into the primary organisation entry (created when absent, every other key
+     * and entry kept) and, when {@code buildingId} is given, pins the user to that building through the {@code desk}
+     * location. Sends nothing when Google already holds exactly this.
+     *
+     * @return true when something was written
+     */
+    public boolean patchProfile(String userKey, String title, String department, @Nullable String buildingId,
+                                String floorName) {
+        requireWritable();
+        GoogleProfile profile = getProfile(userKey).orElseThrow(() -> new GoogleDirectoryException(Code.NOT_FOUND));
+        Map<String, Object> patch = new LinkedHashMap<>();
+
+        if (!title.equals(profile.title()) || !department.equals(profile.department())) {
+            List<Map<String, Object>> organizations = copyOf(profile.organizations());
+            Map<String, Object> primary = organizations.stream().filter(o -> Boolean.TRUE.equals(o.get("primary"))).findFirst()
+                .or(() -> organizations.stream().findFirst()).orElse(null);
+
+            if (primary == null) {
+                primary = new LinkedHashMap<>();
+                primary.put("type", "work");
+                organizations.add(primary);
+            }
+
+            primary.put("primary", true);
+            primary.put("title", title);
+            primary.put("department", department);
+            patch.put("organizations", organizations);
+        }
+
+        if (buildingId != null && !buildingId.equals(profile.buildingId())) {
+            List<Map<String, Object>> locations = copyOf(profile.locations());
+            Map<String, Object> desk = locations.stream().filter(l -> "desk".equals(l.get("type"))).findFirst().orElse(null);
+
+            if (desk == null) {
+                desk = new LinkedHashMap<>();
+                desk.put("type", "desk");
+                locations.add(desk);
+            }
+
+            desk.put("area", "desk");
+            desk.put("buildingId", buildingId);
+            desk.put("floorName", floorName);
+            patch.put("locations", locations);
+        }
+
+        if (patch.isEmpty()) {
+            return false;
+        }
+
+        send(HttpMethod.PATCH, "/admin/directory/v1/users/{key}", checkedKey(userKey), patch);
+        return true;
+    }
+
+    // ---- buildings --------------------------------------------------------------------------------------------
+
+    /** The name of the building, empty when there is none (or the building has no name). */
+    public Optional<String> getBuildingName(String buildingId) {
+        requireEnabled();
+
+        try {
+            Map<String, Object> body = restClient.get()
+                .uri(properties.apiUrl() + "/admin/directory/v1/customer/{customer}/resources/buildings/{id}",
+                    properties.customer(), checkedBuildingId(buildingId))
+                .header("Authorization", "Bearer " + buildingsToken.bearer())
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body(JSON_OBJECT);
+
+            return body == null ? Optional.empty() : Optional.of(string(body, "buildingName"));
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) {
+                return Optional.empty();
+            }
+            throw failure(e);
+        } catch (RestClientException e) {
+            throw failure(e);
+        }
+    }
+
+    /**
+     * Makes the building exist with this name: creates it (one floor, no address) or fixes its name; nothing is sent
+     * when it is already right. With {@code apply} false the Google state is only compared.
+     *
+     * @return true when the building was (or, without {@code apply}, would be) created or renamed
+     */
+    public boolean ensureBuilding(String buildingId, String name, String floorName, boolean apply) {
+        if (apply) {
+            requireWritable();
+        }
+
+        String id = checkedBuildingId(buildingId);
+        Optional<String> existing = getBuildingName(id);
+
+        if (existing.isPresent() && existing.get().equals(name)) {
+            return false;
+        }
+
+        if (apply) {
+            try {
+                if (existing.isEmpty()) {
+                    restClient.post()
+                        .uri(properties.apiUrl() + "/admin/directory/v1/customer/{customer}/resources/buildings",
+                            properties.customer())
+                        .header("Authorization", "Bearer " + buildingsToken.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .body(Map.of("buildingId", id, "buildingName", name, "floorNames", List.of(floorName)))
+                        .retrieve()
+                        .toBodilessEntity();
+                } else {
+                    restClient.patch()
+                        .uri(properties.apiUrl() + "/admin/directory/v1/customer/{customer}/resources/buildings/{id}",
+                            properties.customer(), id)
+                        .header("Authorization", "Bearer " + buildingsToken.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .body(Map.of("buildingName", name))
+                        .retrieve()
+                        .toBodilessEntity();
+                }
+            } catch (RestClientException e) {
+                throw failure(e);
+            }
+        }
+
         return true;
     }
 
@@ -359,6 +524,47 @@ public class GoogleDirectoryClient {
 
         log.warn("Google Directory call failed: {} {}", code, detail);
         return new GoogleDirectoryException(code);
+    }
+
+    private static String checkedBuildingId(String id) {
+        if (!BUILDING_ID.matcher(id).matches()) {
+            throw new GoogleDirectoryException(Code.INVALID_KEY);
+        }
+
+        return id;
+    }
+
+    private static List<Map<String, Object>> copyOf(List<Map<String, Object>> source) {
+        List<Map<String, Object>> copy = new ArrayList<>();
+        source.forEach(m -> copy.add(new LinkedHashMap<>(m)));
+        return copy;
+    }
+
+    private static GoogleProfile toProfile(Map<String, Object> user) {
+        List<Map<String, Object>> organizations = objects(user.get("organizations"));
+        List<Map<String, Object>> locations = objects(user.get("locations"));
+        Map<String, Object> primary = organizations.stream().filter(o -> Boolean.TRUE.equals(o.get("primary"))).findFirst()
+            .or(() -> organizations.stream().findFirst()).orElse(Map.of());
+        String building = locations.stream().filter(l -> "desk".equals(l.get("type"))).map(l -> string(l, "buildingId"))
+            .filter(b -> !b.isEmpty()).findFirst().orElse(null);
+        String photo = string(user, "thumbnailPhotoUrl");
+
+        return new GoogleProfile(string(primary, "title"), string(primary, "department"), building,
+            photo.isEmpty() ? null : photo, List.copyOf(organizations), List.copyOf(locations));
+    }
+
+    private static List<Map<String, Object>> objects(@Nullable Object raw) {
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        if (raw instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> m) {
+                    result.add(castMap(m));
+                }
+            }
+        }
+
+        return result;
     }
 
     private static GoogleUser toUser(Map<String, Object> user) {

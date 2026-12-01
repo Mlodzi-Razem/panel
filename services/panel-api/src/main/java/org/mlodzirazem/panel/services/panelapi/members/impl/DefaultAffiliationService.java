@@ -35,6 +35,8 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMemberDistrictAffiliation;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMemberDistrictAffiliationRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMemberRepository;
+import org.mlodzirazem.panel.services.panelapi.members.MemberPrimaryDistrictChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,6 +79,7 @@ class DefaultAffiliationService implements AffiliationService {
     private final CurrentMemberResolver currentMemberResolver;
     private final AuditLog auditLog;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     @Override
     @Transactional(readOnly = true)
@@ -182,6 +185,7 @@ class DefaultAffiliationService implements AffiliationService {
             validFrom == null ? today() : validFrom);
 
         auditLog.record(OPERATION_PRIMARY, payload(memberId, districtId));
+        events.publishEvent(new MemberPrimaryDistrictChanged(memberId));
 
         return created;
     }

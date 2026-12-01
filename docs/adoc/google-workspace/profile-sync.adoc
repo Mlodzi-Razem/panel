@@ -1,0 +1,65 @@
+= Wizytówka członka w Google: synchronizacja tytułu, okręgu i biura
+
+Dokument dla właściciela. Panel jest źródłem prawdy: po każdej zmianie mandatu (nadanie, zakończenie, unieważnienie,
+korekta) i zmianie okręgu głównego nadpisuje w profilu Google członka funkcję (`organizations[].title`), okręg
+(`department`) i biuro (`locations`, typ `desk`). Telefon i adres prywatny nigdy nie trafiają do wizytówki.
+
+== Co jest zapisywane
+
+[cols="1,3"]
+|===
+| Pole Google | Wartość z Panelu
+
+| `organizations[0].title`
+| Aktywne mandaty (funkcja i organ), rozdzielone „ · ”; członek bez funkcji: `Członek`. Tytuł dłuższy niż limit jest
+  obcinany z „…”.
+
+| `organizations[0].department`
+| Nazwa okręgu głównego.
+
+| `locations` (`type=desk`)
+| Budynek `okreg-<id okręgu>`, piętro `0`.
+
+| Budynek (Buildings API)
+| Jeden na okręg: `buildingId` = `okreg-<id okręgu>`, nazwa = nazwa okręgu, jedno piętro `0`, bez adresu (adresy później).
+|===
+
+Inne wpisy `organizations` i `locations` oraz klucze, których Panel nie zarządza (np. `costCenter`), zostają nietknięte.
+
+== Kroki dla właściciela
+
+. Admin console > Security > API controls > *Domain-wide delegation*, klient `panel-api`: dopisz zakres
+  `https://www.googleapis.com/auth/admin.directory.resource.calendar` (Buildings). Zakres
+  `admin.directory.user` jest już na liście. Token do budynków jest osobny, więc brak tego zakresu nie psuje użytkowników
+  ani grup, a jedynie wizytówkę.
+. Ustawienia (zmienne środowiskowe lub `values`):
++
+----
+PANEL_GOOGLE_PROFILE_SYNC_ENABLED=true
+PANEL_GOOGLE_PROFILE_SYNC_DRY_RUN=true     # najpierw sam podgląd
+----
+. Pierwsze uruchomienie w trybie `dry-run`: log pokazuje, które pola różnią się (numer członka i nazwy pól, bez
+  wartości). Gdy zgadza się z oczekiwaniem, ustaw `PANEL_GOOGLE_PROFILE_SYNC_DRY_RUN=false`
+  (zapisy wymagają też `PANEL_GOOGLE_DIRECTORY_WRITE_ENABLED=true`).
+. Ręcznie (ORGANS_ADMIN): `POST /api/v1/members/{id}/profile-sync` (jedna osoba) lub `POST /api/v1/members/profile-sync`
+  (wszyscy). Nocne uzgodnienie: 01:45 UTC (`panel.google.profile-sync.reconcile-cron`).
+
+== Ustawienia `panel.google.profile-sync.*`
+
+[cols="2,1,3"]
+|===
+| Klucz | Domyślnie | Znaczenie
+
+| `enabled` | `false` | Główny wyłącznik; wyłączony: żadne wywołanie Google.
+| `dry-run` | `true` | Tylko porównanie i log.
+| `provider` | `google` | `memory`: atrapa w pamięci (dev, testy).
+| `title-separator` | ` · ` | Separator funkcji w tytule.
+| `member-title` | `Członek` | Tytuł członka bez funkcji.
+| `max-title-length` | `200` | Limit długości tytułu (do potwierdzenia w dokumentacji Google).
+| `building-prefix` | `okreg-` | Przedrostek identyfikatora budynku.
+| `floor-name` | `0` | Nazwa jedynego piętra budynku.
+| `reconcile-cron` | `0 45 1 * * *` | Nocne uzgodnienie (UTC).
+|===
+
+Każdy rzeczywisty zapis zostawia w audycie zdarzenie `profilecard :: google-profile-synced` z nazwami zmienionych pól
+(bez wartości).

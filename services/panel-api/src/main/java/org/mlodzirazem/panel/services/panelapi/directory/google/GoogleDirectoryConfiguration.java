@@ -28,6 +28,7 @@ import org.springframework.web.client.RestClient;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * The Google Directory beans exist only when {@code panel.google.directory.enabled=true}; without it the application
@@ -36,12 +37,21 @@ import java.time.Duration;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({GoogleDirectoryProperties.class, GoogleWorkloadIdentityProperties.class})
 public class GoogleDirectoryConfiguration {
+    /** Buildings API; needed only by the business-card sync, and added to the domain-wide delegation by the owner. */
+    static final String BUILDINGS_SCOPE = "https://www.googleapis.com/auth/admin.directory.resource.calendar";
+
     @Bean
     @ConditionalOnProperty(name = "panel.google.directory.enabled", havingValue = "true")
     GoogleDirectoryClient googleDirectoryClient(GoogleDirectoryProperties properties, GoogleJwtSigner signer, Clock clock) {
         RestClient restClient = restClient();
 
-        return new GoogleDirectoryClient(properties, new GoogleAccessToken(properties, signer, restClient, clock), restClient);
+        // Buildings need their own scope; a token of its own keeps users and groups working where the delegation lacks it.
+        GoogleDirectoryProperties buildingsScope = new GoogleDirectoryProperties(properties.enabled(), properties.writeEnabled(),
+            properties.workspaceDomain(), properties.customer(), properties.serviceAccountEmail(), properties.privateKey(),
+            properties.delegatedAdmin(), properties.apiUrl(), properties.tokenUrl(), List.of(BUILDINGS_SCOPE));
+
+        return new GoogleDirectoryClient(properties, new GoogleAccessToken(properties, signer, restClient, clock),
+            new GoogleAccessToken(buildingsScope, signer, restClient, clock), restClient);
     }
 
     /**

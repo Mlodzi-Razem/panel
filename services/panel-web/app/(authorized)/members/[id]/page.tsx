@@ -25,10 +25,12 @@ import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import FieldInputs from "@/components/members/FieldInputs";
 import { Empty, GroupedFieldList, hasAnyField } from "@/components/members/format";
 import { BodyFunctionsCard, ElectoralRights, FunctionHistoryCard, functionHistoryPaging, MembershipEndNotice } from "@/components/members/MemberOverview";
+import ProfileCardView from "@/components/members/ProfileCardView";
 import SuspensionsCard from "@/components/members/SuspensionsCard";
 import RecordShell, { RecordTab, resolveTab } from "@/components/members/record/RecordShell";
 import RevealIdentifier from "@/components/members/RevealIdentifier";
 import { Card, Page } from "@/components/page/Page";
+import { getMemberCard } from "@/panel-api/members/card";
 import { FieldDef, fieldsOfGroups } from "@/panel-api/members/fields";
 import { listMembershipActs } from "@/panel-api/members/membershipActs";
 import { getMember, listDistricts } from "@/panel-api/members/members";
@@ -77,6 +79,7 @@ export default async function MemberPage({params, searchParams}: {
     const identifier = typeof fields['formalIdentifier'] === 'string' ? fields['formalIdentifier'] : null;
     const updateAction = updateMemberAction.bind(null, id);
     const history = access.manageFormal ? await listMembershipActs(id) : null;
+    const card = await getMemberCard(id);
 
     const tabs: RecordTab[] = [{key: 'details', label: t('tabDetails')}];
     if (member.affiliations) {
@@ -107,6 +110,8 @@ export default async function MemberPage({params, searchParams}: {
                         tabs={tabs}
                         activeTab={activeTab}>
         {activeTab === 'details' && <>
+            {card.ok && <ProfileCardView card={card.data}/>}
+
             {hasAnyField(fields, selfDefs) && (access.manageContact
                 ? <EditCard id="member-contact"
                             title={t('contactTitle')}

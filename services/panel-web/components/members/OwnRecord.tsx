@@ -28,7 +28,9 @@ import { Empty, GroupedFieldList, hasAnyField } from "@/components/members/forma
 import { BodyFunctionsCard, ElectoralRights, FunctionHistoryCard, functionHistoryPaging, MembershipEndNotice } from "@/components/members/MemberOverview";
 import AccessMatrix from "@/components/members/record/AccessMatrix";
 import RecordShell, { RecordTab, resolveTab } from "@/components/members/record/RecordShell";
+import ProfileCardView from "@/components/members/ProfileCardView";
 import { Card, LinkButton } from "@/components/page/Page";
+import { getOwnCard } from "@/panel-api/members/card";
 import { fieldsOfGroups } from "@/panel-api/members/fields";
 import { listOwnChangeRequests } from "@/panel-api/members/me";
 import { requireMe } from "@/panel-api/members/requireMe";
@@ -52,6 +54,7 @@ export default async function OwnRecord({basePath, tab, query = {}}: {
     const tm = await getTranslations('members');
     const session = await getPanelServerSession();
     const requests = await listOwnChangeRequests();
+    const card = await getOwnCard();
 
     const member = me.member;
     const fields = member.fields;
@@ -79,6 +82,8 @@ export default async function OwnRecord({basePath, tab, query = {}}: {
                         actions={hasFormal && !me.pendingChangeRequest
                             && <LinkButton href={`${basePath}#own-formal`} primary>{t('requestChange')}</LinkButton>}>
         {activeTab === 'details' && <>
+            {card.ok && <ProfileCardView card={card.data} own/>}
+
             <EditCard id="own-profile"
                       title={t('profileTitle')}
                       hint={t('profileHint')}
