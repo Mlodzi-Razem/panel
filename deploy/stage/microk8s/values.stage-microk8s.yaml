@@ -22,10 +22,40 @@ panel:
     provider: google
   # Keyless Google service account (docs/adoc/google-workspace/workload-identity.adoc): pool "panel", provider "stage".
   # Unused until a Google adapter is on (directory, Gmail); login is panel.identity.provider.
+  # Google Workspace on stage (owner, 2026-12-01): every adapter reads and reports, nothing is written to Google and no
+  # message leaves the Panel yet. Next step per adapter: dryRun false (and directory.writeEnabled true) once its dry-run
+  # log is reviewed. Needs panel.secrets.googleDirectory.delegatedAdmin in values.stage-secrets.yaml.
   google:
+    directory:
+      enabled: true
+      writeEnabled: false
+    groupSync:
+      enabled: true
+      dryRun: true
+      removalsEnabled: false
+    profileSync:
+      enabled: true
+      dryRun: true
     workloadIdentity:
       enabled: true
       audience: //iam.googleapis.com/projects/59865501255/locations/global/workloadIdentityPools/panel/providers/stage
+  # Activity notifications: the bell is live; Chat and e-mail only log what they would send (dryRun).
+  notifications:
+    dryRun: true
+    retentionDays: 180
+    chat:
+      enabled: true
+      quietFrom: '22:00'
+      quietTo: '07:00'
+    mail:
+      enabled: true
+      digestAt: '07:30'
+    summary:
+      enabled: true
+  # The Chat app endpoint stays off until the Chat app exists and its audience is known.
+  chatEvents:
+    enabled: false
+    audience: ''
   # Tracing: chart domyślnie stawia jaeger-all-in-one; na stage wyłączone
   # (klaster ma tempo+loki w observability — podpięcie to przyszła zmiana
   # chartu; ślady na dzień 1 zbierane nie są — patrz raport).
