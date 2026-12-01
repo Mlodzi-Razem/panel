@@ -28,7 +28,6 @@ import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Map;
 import java.util.Optional;
@@ -44,8 +43,18 @@ import static org.mockito.Mockito.when;
 class MailboxApiTest extends ApiTestSupport {
     private static final WireMockServer GMAIL = start();
 
-    @MockitoBean
-    GoogleUserTokens tokens;
+    static final GoogleUserTokens MOCK_TOKENS = org.mockito.Mockito.mock(GoogleUserTokens.class);
+
+    @org.springframework.boot.test.context.TestConfiguration
+    static class Tokens {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        GoogleUserTokens mailboxTestTokens() {
+            return MOCK_TOKENS;
+        }
+    }
+
+    GoogleUserTokens tokens = MOCK_TOKENS;
 
     TMember member;
 
@@ -71,6 +80,7 @@ class MailboxApiTest extends ApiTestSupport {
     @BeforeEach
     void setUp() {
         GMAIL.resetAll();
+        org.mockito.Mockito.reset(MOCK_TOKENS);
         member = linked(newMember("Ola", "Poczta", "mazowieckie"));
         when(tokens.access(anyLong(), anySet())).thenReturn(Optional.empty());
     }
