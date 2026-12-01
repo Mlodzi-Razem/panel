@@ -65,6 +65,9 @@ import static org.assertj.core.api.Assertions.assertThat;
     properties = {
         "management.server.port=0",
         "spring.config.import=file:src/main/resources/application.yml",
+        // application.yml registers the SpringApplication admin MBean; a second cached context in the same JVM
+        // (ServiceAuthenticationTest imports the same file) would collide on its name
+        "spring.application.admin.enabled=false",
         "panel.chat.events.enabled=true",
         "panel.chat.events.audience=1234567890",
         "panel.chat.events.workspace-domain=example.org",
