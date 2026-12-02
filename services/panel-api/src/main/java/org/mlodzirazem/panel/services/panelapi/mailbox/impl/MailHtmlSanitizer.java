@@ -96,7 +96,8 @@ final class MailHtmlSanitizer {
             .allowElements(links, "a")
             .allowAttributes("src").matching(imageSource).onElements("img")
             .allowAttributes("alt", "title", "width", "height", "align", "border").onElements("img")
-            .allowAttributes("href", "title").onElements("a")
+            .allowAttributes("href").matching((AttributePolicy) (element, attribute, value) -> CID.matcher(value).matches() ? null : value).onElements("a")
+            .allowAttributes("title").onElements("a")
             .allowAttributes("target").matching(Pattern.compile("_blank")).onElements("a")
             .allowAttributes("colspan", "rowspan", "width", "height", "align", "valign", "bgcolor", "border",
                 "cellpadding", "cellspacing", "nowrap", "span").onElements("table", "thead", "tbody", "tfoot", "tr",
@@ -105,7 +106,7 @@ final class MailHtmlSanitizer {
             .allowAttributes("align", "dir", "lang", "title").onElements("p", "div", "span", "h1", "h2", "h3", "h4",
                 "h5", "h6", "center", "blockquote", "ul", "ol", "li")
             .allowAttributes("type", "start").onElements("ol", "ul", "li")
-            .allowUrlProtocols("http", "https", "mailto")
+            .allowUrlProtocols("http", "https", "mailto", "cid")
             .requireRelsOnLinks("noopener", "noreferrer", "nofollow")
             .allowStyling(CSS)
             .toFactory();

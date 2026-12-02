@@ -146,6 +146,6 @@ class MailboxApiTest extends ApiTestSupport {
     void invalidIdentifiersAreRejected() {
         connect();
 
-        assertThat(post(member, "/mailbox/threads/a%20b/trash", Map.of()).status()).isEqualTo(400);
+        assertThat(post(member, "/mailbox/threads/a.b/trash", Map.of()).status()).isEqualTo(400);
     }
 }
