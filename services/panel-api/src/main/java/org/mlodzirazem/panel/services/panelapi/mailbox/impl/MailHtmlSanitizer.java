@@ -20,6 +20,7 @@ package org.mlodzirazem.panel.services.panelapi.mailbox.impl;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ImageMode;
 import org.owasp.html.CssSchema;
+import org.owasp.html.AttributePolicy;
 import org.owasp.html.ElementPolicy;
 import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
@@ -62,41 +63,20 @@ final class MailHtmlSanitizer {
         }
 
         AtomicBoolean remote = new AtomicBoolean();
-        ElementPolicy images = (element, attrs) -> {
-            String source = null;
-
-            for (int i = 0; i + 1 < attrs.size(); i += 2) {
-                if (attrs.get(i).equalsIgnoreCase("src")) {
-                    source = attrs.get(i + 1);
-                }
-            }
-
-            removeAttribute(attrs, "src");
-            removeAttribute(attrs, "srcset");
-
-            if (source == null) {
-                return "img";
-            }
-
+        AttributePolicy imageSource = (element, attribute, source) -> {
             var cid = CID.matcher(source);
 
             if (cid.matches()) {
-                String target = cidResolver.apply(cid.group(1).strip());
-
-                if (target != null) {
-                    attrs.add("src");
-                    attrs.add(target);
-                }
-            } else if (REMOTE.matcher(source).find()) {
-                remote.set(true);
-
-                if (mode == ImageMode.SHOW) {
-                    attrs.add("src");
-                    attrs.add(imageUrl.apply(source.strip()));
-                }
+                return cidResolver.apply(cid.group(1).strip());
             }
 
-            return "img";
+            if (REMOTE.matcher(source).find()) {
+                remote.set(true);
+
+                return mode == ImageMode.SHOW ? imageUrl.apply(source.strip()) : null;
+            }
+
+            return null;
         };
         ElementPolicy links = (element, attrs) -> {
             removeAttribute(attrs, "target");
@@ -112,9 +92,10 @@ final class MailHtmlSanitizer {
                 "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "dl", "dt", "dd", "center",
                 "font", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "colgroup", "col",
                 "address", "section", "article", "header", "footer", "nav", "aside", "figure", "figcaption", "wbr")
-            .allowElements(images, "img")
+            .allowElements("img")
             .allowElements(links, "a")
-            .allowAttributes("src", "alt", "title", "width", "height", "align", "border").onElements("img")
+            .allowAttributes("src").matching(imageSource).onElements("img")
+            .allowAttributes("alt", "title", "width", "height", "align", "border").onElements("img")
             .allowAttributes("href", "title").onElements("a")
             .allowAttributes("target").matching(Pattern.compile("_blank")).onElements("a")
             .allowAttributes("colspan", "rowspan", "width", "height", "align", "valign", "bgcolor", "border",

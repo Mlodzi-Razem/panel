@@ -48,7 +48,7 @@ class GmailWatchClientTest {
     }
 
     private GmailWatchClient client() {
-        return new GmailWatchClient(RestClient.builder().build(), "http://localhost:" + server.port());
+        return new GmailWatchClient(RestClient.builder().requestFactory(new org.springframework.http.client.SimpleClientHttpRequestFactory()).build(), "http://localhost:" + server.port());
     }
 
     @Test
