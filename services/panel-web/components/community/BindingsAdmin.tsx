@@ -25,6 +25,7 @@ import {
     importHistoryAction,
     reconnectBindingAction,
     switchBindingToNativeAction,
+    updateBindingAction,
 } from "@/app/actions/community";
 import ActionButton from "@/components/form/ActionButton";
 import ActionForm from "@/components/form/ActionForm";
@@ -73,6 +74,16 @@ export function BindingRow({binding, importEnabled}: { binding: ChatBinding; imp
             {binding.lastErrorCode && <><dt>{t('lastError')}</dt><dd><code>{binding.lastErrorCode}</code></dd></>}
         </dl>
         {live && <div className={styles.bindingActions}>
+            <details>
+                <summary>{t('edit')}</summary>
+                <ActionForm action={updateBindingAction.bind(null, binding.id)} submitLabel={t('save')}
+                            successMessage={t('saved')} ariaLabel={t('edit')}>
+                    <TextField name="driveFolderUrl" label={t('driveFolder')} type="url" maxLength={500}
+                               defaultValue={binding.driveFolderUrl ?? ''} placeholder="https://"/>
+                    <TextField name="membershipGroup" label={t('membershipGroup')} type="email" maxLength={200}
+                               defaultValue={binding.membershipGroup ?? ''}/>
+                </ActionForm>
+            </details>
             <details>
                 <summary>{t('reconnect')}</summary>
                 <ActionForm action={reconnectBindingAction.bind(null, binding.id)} submitLabel={t('reconnect')}

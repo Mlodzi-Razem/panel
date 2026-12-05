@@ -32,6 +32,14 @@ public interface ChatSpaceClient {
 
     ChatThread createThread(String spaceName, String text);
 
+    default List<ChatThread> listThreadsAs(String bearer, String spaceName, int limit) {
+        return listThreads(spaceName, limit);
+    }
+
+    default ChatThread createThreadAs(String bearer, String spaceName, String text) {
+        return createThread(spaceName, text);
+    }
+
     String threadUrl(String spaceName, String threadName);
 
     String spaceUrl(String spaceName);

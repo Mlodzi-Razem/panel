@@ -18,7 +18,7 @@
 @NullMarked
 @ApplicationModule(
     displayName = "Community",
-    allowedDependencies = {"persistence::*", "audit", "core::error", "directory::api"}
+    allowedDependencies = {"persistence::*", "audit", "core::error", "directory::api", "googleauth"}
 )
 package org.mlodzirazem.panel.services.panelapi.community;
 
