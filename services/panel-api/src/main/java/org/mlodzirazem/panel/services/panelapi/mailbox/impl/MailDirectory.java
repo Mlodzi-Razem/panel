@@ -67,14 +67,29 @@ interface MailDirectory {
                 String pattern = "%" + escape(query.strip().toLowerCase(Locale.ROOT)) + "%";
 
                 return jdbc.sql("""
-                        SELECT coalesce(nullif(btrim(preferred_name), ''), nullif(btrim(formal_name), ''), '') AS name,
-                               domain_email AS email
-                        FROM members
-                        WHERE status = 'ACTIVE'
-                          AND domain_email IS NOT NULL
-                          AND (lower(coalesce(preferred_name, '')) LIKE :pattern ESCAPE '\\'
-                               OR lower(coalesce(formal_name, '')) LIKE :pattern ESCAPE '\\'
-                               OR lower(domain_email) LIKE :pattern ESCAPE '\\')
+                        SELECT name, email FROM (
+                            SELECT coalesce(nullif(btrim(preferred_name), ''), nullif(btrim(formal_name), ''), '') AS name,
+                                   domain_email AS email
+                            FROM members
+                            WHERE status = 'ACTIVE'
+                              AND domain_email IS NOT NULL
+                              AND (lower(coalesce(preferred_name, '')) LIKE :pattern ESCAPE '\\'
+                                   OR lower(coalesce(formal_name, '')) LIKE :pattern ESCAPE '\\'
+                                   OR lower(domain_email) LIKE :pattern ESCAPE '\\')
+                            UNION
+                            SELECT b.name AS name, btrim(b.email) AS email
+                            FROM bodies b
+                            WHERE b.email IS NOT NULL AND btrim(b.email) <> ''
+                              AND (lower(b.name) LIKE :pattern ESCAPE '\\' OR lower(b.email) LIKE :pattern ESCAPE '\\')
+                            UNION
+                            SELECT coalesce(nullif(btrim(r.label), ''), b.name) AS name, btrim(r.address) AS email
+                            FROM body_linked_resources r
+                                     JOIN bodies b ON b.id = r.body_id
+                            WHERE r.kind IN ('GOOGLE_GROUP', 'SHARED_MAILBOX')
+                              AND (lower(b.name) LIKE :pattern ESCAPE '\\'
+                                   OR lower(coalesce(r.label, '')) LIKE :pattern ESCAPE '\\'
+                                   OR lower(r.address) LIKE :pattern ESCAPE '\\')
+                        ) found
                         ORDER BY name, email
                         LIMIT :limit
                         """)
@@ -87,11 +102,17 @@ interface MailDirectory {
             @Override
             public Optional<String> nameByEmail(String email) {
                 return jdbc.sql("""
-                        SELECT coalesce(nullif(btrim(preferred_name), ''), nullif(btrim(formal_name), ''))
-                        FROM members
-                        WHERE lower(domain_email) = :email
-                           OR EXISTS (SELECT 1 FROM unnest(domain_email_aliases) AS alias WHERE lower(alias) = :email)
-                        ORDER BY id
+                        SELECT name FROM (
+                            SELECT 1 AS rank, id,
+                                   coalesce(nullif(btrim(preferred_name), ''), nullif(btrim(formal_name), '')) AS name
+                            FROM members
+                            WHERE lower(domain_email) = :email
+                               OR EXISTS (SELECT 1 FROM unnest(domain_email_aliases) AS alias WHERE lower(alias) = :email)
+                            UNION ALL
+                            SELECT 2, id, name FROM bodies WHERE lower(btrim(email)) = :email
+                        ) found
+                        WHERE name IS NOT NULL
+                        ORDER BY rank, id
                         LIMIT 1
                         """)
                     .param("email", email.strip().toLowerCase(Locale.ROOT))
