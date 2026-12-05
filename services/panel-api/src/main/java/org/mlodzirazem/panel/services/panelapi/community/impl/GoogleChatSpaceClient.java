@@ -60,11 +60,11 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final CommunityProperties properties;
-    private final GoogleAccessTokens tokens;
+    private final AccessTokenSource tokens;
     private final RestClient rest;
     private final Clock clock;
 
-    GoogleChatSpaceClient(CommunityProperties properties, GoogleAccessTokens tokens, RestClient rest, Clock clock) {
+    GoogleChatSpaceClient(CommunityProperties properties, AccessTokenSource tokens, RestClient rest, Clock clock) {
         this.properties = properties;
         this.tokens = tokens;
         this.rest = rest;

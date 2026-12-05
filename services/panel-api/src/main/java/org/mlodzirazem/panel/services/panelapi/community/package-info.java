@@ -18,7 +18,7 @@
 @NullMarked
 @ApplicationModule(
     displayName = "Community",
-    allowedDependencies = {"persistence::*", "audit", "core::error"}
+    allowedDependencies = {"persistence::*", "audit", "core::error", "directory::api"}
 )
 package org.mlodzirazem.panel.services.panelapi.community;
 

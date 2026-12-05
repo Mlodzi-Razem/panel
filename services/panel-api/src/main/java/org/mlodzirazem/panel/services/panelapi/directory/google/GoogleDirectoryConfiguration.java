@@ -18,6 +18,7 @@
 package org.mlodzirazem.panel.services.panelapi.directory.google;
 
 import org.mlodzirazem.panel.services.panelapi.directory.api.GoogleDelegatedToken;
+import org.mlodzirazem.panel.services.panelapi.directory.api.GoogleServiceToken;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -59,6 +60,11 @@ public class GoogleDirectoryConfiguration {
     @Bean
     GoogleDelegatedToken googleDelegatedToken(GoogleDirectoryProperties properties, GoogleJwtSigner signer, Clock clock) {
         return new GoogleDelegatedTokens(properties, signer, restClient(), clock);
+    }
+
+    @Bean
+    GoogleServiceToken googleServiceToken(GoogleDirectoryProperties properties, GoogleJwtSigner signer, Clock clock) {
+        return new GoogleServiceTokens(properties, signer, restClient(), clock);
     }
 
     private static RestClient restClient() {

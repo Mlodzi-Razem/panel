@@ -42,7 +42,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-final class GoogleAccessTokens {
+final class GoogleAccessTokens implements AccessTokenSource {
     private static final String DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
     private static final long SKEW_SECONDS = 60;
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -100,7 +100,8 @@ final class GoogleAccessTokens {
         }
     }
 
-    synchronized String bearer(String scopes) {
+    @Override
+    public synchronized String bearer(String scopes) {
         Cached cached = cache.get(scopes);
         Instant now = clock.instant();
 
@@ -156,7 +157,8 @@ final class GoogleAccessTokens {
         }
     }
 
-    boolean delegated() {
+    @Override
+    public boolean delegated() {
         return subject != null;
     }
 

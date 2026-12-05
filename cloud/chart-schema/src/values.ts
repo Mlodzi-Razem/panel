@@ -219,6 +219,14 @@ const PanelMailbox = z.object({
     .refine(v => !v.push.enabled || v.enabled, {message: "panel.mailbox.push.enabled requires panel.mailbox.enabled"})
     .refine(v => !v.push.enabled || (v.push.topic.trim() !== "" && v.push.audience.trim() !== "" && v.push.serviceAccount.trim() !== ""), {message: "panel.mailbox.push.topic, audience and serviceAccount are required when push is enabled"});
 
+const PanelCommunity = z.object({
+    chatMode: z.enum(["disabled", "demo", "google"]),
+});
+
+const PanelChatClient = z.object({
+    enabled: z.boolean(),
+});
+
 const PanelBelenios = z.object({
     enabled: z.boolean(),
     image: z.string(),
@@ -378,6 +386,8 @@ const PanelValues = z.object({
         notifications: PanelNotifications.optional(),
         chatEvents: PanelChatEvents.optional(),
         mailbox: PanelMailbox.optional(),
+        community: PanelCommunity.optional(),
+        chatClient: PanelChatClient.optional(),
         fees: PanelFees.optional(),
         belenios: PanelBelenios.optional(),
         web: PanelWeb,
