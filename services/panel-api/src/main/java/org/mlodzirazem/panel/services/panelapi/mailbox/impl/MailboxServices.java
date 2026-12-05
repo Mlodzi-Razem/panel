@@ -21,13 +21,15 @@ import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxProperties;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxService;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 public final class MailboxServices {
     private MailboxServices() {
     }
 
-    public static MailboxService create(GoogleUserTokens tokens, AuditLog auditLog, MailboxProperties properties) {
+    public static MailboxService create(GoogleUserTokens tokens, AuditLog auditLog, MailboxProperties properties,
+                                        JdbcClient jdbc) {
         return new DefaultMailboxService(tokens, new GmailClient(properties.gmailBaseUrl()),
-            new ImageProxy(properties.imageProxyKey()), auditLog, properties.cacheSeconds());
+            new ImageProxy(properties.imageProxyKey()), auditLog, MailDirectory.of(jdbc), properties.cacheSeconds());
     }
 }

@@ -21,7 +21,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.mlodzirazem.panel.services.panelapi.community.CalendarClient;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMode;
 import org.mlodzirazem.panel.services.panelapi.community.ChatSpaceClient;
+import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.community.CommunityProperties;
+import org.mlodzirazem.panel.services.panelapi.directory.api.GoogleDelegatedToken;
+import org.mlodzirazem.panel.services.panelapi.directory.api.GoogleServiceToken;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,7 +41,9 @@ import java.time.Duration;
 @EnableConfigurationProperties(CommunityProperties.class)
 class CommunityConfiguration {
     @Bean
-    ChatSpaceClient chatSpaceClient(CommunityProperties properties, Clock clock) {
+    ChatSpaceClient chatSpaceClient(CommunityProperties properties, Clock clock,
+                                    ObjectProvider<GoogleServiceToken> serviceToken,
+                                    ObjectProvider<GoogleDelegatedToken> delegatedToken) {
         ChatMode mode = properties.chat();
         log.info("Community chat mode: {}", mode);
 
@@ -45,13 +51,16 @@ class CommunityConfiguration {
             case DISABLED -> new DisabledChatSpaceClient();
             case DEMO -> new DemoChatSpaceClient(clock);
             case GOOGLE -> {
-                yield new GoogleChatSpaceClient(properties, tokens(properties, clock), rest(), clock);
+                yield new GoogleChatSpaceClient(properties, tokens(properties, clock, serviceToken.getIfAvailable(),
+                    delegatedToken.getIfAvailable()), rest(), clock);
             }
         };
     }
 
     @Bean
-    CalendarClient calendarClient(CommunityProperties properties, Clock clock) {
+    CalendarClient calendarClient(CommunityProperties properties, Clock clock,
+                                  ObjectProvider<GoogleServiceToken> serviceToken,
+                                  ObjectProvider<GoogleDelegatedToken> delegatedToken) {
         ChatMode mode = properties.calendar();
         log.info("Community calendar mode: {}", mode);
 
@@ -62,18 +71,34 @@ class CommunityConfiguration {
                 if (properties.calendarId() == null || properties.calendarId().isBlank()) {
                     throw new IllegalStateException("panel.community.calendar-id is required when calendar-mode is google");
                 }
-                yield new GoogleCalendarClient(properties.calendarId().strip(), tokens(properties, clock), rest());
+                yield new GoogleCalendarClient(properties.calendarId().strip(),
+                    tokens(properties, clock, serviceToken.getIfAvailable(), delegatedToken.getIfAvailable()), rest());
             }
         };
     }
 
-    private static GoogleAccessTokens tokens(CommunityProperties properties, Clock clock) {
-        if (properties.credentialsFile() == null || properties.credentialsFile().isBlank()) {
-            throw new IllegalStateException("panel.community.credentials-file is required for the google mode");
+    static AccessTokenSource tokens(CommunityProperties properties, Clock clock, @Nullable GoogleServiceToken serviceToken,
+                                    @Nullable GoogleDelegatedToken delegatedToken) {
+        if (properties.credentialsFile() != null && !properties.credentialsFile().isBlank()) {
+            return GoogleAccessTokens.fromKeyFile(Path.of(properties.credentialsFile().strip()), properties.delegatedUser(),
+                rest(), clock);
         }
 
-        return GoogleAccessTokens.fromKeyFile(Path.of(properties.credentialsFile().strip()), properties.delegatedUser(),
-            rest(), clock);
+        String user = properties.delegatedUser() == null ? "" : properties.delegatedUser().strip();
+
+        if (!user.isEmpty()) {
+            if (delegatedToken == null || !delegatedToken.configured()) {
+                throw new IllegalStateException("panel.community.delegated-user needs panel.community.credentials-file or a configured Google service account");
+            }
+
+            return ExternalAccessTokens.delegated(delegatedToken, user);
+        }
+
+        if (serviceToken == null || !serviceToken.configured()) {
+            throw new IllegalStateException("The google mode needs panel.community.credentials-file or a configured Google service account");
+        }
+
+        return ExternalAccessTokens.application(serviceToken);
     }
 
     private static RestClient rest() {

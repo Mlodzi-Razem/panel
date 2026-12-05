@@ -40,10 +40,10 @@ final class GoogleCalendarClient implements CalendarClient {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final String calendarId;
-    private final GoogleAccessTokens tokens;
+    private final AccessTokenSource tokens;
     private final RestClient rest;
 
-    GoogleCalendarClient(String calendarId, GoogleAccessTokens tokens, RestClient rest) {
+    GoogleCalendarClient(String calendarId, AccessTokenSource tokens, RestClient rest) {
         this.calendarId = calendarId;
         this.tokens = tokens;
         this.rest = rest;

@@ -72,11 +72,18 @@ class DefaultMailboxService implements MailboxService {
     private final GmailClient client;
     private final ImageProxy images;
     private final AuditLog auditLog;
+    private final MailDirectory directory;
     private final Cache<Key, ThreadSummary> summaries;
     private final Cache<Key, List<Label>> labelCache;
 
     DefaultMailboxService(GoogleUserTokens tokens, GmailClient client, ImageProxy images, AuditLog auditLog,
                           int cacheSeconds) {
+        this(tokens, client, images, auditLog, MailDirectory.NONE, cacheSeconds);
+    }
+
+    DefaultMailboxService(GoogleUserTokens tokens, GmailClient client, ImageProxy images, AuditLog auditLog,
+                          MailDirectory directory, int cacheSeconds) {
+        this.directory = directory;
         this.tokens = tokens;
         this.client = client;
         this.images = images;
@@ -182,7 +189,7 @@ class DefaultMailboxService implements MailboxService {
             id,
             GmailMessageParser.subject(first.path("payload")),
             item.path("snippet").asString(thread.path("snippet").asString("")),
-            GmailMessageParser.first(GmailMessageParser.addresses(last.path("payload"), "From")),
+            named(GmailMessageParser.first(GmailMessageParser.addresses(last.path("payload"), "From"))),
             Math.max(1, people.size()),
             GmailMessageParser.date(last, last.path("payload")),
             labels.contains("UNREAD"),
@@ -212,8 +219,11 @@ class DefaultMailboxService implements MailboxService {
                 subject = GmailMessageParser.subject(message.path("payload"));
             }
 
-            views.add(GmailMessageParser.view(message, mode, (mid, aid) -> client.attachment(access, mid, aid),
-                images::rewrite));
+            MessageView view = GmailMessageParser.view(message, mode, (mid, aid) -> client.attachment(access, mid, aid),
+                images::rewrite);
+            views.add(new MessageView(view.id(), named(view.from()), view.to().stream().map(this::named).toList(),
+                view.cc().stream().map(this::named).toList(), view.date(), view.unread(), view.starred(), view.html(),
+                view.text(), view.hasRemoteImages(), view.attachments(), view.headers()));
         }
 
         return new ThreadDetail(threadId, subject, List.copyOf(labels), views);
@@ -284,7 +294,7 @@ class DefaultMailboxService implements MailboxService {
         String threadId = optional(request.threadId());
         String draftId = optional(request.draftId());
         GoogleAccess access = access(memberId);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), request, attachments, true);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, attachments, true);
         JsonNode sent = client.send(access, composed.bytes(), threadId);
 
         if (draftId != null) {
@@ -305,7 +315,7 @@ class DefaultMailboxService implements MailboxService {
     public DraftResult createDraft(long memberId, SendRequest request, List<OutgoingAttachment> attachments) {
         String threadId = optional(request.threadId());
         GoogleAccess access = access(memberId);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), request, attachments, false);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, attachments, false);
         JsonNode draft = client.createDraft(access, composed.bytes(), threadId);
         forget(memberId);
 
@@ -317,7 +327,7 @@ class DefaultMailboxService implements MailboxService {
         check(draftId, ID);
         String threadId = optional(request.threadId());
         GoogleAccess access = access(memberId);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), request, attachments, false);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, attachments, false);
         JsonNode draft = client.updateDraft(access, draftId, composed.bytes(), threadId);
         forget(memberId);
 
@@ -340,7 +350,11 @@ class DefaultMailboxService implements MailboxService {
     public List<Contact> contacts(long memberId, @Nullable String query) {
         access(memberId);
 
-        return List.of();
+        if (query == null || query.strip().length() < 2 || query.length() > 100) {
+            return List.of();
+        }
+
+        return directory.search(query, CONTACT_LIMIT);
     }
 
     private GoogleAccess access(long memberId) {
@@ -402,6 +416,15 @@ class DefaultMailboxService implements MailboxService {
         return new MailboxException(MailboxException.Kind.NOT_FOUND, "MAILBOX_NOT_FOUND", "The item does not exist");
     }
 
+    private Address named(Address address) {
+        if (!address.name().isBlank() || address.email().isBlank()) {
+            return address;
+        }
+
+        return directory.nameByEmail(address.email()).map(name -> new Address(name, address.email())).orElse(address);
+    }
+
+    static final int CONTACT_LIMIT = 10;
     static final int GMAIL_CONCURRENCY = 6;
 
     private static <I, O> List<O> parallel(List<I> items, java.util.function.Function<I, O> task) {

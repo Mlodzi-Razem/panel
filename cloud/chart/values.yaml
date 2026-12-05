@@ -98,6 +98,10 @@ panel:
       topic: ''
       audience: ''
       serviceAccount: ''
+  community:
+    chatMode: disabled
+  chatClient:
+    enabled: false
   belenios:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage

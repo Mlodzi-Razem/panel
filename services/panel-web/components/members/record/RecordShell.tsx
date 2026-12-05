@@ -23,6 +23,7 @@ import { Badge, Page } from "@/components/page/Page";
 import { RecordFact, RecordHeader, Tabs } from "@/components/ui/Blocks";
 import { ProfileCard } from "@/panel-api/members/card";
 import { MemberDetail } from "@/panel-api/members/types";
+import { mailboxEnabled } from "@/config/env";
 
 export type RecordTab = { key: string; label: string; count?: number };
 
@@ -80,7 +81,10 @@ export default function RecordShell({title, image, member, card, showContact, ac
     const office = card?.office?.name ?? card?.district?.name ?? primary?.districtName ?? null;
     const email = card?.email;
     const contact = showContact && email
-        ? <a href={`mailto:${email}`}>{t('contactEmail')}</a>
+        ? <>
+            {mailboxEnabled() && <a href={`/czat?do=${encodeURIComponent(email)}`}>{t('contactChat')}</a>}
+            <a href={`mailto:${email}`}>{t('contactEmail')}</a>
+        </>
         : undefined;
 
     const badges = <>

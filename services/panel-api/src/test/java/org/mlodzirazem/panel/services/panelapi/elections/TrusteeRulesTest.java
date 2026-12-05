@@ -79,4 +79,58 @@ class TrusteeRulesTest {
         assertCode(List.of(chair(1), member(2), new TrusteeRules.Candidate(3, false, false, true)),
             "TRUSTEE_IS_CANDIDATE");
     }
+
+    private static TrusteeRules.Member seat(long id, boolean chair, boolean vice, boolean candidate) {
+        return new TrusteeRules.Member(id, chair, vice, candidate, false);
+    }
+
+    @Test
+    void thresholdIsAMajorityBelowTheNumberOfTrustees() {
+        assertThat(TrusteeRules.threshold(3)).isEqualTo(2);
+        assertThat(TrusteeRules.threshold(4)).isEqualTo(3);
+        assertThat(TrusteeRules.threshold(5)).isEqualTo(3);
+
+        for (int n = 3; n <= 9; n++) {
+            assertThat(TrusteeRules.threshold(n)).isLessThan(n).isGreaterThanOrEqualTo(2);
+        }
+    }
+
+    @Test
+    void fewerThanThreeTrusteesAreBlocked() {
+        for (int n : new int[]{0, 1, 2}) {
+            assertThatThrownBy(() -> TrusteeRules.threshold(n)).isInstanceOf(DomainException.class)
+                .hasFieldOrPropertyWithValue("code", "NOT_ENOUGH_TRUSTEES");
+        }
+    }
+
+    @Test
+    void candidatesAreExcludedAndTheChairIssuesTheCredentials() {
+        TrusteeRules.Appointment appointment = TrusteeRules.appoint(List.of(seat(1, true, false, false),
+            seat(2, false, true, false), seat(3, false, false, false), seat(4, false, false, true),
+            seat(5, false, false, false)));
+
+        assertThat(appointment.trustees()).containsExactly(1L, 2L, 3L, 5L);
+        assertThat(appointment.excluded()).containsExactly(4L);
+        assertThat(appointment.credentialAuthority()).isEqualTo(1);
+        assertThat(appointment.threshold()).isEqualTo(3);
+    }
+
+    @Test
+    void theViceChairIssuesTheCredentialsWhenTheChairStands() {
+        TrusteeRules.Appointment appointment = TrusteeRules.appoint(List.of(seat(1, true, false, true),
+            seat(2, false, true, false), seat(3, false, false, false), seat(4, false, false, false)));
+
+        assertThat(appointment.credentialAuthority()).isEqualTo(2);
+        assertThat(appointment.excluded()).containsExactly(1L);
+        assertThat(appointment.threshold()).isEqualTo(2);
+    }
+
+    @Test
+    void appointmentFailsWithoutEnoughMembersOrWithoutAPresidiumIssuer() {
+        assertThatThrownBy(() -> TrusteeRules.appoint(List.of(seat(1, true, false, false), seat(2, false, true, false),
+            seat(3, false, false, true)))).hasFieldOrPropertyWithValue("code", "NOT_ENOUGH_TRUSTEES");
+        assertThatThrownBy(() -> TrusteeRules.appoint(List.of(seat(1, true, false, true), seat(2, false, true, true),
+            seat(3, false, false, false), seat(4, false, false, false), seat(5, false, false, false))))
+            .hasFieldOrPropertyWithValue("code", "CREDENTIAL_AUTHORITY_UNAVAILABLE");
+    }
 }

@@ -205,6 +205,14 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- with .Values.panel.community }}
+            - name: PANEL_COMMUNITY_CHATMODE
+              value: {{ .chatMode | default "disabled" | quote }}
+            {{- end }}
+            {{- with .Values.panel.chatClient }}
+            - name: PANEL_CHATCLIENT_ENABLED
+              value: {{ .enabled | default false | quote }}
+            {{- end }}
             {{- with .Values.panel.mailbox }}
             - name: PANEL_GOOGLE_OAUTH_ENABLED
               value: {{ .enabled | quote }}

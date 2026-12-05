@@ -1,0 +1,220 @@
+/*
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package org.mlodzirazem.panel.services.panelapi.elections;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
+import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
+import org.mlodzirazem.panel.services.panelapi.elections.impl.belenios.BeleniosAdminClient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class ElectionBeleniosTest extends ElectionTestBase {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String UUID = "u1";
+
+    static final BeleniosAdminClient CLIENT = mock(BeleniosAdminClient.class);
+
+    @TestConfiguration
+    static class Fake {
+        @Bean
+        @Primary
+        BeleniosAdminClient fakeBelenios() {
+            return CLIENT;
+        }
+    }
+
+    @Autowired
+    ElectionBeleniosService belenios;
+
+    @Autowired
+    ElectionResultService results;
+
+    @BeforeEach
+    void stubServer() throws Exception {
+        reset(CLIENT);
+        when(CLIENT.createDraft(any())).thenReturn(UUID);
+        when(CLIENT.draft(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            JSON.readTree("{\"version\":1,\"owners\":[1],\"booth\":2,\"group\":\"Ed25519\"}"), "d1"));
+        when(CLIENT.draftVoters(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(List.of(), "v1"));
+        when(CLIENT.draftTrustees(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.DraftTrustees(BeleniosAdminClient.TrusteesMode.BASIC, null, List.of()), "t1"));
+        when(CLIENT.autoDates(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.AutoDates(null, null, null, null), "a1"));
+        when(CLIENT.trustees(UUID)).thenReturn(goodTrustees());
+    }
+
+    private static JsonNode goodTrustees() {
+        return trustees("{\"name\":\"a\"},{\"name\":\"b\"},{\"name\":\"c\"}", 2);
+    }
+
+    private static JsonNode trustees(String keys, int threshold) {
+        try {
+            return JSON.readTree("[[\"Pedersen\",{\"threshold\":" + threshold + ",\"verification_keys\":[" + keys
+                + "],\"certs\":[1,2,3]}]]");
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Election readyElection() {
+        Election election = nominationsOpen();
+        long question = elections.questions(election.id()).getFirst().id();
+        Candidacy one = elections.submitCandidacy(election.id(), candidacy(question, kandydat, ParityGroup.FEMALE),
+            chair.getId());
+        Candidacy two = elections.submitCandidacy(election.id(),
+            candidacy(question, newMember("Olek", "Drugi", "mazowieckie"), ParityGroup.NON_FEMALE), chair.getId());
+
+        elections.recordConsent(election.id(), one.id(), one.candidateMemberId());
+        elections.recordConsent(election.id(), two.id(), two.candidateMemberId());
+        move(election.id(), ElectionState.VERIFICATION);
+
+        for (Candidacy candidacy : List.of(one, two)) {
+            elections.verifyCandidacy(election.id(), candidacy.id(),
+                new VerifyCandidacy(VerificationDecision.ACCEPTED, "KKW/22/2026", null), chair.getId());
+        }
+
+        return move(election.id(), ElectionState.READY);
+    }
+
+    private List<String> types(long electionId) {
+        return elections.events(electionId).stream().map(ElectionEvent::type).toList();
+    }
+
+    @Test
+    void theSetupBuildsTheDraftStepByStepAndIsIdempotent() {
+        Election election = readyElection();
+
+        Election verified = belenios.setup(election.id(), chair.getId());
+
+        assertThat(verified.beleniosUuid()).isEqualTo(UUID);
+        assertThat(types(election.id())).contains("BELENIOS_DRAFT_CREATED", "BELENIOS_QUESTIONS_SET",
+            "BELENIOS_VOTERS_SET", "BELENIOS_TRUSTEES_SET", "BELENIOS_DATES_SET", "BELENIOS_VALIDATED", "SETUP_VERIFIED");
+        verify(CLIENT).setTrusteesThreshold(UUID, 0, "t1");
+        verify(CLIENT).setTrusteesThreshold(UUID, 2, "t1");
+        verify(CLIENT, times(3)).addTrustee(eq(UUID), anyString(), anyString(), eq("t1"));
+        verify(CLIENT).resetTrustees(UUID, "t1");
+        verify(CLIENT).validateDraft(UUID, "d1");
+        assertThat(belenios.setupStatus(election.id())).contains("SETUP_VERIFIED");
+
+        belenios.setup(election.id(), chair.getId());
+
+        verify(CLIENT, times(1)).createDraft(any());
+        verify(CLIENT, times(1)).validateDraft(anyString(), any());
+    }
+
+    @Test
+    void theElectionNeedsToBeReadyAndHaveAFrozenRollToBeSetUp() {
+        Election election = nominationsOpen();
+
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId())).isInstanceOf(ConflictException.class)
+            .hasFieldOrPropertyWithValue("code", "ELECTION_NOT_READY");
+        verify(CLIENT, never()).createDraft(any());
+    }
+
+    @Test
+    void aServerTrusteeMakesTheElectionDefective() {
+        Election election = readyElection();
+        when(CLIENT.trustees(UUID)).thenReturn(trustees("{\"name\":\"a\"},{\"name\":\"server\"},{\"name\":\"c\"}", 2));
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.OPEN, false, null, null), "s1"));
+
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId())).isInstanceOf(RuleViolationException.class)
+            .hasFieldOrPropertyWithValue("code", "BELENIOS_SETUP_DEFECTIVE");
+
+        assertThat(types(election.id())).contains("SETUP_FAILED").doesNotContain("SETUP_VERIFIED");
+        verify(CLIENT).adminRequest(UUID, BeleniosAdminClient.AdminAction.CLOSE, "s1");
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId())).isInstanceOf(ConflictException.class)
+            .hasFieldOrPropertyWithValue("code", "SETUP_DEFECTIVE");
+        assertThatThrownBy(() -> belenios.sync(election.id(), chair.getId())).isInstanceOf(RuleViolationException.class)
+            .hasFieldOrPropertyWithValue("code", "SETUP_NOT_VERIFIED");
+    }
+
+    @Test
+    void theVotingRunsThroughTheTallyToAResultTheCommissionApproves() {
+        Election election = readyElection();
+        belenios.setup(election.id(), chair.getId());
+
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.OPEN, false, null, null), "s1"));
+        assertThat(belenios.sync(election.id(), chair.getId()).state()).isEqualTo(ElectionState.VOTING);
+
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.CLOSED, false, null, null), "s2"));
+        assertThat(belenios.requestTally(election.id(), chair.getId()).state()).isEqualTo(ElectionState.VOTING_CLOSED);
+        verify(CLIENT).adminRequest(UUID, BeleniosAdminClient.AdminAction.COMPUTE_ENCRYPTED_TALLY, "s2");
+
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.ENCRYPTED_TALLY, false, null, null),
+            "s3"));
+        when(CLIENT.partialDecryptions(UUID)).thenReturn(new BeleniosAdminClient.PartialDecryptions(List.of(
+            new BeleniosAdminClient.PartialDecryptionTrustee("a", "t", true),
+            new BeleniosAdminClient.PartialDecryptionTrustee("b", "t", false),
+            new BeleniosAdminClient.PartialDecryptionTrustee("c", "t", false)), 2));
+        belenios.requestTally(election.id(), chair.getId());
+        verify(CLIENT, never()).adminRequest(eq(UUID), eq(BeleniosAdminClient.AdminAction.RELEASE_TALLY), anyString());
+
+        when(CLIENT.partialDecryptions(UUID)).thenReturn(new BeleniosAdminClient.PartialDecryptions(List.of(
+            new BeleniosAdminClient.PartialDecryptionTrustee("a", "t", true),
+            new BeleniosAdminClient.PartialDecryptionTrustee("b", "t", true),
+            new BeleniosAdminClient.PartialDecryptionTrustee("c", "t", false)), 2));
+        belenios.requestTally(election.id(), chair.getId());
+        verify(CLIENT).adminRequest(UUID, BeleniosAdminClient.AdminAction.RELEASE_TALLY, "s3");
+
+        List<Candidacy> accepted = elections.candidacies(election.id());
+        when(CLIENT.result(UUID)).thenReturn(null);
+        assertThatThrownBy(() -> belenios.fetchResult(election.id(), chair.getId()))
+            .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("code", "TALLY_NOT_READY");
+
+        when(CLIENT.result(UUID)).thenAnswer(i -> JSON.readTree("{\"result\":[[40,25]]}"));
+        when(CLIENT.votedLogins(UUID)).thenReturn(Set.of("ktos@example.org"));
+
+        ElectionResult result = belenios.fetchResult(election.id(), chair.getId());
+
+        assertThat(result.status()).isEqualTo(ResultStatus.COMPUTED);
+        assertThat(result.entries()).hasSize(2);
+        assertThat(result.entries().getFirst().candidacyId()).isEqualTo(accepted.getFirst().id());
+        assertThat(result.entries().getFirst().votes()).isEqualTo(40);
+        assertThat(result.votedCount()).isZero();
+        assertThat(result.unfilled()).isEqualTo(1);
+        assertThat(types(election.id())).contains("OPENED", "CLOSED", "TALLY_REQUESTED", "TALLY_RELEASED",
+            "RESULT_COMPUTED", "SEATS_UNFILLED");
+        assertThat(elections.events(election.id()).toString()).doesNotContain("ktos@example.org");
+        assertThat(belenios.turnout(election.id()).voted()).isZero();
+        verify(CLIENT, times(1)).putDraftVoters(eq(UUID), any(), eq("v1"));
+    }
+}

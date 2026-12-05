@@ -62,6 +62,7 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
                     ...(mailboxEnabled() ? [{
                         href: '/poczta', labelKey: 'mail', icon: 'mail' as const, live: 'mail' as const,
                     }] : []),
+                    ...(mailboxEnabled() ? [{href: '/czat', labelKey: 'chat', icon: 'chat' as const}] : []),
                     {href: '/panel', labelKey: 'dashboard', icon: 'dashboard'},
                     {href: '/user', labelKey: 'user', icon: 'profile'},
                 ],

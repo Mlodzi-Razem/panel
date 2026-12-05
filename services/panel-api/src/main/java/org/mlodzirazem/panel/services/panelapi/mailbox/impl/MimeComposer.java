@@ -54,6 +54,11 @@ final class MimeComposer {
     }
 
     static Composed compose(String from, SendRequest request, List<OutgoingAttachment> files, boolean requireRecipients) {
+        return compose(from, null, request, files, requireRecipients);
+    }
+
+    static Composed compose(String from, @Nullable String fromName, SendRequest request, List<OutgoingAttachment> files,
+                            boolean requireRecipients) {
         List<String> to = list(request.to());
         List<String> cc = list(request.cc());
         List<String> bcc = list(request.bcc());
@@ -85,7 +90,9 @@ final class MimeComposer {
 
         try {
             MimeMessage message = new MimeMessage(SESSION);
-            message.setFrom(new InternetAddress(from));
+            message.setFrom(fromName == null || fromName.isBlank()
+                ? new InternetAddress(from)
+                : new InternetAddress(from, fromName.strip(), "UTF-8"));
             add(message, Message.RecipientType.TO, to);
             add(message, Message.RecipientType.CC, cc);
             add(message, Message.RecipientType.BCC, bcc);

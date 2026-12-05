@@ -36,9 +36,20 @@ import org.mlodzirazem.panel.services.panelapi.elections.ElectionQuestion;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionSchedule;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionService;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionState;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionParameters;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionPlanning;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionTransition;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionTrustee;
+import org.mlodzirazem.panel.services.panelapi.elections.EligibilityPolicy;
+import org.mlodzirazem.panel.services.panelapi.elections.EligibleVoter;
+import org.mlodzirazem.panel.services.panelapi.elections.MandateParity;
 import org.mlodzirazem.panel.services.panelapi.elections.NewCandidacy;
+import org.mlodzirazem.panel.services.panelapi.elections.ParityGroup;
+import org.mlodzirazem.panel.services.panelapi.elections.ParityOverview;
+import org.mlodzirazem.panel.services.panelapi.elections.ParityRules;
+import org.mlodzirazem.panel.services.panelapi.elections.RollSummary;
+import org.mlodzirazem.panel.services.panelapi.elections.SetParameters;
+import org.mlodzirazem.panel.services.panelapi.elections.TieRule;
 import org.mlodzirazem.panel.services.panelapi.elections.NewElection;
 import org.mlodzirazem.panel.services.panelapi.elections.QuestionDraft;
 import org.mlodzirazem.panel.services.panelapi.elections.ScheduleChange;
@@ -77,7 +88,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 
 @Service
 @RequiredArgsConstructor
@@ -88,7 +98,8 @@ class DefaultElectionService implements ElectionService {
         SELECT id, title, kind, district_body_id, kkw_body_id, decision_reference, state,
                nominations_open_at, nominations_close_at, verification_deadline_at, voting_open_at,
                voting_close_at, results_announcement_at, trustee_threshold, belenios_uuid, election_fingerprint,
-               created_at
+               created_at, target_body_id, seats_to_fill, seats_full, roll_date, blank_vote, tie_rule,
+               min_turnout_percent, parameters_set_at
         FROM elections
         """;
 
@@ -96,7 +107,7 @@ class DefaultElectionService implements ElectionService {
         SELECT c.id, c.election_id, c.question_id, c.candidate_member_id,
                m.preferred_name_first || ' ' || m.preferred_name_last AS candidate_name,
                c.submitted_by_member_id, c.submitted_at, c.consent_at, c.verification_decision,
-               c.verification_decided_at, c.verification_decision_reference, c.verification_reason
+               c.verification_decided_at, c.verification_decision_reference, c.verification_reason, c.parity_group
         FROM election_candidacies c
                  JOIN members m ON m.id = c.candidate_member_id
         WHERE c.election_id = :election
@@ -119,6 +130,8 @@ class DefaultElectionService implements ElectionService {
     private final TBodyTemplateMemberTypeRepository memberTypes;
     private final TBodyMembershipRepository memberships;
     private final BodyMembershipService bodyMemberships;
+    private final EligibilityPolicy eligibility;
+    private final ElectionEventLog eventLog;
     private final Clock clock;
 
     @Override
@@ -279,6 +292,11 @@ class DefaultElectionService implements ElectionService {
 
         logEvent(electionId, ElectionEventType.SCHEDULE_SET, actorMemberId, changed, Map.of(), reason, reference);
 
+        if (ElectionPlanning.announcementLate(schedule)) {
+            logEvent(electionId, ElectionEventType.SCHEDULE_WARNING, actorMemberId, List.of("resultsAnnouncementAt"),
+                Map.of(), null, null);
+        }
+
         return load(electionId, false);
     }
 
@@ -370,6 +388,7 @@ class DefaultElectionService implements ElectionService {
         }
 
         insertTrustee(electionId, authority, TrusteeRole.CREDENTIAL_AUTHORITY, actorMemberId);
+        setThreshold(electionId, TrusteeRules.THRESHOLD);
 
         logEvent(electionId, ElectionEventType.TRUSTEES_SET, actorMemberId, List.of("trustees"), Map.of(), null, null);
 
@@ -396,7 +415,10 @@ class DefaultElectionService implements ElectionService {
 
         switch (target) {
             case NOMINATIONS_OPEN -> requireReadyToOpenNominations(election);
-            case READY -> requireAllCandidaciesDecided(electionId);
+            case READY -> {
+                requireAllCandidaciesDecided(electionId);
+                requireRollFrozen(election);
+            }
             case CANCELLED -> {
                 if (reason == null || reference == null) {
                     throw new RuleViolationException("CHANGE_REASON_REQUIRED",
@@ -406,6 +428,9 @@ class DefaultElectionService implements ElectionService {
             default -> {
             }
         }
+
+        ParityRules.RemainingAssessment remaining = target == ElectionState.NOMINATIONS_OPEN
+            ? supplementaryAssessment(election) : null;
 
         jdbc.sql("UPDATE elections SET state = :state, updated_at = now() WHERE id = :id")
             .param("state", target.name())
@@ -420,6 +445,11 @@ class DefaultElectionService implements ElectionService {
         };
 
         logEvent(electionId, type, actorMemberId, List.of("state"), Map.of(), reason, reference);
+
+        if (remaining != null && remaining.unreachable()) {
+            logEvent(electionId, ElectionEventType.PARITY_UNREACHABLE, actorMemberId, List.of("parity"), Map.of(),
+                null, null);
+        }
 
         return load(electionId, false);
     }
@@ -439,6 +469,11 @@ class DefaultElectionService implements ElectionService {
             throw new ConflictException("NOMINATIONS_CLOSED", "The nomination period has ended");
         }
 
+        if (command.parityGroup() == null) {
+            throw new RuleViolationException("PARITY_DECLARATION_REQUIRED",
+                "A candidacy must declare the parity group of the candidate");
+        }
+
         ElectionQuestion question = questions(electionId).stream()
                                                          .filter(q -> q.id() == command.questionId())
                                                          .findFirst()
@@ -449,11 +484,6 @@ class DefaultElectionService implements ElectionService {
 
         if (candidate.getStatus() == MemberStatus.REMOVED || candidate.getStatus() == MemberStatus.FORM_REQUEST) {
             throw new RuleViolationException("CANDIDATE_NOT_ELIGIBLE", "This member cannot stand as a candidate");
-        }
-
-        if (isCommissionMember(election, candidate.getId())) {
-            throw new RuleViolationException("CANDIDATE_IS_COMMISSION_MEMBER",
-                "A member of the commission of an election cannot be its candidate");
         }
 
         Integer existing = jdbc.sql("SELECT COUNT(*) FROM election_candidacies WHERE question_id = :question"
@@ -471,8 +501,8 @@ class DefaultElectionService implements ElectionService {
 
         long id = jdbc.sql("""
                    INSERT INTO election_candidacies (election_id, question_id, candidate_member_id,
-                                                     submitted_by_member_id, warnings)
-                   VALUES (:election, :question, :candidate, :submitter, CAST(:warnings AS JSONB))
+                                                     submitted_by_member_id, warnings, parity_group)
+                   VALUES (:election, :question, :candidate, :submitter, CAST(:warnings AS JSONB), :parity)
                    RETURNING id
                    """)
                       .param("election", electionId)
@@ -480,11 +510,14 @@ class DefaultElectionService implements ElectionService {
                       .param("candidate", candidate.getId())
                       .param("submitter", actorMemberId)
                       .param("warnings", warningsJson(warnings))
+                      .param("parity", command.parityGroup().name())
                       .query(Long.class)
                       .single();
 
         logEvent(electionId, ElectionEventType.CANDIDACY_SUBMITTED, actorMemberId, List.of("candidacy"),
             Map.of("candidacyId", id), null, null);
+
+        excludeFromTrustees(election, candidate.getId(), actorMemberId);
 
         return candidacy(electionId, id);
     }
@@ -547,11 +580,6 @@ class DefaultElectionService implements ElectionService {
         if (decision == VerificationDecision.ACCEPTED) {
             if (candidacy.consentAt() == null) {
                 throw new RuleViolationException("CANDIDATE_CONSENT_MISSING", "The candidate has not given the consent");
-            }
-
-            if (isCommissionMember(election, candidacy.candidateMemberId())) {
-                throw new RuleViolationException("CANDIDATE_IS_COMMISSION_MEMBER",
-                    "A member of the commission of an election cannot be its candidate");
             }
         }
 
@@ -691,6 +719,488 @@ class DefaultElectionService implements ElectionService {
         return trustee > 0;
     }
 
+    @Override
+    @Transactional
+    public Election setParameters(long electionId, SetParameters command, long actorMemberId) {
+        Election election = load(electionId, true);
+
+        if (!election.state().allowsScheduleChanges()) {
+            throw new ConflictException("ELECTION_PARAMETERS_LOCKED", "The parameters can no longer be changed");
+        }
+
+        ElectionParameters old = election.parameters();
+        boolean correction = election.state() != ElectionState.DRAFT;
+        String reason = optionalText(command.reason(), "REASON", 500);
+        String reference = optionalText(command.decisionReference(), "DECISION_REFERENCE", 200);
+
+        if (correction && (reason == null || reference == null)) {
+            throw new RuleViolationException("CHANGE_REASON_REQUIRED",
+                "A correction of the parameters needs a reason and a decision reference");
+        }
+
+        if (reference == null) {
+            reference = election.decisionReference();
+        }
+
+        if (command.targetBodyId() == null) {
+            throw new RuleViolationException("TARGET_BODY_REQUIRED", "The organ filled by the election is required");
+        }
+
+        long targetId = command.targetBodyId();
+        TBody target = bodies.findById(targetId).orElseThrow(() -> new NotFoundException("Body", targetId));
+        BodyKind kind = kindOf(target);
+
+        if (kind == null) {
+            throw new RuleViolationException("TARGET_BODY_INVALID", "The target must be an organ");
+        }
+
+        Integer seatsFull = ParityRules.fullSeats(kind).orElse(command.seatsFull());
+
+        if (ParityRules.fullSeats(kind).isPresent() && command.seatsFull() != null
+            && !command.seatsFull().equals(seatsFull)) {
+            throw new RuleViolationException("SEATS_FULL_MISMATCH", "The full size of this organ is fixed by the statute");
+        }
+
+        if (seatsFull == null) {
+            throw new RuleViolationException("SEATS_FULL_REQUIRED", "The full number of seats of the organ is required");
+        }
+
+        Integer seatsToFill = command.seatsToFill();
+
+        if (seatsFull < 1 || seatsFull > 1000 || seatsToFill == null || seatsToFill < 1 || seatsToFill > seatsFull) {
+            throw new RuleViolationException("SEATS_INVALID", "The number of seats is inconsistent");
+        }
+
+        LocalDate today = LocalDate.now(clock);
+        List<TBodyMembership> seated = memberships.findActiveByBodyId(targetId, today);
+
+        if (election.kind() == ElectionKind.SUPPLEMENTARY) {
+            long remaining = seated.stream().map(m -> m.getMember().getId()).distinct().count();
+
+            if (seatsToFill > seatsFull - remaining) {
+                throw new RuleViolationException("SEATS_EXCEED_VACANCIES",
+                    "A supplementary election fills the vacancies only");
+            }
+        }
+
+        if (command.rollDate() == null) {
+            throw new RuleViolationException("ROLL_DATE_REQUIRED", "The roll date is required");
+        }
+
+        if (command.blankVote() == null) {
+            throw new RuleViolationException("BLANK_VOTE_REQUIRED", "It must be decided whether a blank vote is allowed");
+        }
+
+        Integer turnout = command.minTurnoutPercent();
+
+        if (turnout != null && (turnout < 1 || turnout > 100)) {
+            throw new RuleViolationException("TURNOUT_INVALID", "The minimum turnout is between 1 and 100 percent");
+        }
+
+        if (old == null) {
+            ElectionPlanning.requireTimelyOrder(election.kind(), termEnd(seated), today);
+        }
+
+        TieRule tieRule = command.tieRule() == null ? TieRule.KKW_DECISION : command.tieRule();
+        List<String> changed = new ArrayList<>();
+
+        addIfDiffers(changed, "targetBodyId", old == null ? null : old.targetBodyId(), targetId);
+        addIfDiffers(changed, "seatsToFill", old == null ? null : old.seatsToFill(), seatsToFill);
+        addIfDiffers(changed, "seatsFull", old == null ? null : old.seatsFull(), seatsFull);
+        addIfDiffers(changed, "rollDate", old == null ? null : old.rollDate(), command.rollDate());
+        addIfDiffers(changed, "blankVote", old == null ? null : old.blankVote(), command.blankVote());
+        addIfDiffers(changed, "tieRule", old == null ? null : old.tieRule(), tieRule);
+        addIfDiffers(changed, "minTurnoutPercent", old == null ? null : old.minTurnoutPercent(), turnout);
+
+        if (changed.isEmpty()) {
+            return election;
+        }
+
+        jdbc.sql("""
+            UPDATE elections
+            SET target_body_id = :target, seats_to_fill = :toFill, seats_full = :full, roll_date = :rollDate,
+                blank_vote = :blank, tie_rule = :tie, min_turnout_percent = :turnout, parameters_set_at = now(),
+                updated_at = now()
+            WHERE id = :id
+            """)
+            .param("target", targetId)
+            .param("toFill", seatsToFill)
+            .param("full", seatsFull)
+            .param("rollDate", command.rollDate())
+            .param("blank", command.blankVote())
+            .param("tie", tieRule.name())
+            .param("turnout", turnout, Types.INTEGER)
+            .param("id", electionId)
+            .update();
+
+        jdbc.sql("""
+            INSERT INTO election_parameter_revisions (election_id, target_body_id, seats_to_fill, seats_full, roll_date,
+                                                      blank_vote, tie_rule, min_turnout_percent, decision_reference,
+                                                      reason, set_by_id)
+            VALUES (:id, :target, :toFill, :full, :rollDate, :blank, :tie, :turnout, :reference, :reason, :actor)
+            """)
+            .param("id", electionId)
+            .param("target", targetId)
+            .param("toFill", seatsToFill)
+            .param("full", seatsFull)
+            .param("rollDate", command.rollDate())
+            .param("blank", command.blankVote())
+            .param("tie", tieRule.name())
+            .param("turnout", turnout, Types.INTEGER)
+            .param("reference", reference)
+            .param("reason", reason, Types.VARCHAR)
+            .param("actor", actorMemberId)
+            .update();
+
+        logEvent(electionId, old == null ? ElectionEventType.PARAMETERS_SET : ElectionEventType.PARAMETERS_CORRECTED,
+            actorMemberId, changed, Map.of(), reason, reference);
+
+        return load(electionId, false);
+    }
+
+    @Override
+    @Transactional
+    public RollSummary freezeRoll(long electionId, String decisionReference, long actorMemberId) {
+        Election election = load(electionId, true);
+        ElectionParameters parameters = election.parameters();
+
+        if (parameters == null) {
+            throw new RuleViolationException("PARAMETERS_MISSING", "The parameters of the election are not set");
+        }
+
+        if (election.state() != ElectionState.NOMINATIONS_OPEN && election.state() != ElectionState.VERIFICATION
+            && election.state() != ElectionState.READY) {
+            throw new ConflictException("ROLL_NOT_AVAILABLE", "The roll cannot be frozen in this state");
+        }
+
+        String reference = text(decisionReference, "DECISION_REFERENCE", 200);
+
+        if (roll(electionId) != null) {
+            throw new ConflictException("ROLL_ALREADY_FROZEN", "The roll of this election is already frozen");
+        }
+
+        List<EligibleVoter> voters = eligibility.eligibleVoters(election, parameters.rollDate());
+        Set<String> logins = new HashSet<>();
+        List<EligibleVoter> entries = new ArrayList<>();
+        int withoutLogin = 0;
+
+        for (EligibleVoter voter : voters) {
+            if (voter.login() == null) {
+                withoutLogin++;
+            } else if (logins.add(voter.login())) {
+                entries.add(voter);
+            }
+        }
+
+        long snapshot = jdbc.sql("""
+                            INSERT INTO election_roll_snapshots (election_id, policy_code, decision_reference,
+                                                                 entries_count, frozen_by_id)
+                            VALUES (:election, :policy, :reference, :count, :actor)
+                            RETURNING id
+                            """)
+                            .param("election", electionId)
+                            .param("policy", eligibility.code())
+                            .param("reference", reference)
+                            .param("count", entries.size())
+                            .param("actor", actorMemberId)
+                            .query(Long.class)
+                            .single();
+
+        for (EligibleVoter voter : entries) {
+            jdbc.sql("INSERT INTO election_roll_entries (snapshot_id, member_id, login, district_id)"
+                    + " VALUES (:snapshot, :member, :login, :district)")
+                .param("snapshot", snapshot)
+                .param("member", voter.memberId())
+                .param("login", voter.login())
+                .param("district", voter.districtId(), Types.BIGINT)
+                .update();
+        }
+
+        logEvent(electionId, ElectionEventType.ROLL_FROZEN, actorMemberId, List.of("roll"),
+            Map.of("entries", (long) entries.size(), "withoutLogin", (long) withoutLogin), null, reference);
+
+        return roll(electionId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public @Nullable RollSummary roll(long electionId) {
+        return jdbc.sql("""
+                   SELECT policy_code, decision_reference, entries_count, frozen_at
+                   FROM election_roll_snapshots
+                   WHERE election_id = :id
+                   """)
+                   .param("id", electionId)
+                   .query((rs, n) -> new RollSummary(rs.getString("policy_code"), rs.getString("decision_reference"),
+                       rs.getInt("entries_count"), instant(rs, "frozen_at")))
+                   .optional()
+                   .orElse(null);
+    }
+
+    @Override
+    @Transactional
+    public List<ElectionTrustee> appointTrustees(long electionId, long actorMemberId) {
+        Election election = load(electionId, true);
+
+        if (!election.state().allowsTrusteeChanges()) {
+            throw new ConflictException("ELECTION_TRUSTEES_LOCKED", "The trustees can no longer be changed");
+        }
+
+        rewriteTrustees(election, actorMemberId, ElectionEventType.TRUSTEES_APPOINTED);
+
+        return trustees(electionId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ParityOverview parityOverview(long electionId) {
+        Election election = load(electionId, false);
+        ElectionParameters parameters = election.parameters();
+
+        if (parameters == null) {
+            throw new RuleViolationException("PARAMETERS_MISSING", "The parameters of the election are not set");
+        }
+
+        int female = 0;
+        int nonFemale = 0;
+        List<Long> missing = new ArrayList<>();
+
+        for (Map.Entry<Long, ParityGroup> entry : remainingDeclarations(election).entrySet()) {
+            if (entry.getValue() == null) {
+                missing.add(entry.getKey());
+            } else if (entry.getValue() == ParityGroup.FEMALE) {
+                female++;
+            } else {
+                nonFemale++;
+            }
+        }
+
+        int cap = ParityRules.cap(parameters.seatsFull());
+
+        return new ParityOverview(parameters.seatsFull(), cap, female, nonFemale, List.copyOf(missing),
+            female > cap || nonFemale > cap);
+    }
+
+    @Override
+    @Transactional
+    public MandateParity declareMandateParity(
+        long membershipId,
+        ParityGroup group,
+        String decisionReference,
+        @Nullable String reason,
+        long actorMemberId
+    ) {
+        TBodyMembership membership = memberships.findById(membershipId)
+                                                .orElseThrow(() -> new NotFoundException("Body membership",
+                                                    membershipId));
+
+        if (membership.isVoided()) {
+            throw new ConflictException("MEMBERSHIP_VOIDED", "A voided mandate has no parity group");
+        }
+
+        String reference = text(decisionReference, "DECISION_REFERENCE", 200);
+        String note = optionalText(reason, "REASON", 500);
+        ParityGroup previous = jdbc.sql("SELECT parity_group FROM mandate_parity_declarations"
+                + " WHERE body_membership_id = :id ORDER BY id DESC LIMIT 1")
+                                   .param("id", membershipId)
+                                   .query(String.class)
+                                   .optional()
+                                   .map(ParityGroup::valueOf)
+                                   .orElse(null);
+
+        if (previous == group) {
+            throw new ConflictException("PARITY_ALREADY_DECLARED", "The mandate already has this parity group");
+        }
+
+        if (previous != null && note == null) {
+            throw new RuleViolationException("CHANGE_REASON_REQUIRED", "A correction of the parity group needs a reason");
+        }
+
+        jdbc.sql("""
+            INSERT INTO mandate_parity_declarations (body_membership_id, parity_group, source, decision_reference,
+                                                     reason, declared_by_id)
+            VALUES (:membership, :group, 'KKW_ENTRY', :reference, :reason, :actor)
+            """)
+            .param("membership", membershipId)
+            .param("group", group.name())
+            .param("reference", reference)
+            .param("reason", note, Types.VARCHAR)
+            .param("actor", actorMemberId)
+            .update();
+
+        return mandateParities(membership.getBody().getId()).stream()
+                                                           .filter(p -> p.membershipId() == membershipId)
+                                                           .findFirst()
+                                                           .orElseThrow();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MandateParity> mandateParities(long bodyId) {
+        return jdbc.sql("""
+                   SELECT DISTINCT ON (d.body_membership_id) d.body_membership_id, bm.member_id, d.parity_group,
+                          d.source, d.candidacy_id, d.decision_reference, d.reason, d.created_at
+                   FROM mandate_parity_declarations d
+                            JOIN body_memberships bm ON bm.id = d.body_membership_id
+                   WHERE bm.body_id = :body
+                   ORDER BY d.body_membership_id, d.id DESC
+                   """)
+                   .param("body", bodyId)
+                   .query((rs, n) -> new MandateParity(
+                       rs.getLong("body_membership_id"),
+                       rs.getLong("member_id"),
+                       ParityGroup.valueOf(rs.getString("parity_group")),
+                       rs.getString("source"),
+                       rs.getObject("candidacy_id", Long.class),
+                       rs.getString("decision_reference"),
+                       rs.getString("reason"),
+                       instant(rs, "created_at")))
+                   .list();
+    }
+
+    private Map<Long, ParityGroup> remainingDeclarations(Election election) {
+        ElectionParameters parameters = election.parameters();
+        Map<Long, ParityGroup> remaining = new LinkedHashMap<>();
+
+        if (parameters == null || election.kind() != ElectionKind.SUPPLEMENTARY) {
+            return remaining;
+        }
+
+        for (TBodyMembership membership : memberships.findActiveByBodyId(parameters.targetBodyId(),
+            LocalDate.now(clock))) {
+            long memberId = membership.getMember().getId();
+
+            if (remaining.get(memberId) != null) {
+                continue;
+            }
+
+            remaining.put(memberId, jdbc.sql("""
+                SELECT d.parity_group
+                FROM mandate_parity_declarations d
+                         JOIN body_memberships bm ON bm.id = d.body_membership_id
+                WHERE bm.body_id = :body AND bm.member_id = :member
+                ORDER BY d.id DESC
+                LIMIT 1
+                """)
+                                        .param("body", parameters.targetBodyId())
+                                        .param("member", memberId)
+                                        .query(String.class)
+                                        .optional()
+                                        .map(ParityGroup::valueOf)
+                                        .orElse(null));
+        }
+
+        return remaining;
+    }
+
+    private ParityRules.@Nullable RemainingAssessment supplementaryAssessment(Election election) {
+        ElectionParameters parameters = election.parameters();
+
+        if (parameters == null || election.kind() != ElectionKind.SUPPLEMENTARY) {
+            return null;
+        }
+
+        return ParityRules.assessRemaining(parameters.seatsFull(), new ArrayList<>(remainingDeclarations(election).values()));
+    }
+
+    private void requireRollFrozen(Election election) {
+        if (election.parameters() != null && roll(election.id()) == null) {
+            throw new RuleViolationException("ROLL_NOT_FROZEN", "The roll of the election has to be frozen first");
+        }
+    }
+
+    private void rewriteTrustees(Election election, long actorMemberId, ElectionEventType eventType) {
+        long electionId = election.id();
+        LocalDate today = LocalDate.now(clock);
+        Set<Long> candidates = candidateMemberIds(electionId);
+        Map<Long, boolean[]> flags = new LinkedHashMap<>();
+
+        for (TBodyMembership seat : memberships.findActiveByBodyId(election.kkwBodyId(), today)) {
+            boolean[] f = flags.computeIfAbsent(seat.getMember().getId(), id -> new boolean[2]);
+            f[0] |= "CHAIR".equals(seat.getMemberType().getCode());
+            f[1] |= "VICE_CHAIR".equals(seat.getMemberType().getCode());
+        }
+
+        List<TrusteeRules.Member> commission = new ArrayList<>();
+
+        flags.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> commission.add(
+            new TrusteeRules.Member(e.getKey(), e.getValue()[0], e.getValue()[1], candidates.contains(e.getKey()),
+                holdsItProxyMandate(e.getKey()))));
+
+        TrusteeRules.Appointment appointment = TrusteeRules.appoint(commission);
+
+        jdbc.sql("DELETE FROM election_trustees WHERE election_id = :id").param("id", electionId).update();
+
+        for (Long memberId : appointment.trustees()) {
+            insertTrustee(electionId, memberId, TrusteeRole.TRUSTEE, actorMemberId);
+        }
+
+        insertTrustee(electionId, appointment.credentialAuthority(), TrusteeRole.CREDENTIAL_AUTHORITY, actorMemberId);
+        setThreshold(electionId, appointment.threshold());
+
+        for (Long excluded : appointment.excluded()) {
+            logEvent(electionId, ElectionEventType.TRUSTEE_EXCLUDED, actorMemberId, List.of("trustees"),
+                Map.of("memberId", excluded), null, null);
+        }
+
+        logEvent(electionId, eventType, actorMemberId, List.of("trustees"),
+            Map.of("trustees", (long) appointment.trustees().size(), "threshold", (long) appointment.threshold()),
+            null, null);
+    }
+
+    private void excludeFromTrustees(Election election, long candidateMemberId, long actorMemberId) {
+        Integer seated = jdbc.sql("SELECT COUNT(*) FROM election_trustees WHERE election_id = :election"
+                + " AND member_id = :member")
+                             .param("election", election.id())
+                             .param("member", candidateMemberId)
+                             .query(Integer.class)
+                             .single();
+
+        if (seated == 0 || !election.state().allowsTrusteeChanges()) {
+            return;
+        }
+
+        try {
+            rewriteTrustees(election, actorMemberId, ElectionEventType.TRUSTEES_APPOINTED);
+        } catch (RuleViolationException unavailable) {
+            jdbc.sql("DELETE FROM election_trustees WHERE election_id = :id").param("id", election.id()).update();
+            setThreshold(election.id(), TrusteeRules.THRESHOLD);
+            logEvent(election.id(), ElectionEventType.TRUSTEE_EXCLUDED, actorMemberId, List.of("trustees"),
+                Map.of("memberId", candidateMemberId), null, null);
+            logEvent(election.id(), ElectionEventType.TRUSTEES_SET, actorMemberId, List.of("trustees"), Map.of(), null,
+                null);
+        }
+    }
+
+    private void setThreshold(long electionId, int threshold) {
+        jdbc.sql("UPDATE elections SET trustee_threshold = :threshold WHERE id = :id")
+            .param("threshold", threshold)
+            .param("id", electionId)
+            .update();
+    }
+
+    private static @Nullable LocalDate termEnd(List<TBodyMembership> seated) {
+        LocalDate end = null;
+
+        for (TBodyMembership membership : seated) {
+            if (membership.getValidTo() == null) {
+                return null;
+            }
+
+            if (end == null || membership.getValidTo().isAfter(end)) {
+                end = membership.getValidTo();
+            }
+        }
+
+        return end;
+    }
+
+    private static void addIfDiffers(List<String> changed, String name, @Nullable Object before, @Nullable Object after) {
+        if (before == null ? after != null : !before.equals(after)) {
+            changed.add(name);
+        }
+    }
+
     private Candidacy candidacy(long electionId, long candidacyId) {
         return candidacies(electionId).stream()
                                       .filter(c -> c.id() == candidacyId)
@@ -743,8 +1253,26 @@ class DefaultElectionService implements ElectionService {
                                   .query(Integer.class)
                                   .single();
 
-        if (trustees != TrusteeRules.TRUSTEE_COUNT || authorities != 1) {
+        if (trustees < TrusteeRules.MIN_TRUSTEES || authorities != 1
+            || election.trusteeThreshold() != TrusteeRules.threshold(trustees)) {
             throw new RuleViolationException("TRUSTEES_NOT_SET", "The trustees of the election are not set");
+        }
+
+        if (election.kind() == ElectionKind.BODY || election.kind() == ElectionKind.SUPPLEMENTARY) {
+            ElectionParameters parameters = election.parameters();
+
+            if (parameters == null) {
+                throw new RuleViolationException("PARAMETERS_MISSING", "The parameters of the election are not set");
+            }
+
+            boolean targeted = questions(election.id()).stream()
+                                                       .anyMatch(q -> Long.valueOf(parameters.targetBodyId())
+                                                                          .equals(q.bodyId()));
+
+            if (!targeted) {
+                throw new RuleViolationException("TARGET_QUESTION_MISSING",
+                    "No question of the election fills the target organ");
+            }
         }
     }
 
@@ -901,37 +1429,7 @@ class DefaultElectionService implements ElectionService {
         @Nullable String reason,
         @Nullable String decisionReference
     ) {
-        jdbc.sql("""
-                INSERT INTO election_events (election_id, event_type, actor_member_id, payload, reason, decision_reference)
-                VALUES (:election, :type, :actor, CAST(:payload AS JSONB), :reason, :reference)
-                """)
-            .param("election", electionId)
-            .param("type", type.name())
-            .param("actor", actorMemberId)
-            .param("payload", payload(fields, ids))
-            .param("reason", reason, Types.VARCHAR)
-            .param("reference", decisionReference, Types.VARCHAR)
-            .update();
-    }
-
-    private static String payload(Collection<String> fields, Map<String, Long> ids) {
-        StringBuilder json = new StringBuilder("{\"fields\":[");
-        boolean first = true;
-
-        for (String field : new TreeSet<>(fields)) {
-            json.append(first ? "" : ",").append('"').append(field).append('"');
-            first = false;
-        }
-
-        json.append("],\"ids\":{");
-        first = true;
-
-        for (Map.Entry<String, Long> id : new LinkedHashMap<>(ids).entrySet()) {
-            json.append(first ? "" : ",").append('"').append(id.getKey()).append("\":").append(id.getValue());
-            first = false;
-        }
-
-        return json.append("}}").toString();
+        eventLog.log(electionId, type, actorMemberId, fields, ids, reason, decisionReference);
     }
 
     private static String text(@Nullable String value, String name, int max) {
@@ -993,7 +1491,16 @@ class DefaultElectionService implements ElectionService {
             rs.getInt("trustee_threshold"),
             rs.getString("belenios_uuid"),
             rs.getString("election_fingerprint"),
-            instant(rs, "created_at"));
+            instant(rs, "created_at"),
+            rs.getObject("target_body_id", Long.class) == null ? null : new ElectionParameters(
+                rs.getLong("target_body_id"),
+                rs.getInt("seats_to_fill"),
+                rs.getInt("seats_full"),
+                rs.getObject("roll_date", LocalDate.class),
+                rs.getBoolean("blank_vote"),
+                TieRule.valueOf(rs.getString("tie_rule")),
+                rs.getObject("min_turnout_percent", Integer.class),
+                instant(rs, "parameters_set_at")));
     }
 
     private static Candidacy mapCandidacy(ResultSet rs, List<CandidacyWarning> warnings) throws SQLException {
@@ -1012,6 +1519,7 @@ class DefaultElectionService implements ElectionService {
             decision == null ? null : VerificationDecision.valueOf(decision),
             instant(rs, "verification_decided_at"),
             rs.getString("verification_decision_reference"),
-            rs.getString("verification_reason"));
+            rs.getString("verification_reason"),
+            rs.getString("parity_group") == null ? null : ParityGroup.valueOf(rs.getString("parity_group")));
     }
 }

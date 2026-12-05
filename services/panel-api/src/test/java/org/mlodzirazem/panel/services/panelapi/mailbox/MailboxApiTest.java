@@ -125,6 +125,38 @@ class MailboxApiTest extends ApiTestSupport {
     }
 
     @Test
+    void contactsComeFromTheMemberRegistry() {
+        connect();
+        var zofia = newMember("Zofia", "Katalogowa", "mazowieckie");
+        jdbc.update("UPDATE members SET status = 'ACTIVE' WHERE id = ?", zofia.getId());
+
+        Res res = get(member, "/mailbox/contacts?q=katalog");
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body().isArray()).isTrue();
+        assertThat(res.body().size()).isEqualTo(1);
+        assertThat(res.body().path(0).path("email").asString()).isEqualTo(zofia.getDomainEmail());
+        assertThat(res.body().path(0).path("name").asString()).contains("Zofia");
+        assertThat(get(member, "/mailbox/contacts?q=k").body().size()).isZero();
+    }
+
+    @Test
+    void contactsIncludeOrganGroupAddresses() {
+        connect();
+        var board = board("mazowieckie");
+        jdbc.update("UPDATE bodies SET email = 'zo-mazowieckie@example.org' WHERE id = ?", board.getId());
+        jdbc.update("INSERT INTO body_linked_resources (body_id, kind, address, label) VALUES (?, 'SHARED_MAILBOX', 'skrzynka-zo@example.org', 'Skrzynka ZO')",
+            board.getId());
+
+        Res res = get(member, "/mailbox/contacts?q=zo");
+
+        assertThat(res.status()).isEqualTo(200);
+        java.util.List<String> emails = new java.util.ArrayList<>();
+        res.body().forEach(item -> emails.add(item.path("email").asString()));
+        assertThat(emails).contains("zo-mazowieckie@example.org", "skrzynka-zo@example.org");
+    }
+
+    @Test
     void throttlingBecomesServiceUnavailable() {
         connect();
         GMAIL.stubFor(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).willReturn(aResponse().withStatus(429)));

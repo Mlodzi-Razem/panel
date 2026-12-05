@@ -46,7 +46,8 @@ class ElectionServiceTest extends ElectionTestBase {
     private Candidacy submit(Election election, TMember candidate) {
         long question = elections.questions(election.id()).getFirst().id();
 
-        return elections.submitCandidacy(election.id(), new NewCandidacy(question, candidate.getId()), chair.getId());
+        return elections.submitCandidacy(election.id(), candidacy(question, candidate, ParityGroup.NON_FEMALE),
+            chair.getId());
     }
 
     private VerifyCandidacy accept() {
@@ -74,9 +75,10 @@ class ElectionServiceTest extends ElectionTestBase {
         assertThat(move(election.id(), ElectionState.READY).state()).isEqualTo(ElectionState.READY);
 
         assertThat(elections.events(election.id()).stream().map(ElectionEvent::type).toList())
-            .containsExactly("DRAFT_CREATED", "SCHEDULE_SET", "QUESTIONS_SET", "TRUSTEES_SET", "NOMINATIONS_OPENED",
+            .containsExactly("DRAFT_CREATED", "SCHEDULE_SET", "QUESTIONS_SET", "PARAMETERS_SET", "TRUSTEES_SET",
+                "NOMINATIONS_OPENED",
                 "CANDIDACY_SUBMITTED", "CANDIDACY_CONSENTED", "VERIFICATION_STARTED", "CANDIDACY_VERIFIED",
-                "MARKED_READY");
+                "ROLL_FROZEN", "MARKED_READY");
     }
 
     @Test
@@ -112,6 +114,10 @@ class ElectionServiceTest extends ElectionTestBase {
             "TRUSTEES_NOT_SET");
 
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
+        assertCode(() -> move(election.id(), ElectionState.NOMINATIONS_OPEN), RuleViolationException.class,
+            "PARAMETERS_MISSING");
+
+        elections.setParameters(election.id(), parameters(), chair.getId());
         assertThat(move(election.id(), ElectionState.NOMINATIONS_OPEN).state()).isEqualTo(ElectionState.NOMINATIONS_OPEN);
     }
 
@@ -134,13 +140,13 @@ class ElectionServiceTest extends ElectionTestBase {
         Election election = preparedDraft();
         long question = elections.questions(election.id()).getFirst().id();
 
-        assertCode(() -> elections.submitCandidacy(election.id(), new NewCandidacy(question, kandydat.getId()),
+        assertCode(() -> elections.submitCandidacy(election.id(), candidacy(question, kandydat, ParityGroup.FEMALE),
             chair.getId()), ConflictException.class, "ELECTION_NOT_ACCEPTING_NOMINATIONS");
 
         move(election.id(), ElectionState.NOMINATIONS_OPEN);
         move(election.id(), ElectionState.VERIFICATION);
 
-        assertCode(() -> elections.submitCandidacy(election.id(), new NewCandidacy(question, kandydat.getId()),
+        assertCode(() -> elections.submitCandidacy(election.id(), candidacy(question, kandydat, ParityGroup.FEMALE),
             chair.getId()), ConflictException.class, "ELECTION_NOT_ACCEPTING_NOMINATIONS");
     }
 
@@ -227,15 +233,50 @@ class ElectionServiceTest extends ElectionTestBase {
     }
 
     @Test
-    void aCommissionMemberCannotBeACandidateInThatElection() {
+    void aCommissionMemberMayStandAndIsExcludedFromTheTrustees() {
         Election election = nominationsOpen();
 
-        assertCode(() -> submit(election, chair), RuleViolationException.class, "CANDIDATE_IS_COMMISSION_MEMBER");
-        assertCode(() -> submit(election, commissionMember), RuleViolationException.class,
-            "CANDIDATE_IS_COMMISSION_MEMBER");
-        assertThat(elections.candidacies(election.id())).isEmpty();
-        assertThat(elections.isCommissionMember(election.id(), chair.getId())).isTrue();
+        submit(election, vice);
+
+        assertThat(elections.candidacies(election.id())).hasSize(1);
+        assertThat(elections.isCommissionMember(election.id(), vice.getId())).isTrue();
         assertThat(elections.isCommissionMember(election.id(), kandydat.getId())).isFalse();
+
+        List<ElectionTrustee> trustees = elections.trustees(election.id());
+
+        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.TRUSTEE).map(ElectionTrustee::memberId))
+            .containsExactlyInAnyOrder(chair.getId(), secretary.getId(), commissionMember.getId());
+        assertThat(elections.get(election.id()).trusteeThreshold()).isEqualTo(2);
+        assertThat(elections.events(election.id()).stream().map(ElectionEvent::type).toList())
+            .contains("TRUSTEE_EXCLUDED", "TRUSTEES_APPOINTED");
+    }
+
+    @Test
+    void withTooFewCommissionMembersLeftTheTrusteesAreCleared() {
+        Election election = nominationsOpen();
+
+        submit(election, vice);
+        submit(election, secretary);
+
+        assertThat(elections.trustees(election.id())).isEmpty();
+        assertCode(() -> elections.appointTrustees(election.id(), chair.getId()), RuleViolationException.class,
+            "NOT_ENOUGH_TRUSTEES");
+    }
+
+    @Test
+    void trusteesAreAppointedFromTheCommissionWithAMajorityThreshold() {
+        TMember fifth = newMember("Ewa", "Piata", "mazowieckie");
+        grant(fifth, kkw, "MEMBER");
+        Election election = preparedDraft();
+
+        List<ElectionTrustee> trustees = elections.appointTrustees(election.id(), chair.getId());
+
+        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.TRUSTEE)).hasSize(5);
+        assertThat(elections.get(election.id()).trusteeThreshold()).isEqualTo(3);
+        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY)
+                           .map(ElectionTrustee::memberId)).containsExactly(chair.getId());
+        assertThat(move(election.id(), ElectionState.NOMINATIONS_OPEN).state())
+            .isEqualTo(ElectionState.NOMINATIONS_OPEN);
     }
 
     @Test

@@ -16,6 +16,8 @@
  */
 package org.mlodzirazem.panel.services.panelapi.elections;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 public interface ElectionService {
@@ -50,4 +52,19 @@ public interface ElectionService {
     List<ElectionEvent> events(long electionId);
 
     boolean isCommissionMember(long electionId, long memberId);
+
+    Election setParameters(long electionId, SetParameters command, long actorMemberId);
+
+    RollSummary freezeRoll(long electionId, String decisionReference, long actorMemberId);
+
+    @Nullable RollSummary roll(long electionId);
+
+    List<ElectionTrustee> appointTrustees(long electionId, long actorMemberId);
+
+    ParityOverview parityOverview(long electionId);
+
+    MandateParity declareMandateParity(long membershipId, ParityGroup group, String decisionReference,
+                                       @Nullable String reason, long actorMemberId);
+
+    List<MandateParity> mandateParities(long bodyId);
 }

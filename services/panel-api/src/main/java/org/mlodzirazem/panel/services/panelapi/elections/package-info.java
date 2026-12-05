@@ -18,7 +18,7 @@
 @NullMarked
 @ApplicationModule(
     displayName = "Elections",
-    allowedDependencies = {"persistence::*", "bodies", "core::error"}
+    allowedDependencies = {"persistence::*", "bodies", "members", "core::error"}
 )
 package org.mlodzirazem.panel.services.panelapi.elections;
 

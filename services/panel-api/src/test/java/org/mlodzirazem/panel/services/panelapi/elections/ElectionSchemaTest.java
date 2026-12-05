@@ -165,7 +165,7 @@ class ElectionSchemaTest extends ElectionTestBase {
     @Test
     void theElectionRowRejectsInconsistentData() {
         assertThatThrownBy(() -> jdbc.update("INSERT INTO elections (title, kind, kkw_body_id, decision_reference,"
-            + " trustee_threshold) VALUES ('T', 'BODY', ?, 'R', 3)", kkw.getId()))
+            + " trustee_threshold) VALUES ('T', 'BODY', ?, 'R', 1)", kkw.getId()))
             .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO elections (title, kind, kkw_body_id, decision_reference)"
             + " VALUES ('T', 'DISTRICT_ASSEMBLY', ?, 'R')", kkw.getId()))

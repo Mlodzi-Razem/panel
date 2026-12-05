@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -81,6 +82,14 @@ abstract class ElectionTestBase extends DomainTestSupport {
             memberType(BodyKind.DISTRICT_BOARD, "MEMBER").getId(), 3, 0, 3));
     }
 
+    SetParameters parameters() {
+        return new SetParameters(board("mazowieckie").getId(), 3, 5, LocalDate.now(), false, null, null, null, null);
+    }
+
+    NewCandidacy candidacy(long question, TMember candidate, ParityGroup group) {
+        return new NewCandidacy(question, candidate.getId(), group);
+    }
+
     List<Long> trusteeIds() {
         return List.of(chair.getId(), vice.getId(), secretary.getId());
     }
@@ -90,6 +99,7 @@ abstract class ElectionTestBase extends DomainTestSupport {
 
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());
         elections.setQuestions(election.id(), questions(), chair.getId());
+        elections.setParameters(election.id(), parameters(), chair.getId());
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
 
         return elections.get(election.id());
@@ -102,6 +112,10 @@ abstract class ElectionTestBase extends DomainTestSupport {
     }
 
     Election move(long electionId, ElectionState target) {
+        if (target == ElectionState.READY && elections.roll(electionId) == null) {
+            elections.freezeRoll(electionId, "KKW/3/2026", chair.getId());
+        }
+
         return elections.transition(electionId, new ElectionTransition(target, null, null), chair.getId());
     }
 }

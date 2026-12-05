@@ -39,6 +39,10 @@ panel:
       topic: 'projects/dev-panel-mr/topics/panel-gmail-stage'
       audience: 'https://dev.panel.mlodzirazem.org/mailbox/push'
       serviceAccount: 'panel-pubsub-push@dev-panel-mr.iam.gserviceaccount.com'
+  community:
+    chatMode: google
+  chatClient:
+    enabled: true
   belenios:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
