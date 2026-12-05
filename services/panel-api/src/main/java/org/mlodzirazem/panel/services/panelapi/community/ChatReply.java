@@ -14,12 +14,21 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-
 package org.mlodzirazem.panel.services.panelapi.community;
 
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
 
-public record ChatReply(String id, String text, @Nullable String senderName, Instant createdAt, int reactionCount) {
+public record ChatReply(String id, String text, @Nullable String senderName, Instant createdAt, int reactionCount,
+                        List<ChatAttachment> attachments, List<ChatReaction> reactions) {
+    public ChatReply {
+        attachments = List.copyOf(attachments);
+        reactions = List.copyOf(reactions);
+    }
+
+    public ChatReply(String id, String text, @Nullable String senderName, Instant createdAt, int reactionCount) {
+        this(id, text, senderName, createdAt, reactionCount, List.of(), List.of());
+    }
 }

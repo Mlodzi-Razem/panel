@@ -37,14 +37,23 @@ public record CommunityThread(
     @Nullable BestAnswer bestAnswer,
     boolean canMarkBestAnswer,
     List<Reply> replies,
-    String url
+    String url,
+    List<ChatAttachment> attachments,
+    List<ChatReaction> reactions
 ) {
     public CommunityThread {
         options = List.copyOf(options);
         replies = List.copyOf(replies);
+        attachments = List.copyOf(attachments);
+        reactions = List.copyOf(reactions);
     }
 
-    public record Reply(String id, String text, String authorLabel, Instant createdAt, int reactionCount) {
+    public record Reply(String id, String text, String authorLabel, Instant createdAt, int reactionCount,
+                        List<ChatAttachment> attachments, List<ChatReaction> reactions) {
+        public Reply {
+            attachments = List.copyOf(attachments);
+            reactions = List.copyOf(reactions);
+        }
     }
 
     public record BestAnswer(String replyId, String text, String authorLabel) {

@@ -163,7 +163,21 @@ class DefaultChatClientService implements ChatClientService {
     public void addReaction(long memberId, String message, String emoji) {
         String name = resource(message, MESSAGE);
         String unicode = emoji(emoji);
-        JsonNode created = client.addReaction(access(memberId, MESSAGES_SCOPES), name, unicode);
+        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
+        JsonNode created;
+
+        try {
+            created = client.addReaction(access, name, unicode);
+        } catch (ChatClientException e) {
+            if (!"CHAT_CONFLICT".equals(e.getCode())) {
+                throw e;
+            }
+
+            removeOwn(memberId, access, name, unicode);
+
+            return;
+        }
+
         String user = created.path("user").path("name").asString("");
 
         if (!user.isEmpty()) {
@@ -175,10 +189,13 @@ class DefaultChatClientService implements ChatClientService {
     public void removeReaction(long memberId, String message, String emoji) {
         String name = resource(message, MESSAGE);
         String unicode = emoji(emoji);
-        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
-        String self = selves.getIfPresent(memberId);
+        removeOwn(memberId, access(memberId, MESSAGES_SCOPES), name, unicode);
+    }
 
-        for (JsonNode reaction : client.reactions(access, name, unicode).path("reactions")) {
+    private void removeOwn(long memberId, GoogleAccess access, String name, String unicode) {
+        String self = self(memberId, access);
+
+        for (JsonNode reaction : client.reactions(access, name, unicode, self).path("reactions")) {
             JsonNode user = reaction.path("user");
             String reactionName = reaction.path("name").asString("");
             boolean mine = access.email().equalsIgnoreCase(user.path("email").asString(""))
@@ -282,11 +299,11 @@ class DefaultChatClientService implements ChatClientService {
         try {
             state = client.readState(access, space);
         } catch (ChatClientException e) {
-            if (e.getKind() == ChatClientException.Kind.NOT_FOUND) {
-                return false;
+            if (e.getKind() == ChatClientException.Kind.GRANT_REQUIRED) {
+                throw e;
             }
 
-            throw e;
+            return false;
         }
 
         String lastRead = state.path("lastReadTime").asString("");
@@ -311,8 +328,19 @@ class DefaultChatClientService implements ChatClientService {
         }
 
         Set<String> display = new LinkedHashSet<>();
+        JsonNode members;
 
-        for (JsonNode membership : client.members(access, space).path("memberships")) {
+        try {
+            members = client.members(access, space);
+        } catch (ChatClientException e) {
+            if (e.getKind() == ChatClientException.Kind.GRANT_REQUIRED) {
+                throw e;
+            }
+
+            return "";
+        }
+
+        for (JsonNode membership : members.path("memberships")) {
             JsonNode member = membership.path("member");
             String email = member.path("email").asString("");
 
@@ -342,7 +370,7 @@ class DefaultChatClientService implements ChatClientService {
     private MessageView view(long memberId, GoogleAccess access, JsonNode node) {
         String email = ChatMessageParser.senderEmail(node);
         String sender = ChatMessageParser.senderName(node);
-        String self = selves.getIfPresent(memberId);
+        String self = self(memberId, access);
         boolean mine = access.email().equalsIgnoreCase(email) && !email.isEmpty();
 
         if (mine && !sender.isEmpty()) {
@@ -352,6 +380,14 @@ class DefaultChatClientService implements ChatClientService {
         }
 
         return ChatMessageParser.message(node, mine);
+    }
+
+    private @Nullable String self(long memberId, GoogleAccess access) {
+        if (!access.subject().isBlank() && access.subject().matches("[0-9A-Za-z_-]{1,128}")) {
+            return "users/" + access.subject();
+        }
+
+        return selves.getIfPresent(memberId);
     }
 
     private GoogleAccess access(long memberId, Set<String> scopes) {

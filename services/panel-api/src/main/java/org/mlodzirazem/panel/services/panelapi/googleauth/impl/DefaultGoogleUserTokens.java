@@ -104,10 +104,10 @@ class DefaultGoogleUserTokens implements GoogleUserTokens, GoogleGrants {
             Cached cached = cache.get(memberId);
 
             if (cached != null && cached.expiresAt().isAfter(clock.instant())) {
-                return Optional.of(new GoogleAccess(cached.token(), row.email()));
+                return Optional.of(new GoogleAccess(cached.token(), row.email(), row.subject()));
             }
 
-            return refresh(row).map(token -> new GoogleAccess(token, row.email()));
+            return refresh(row).map(token -> new GoogleAccess(token, row.email(), row.subject()));
         }
     }
 

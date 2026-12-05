@@ -104,8 +104,7 @@ public class CommunityService {
                     status = "GRANT_REQUIRED";
                 } else {
                     try {
-                        archive.syncThreads(binding,
-                            chat.listThreadsAs(access.get().accessToken(), binding.getSpaceName(), FEED_LIMIT));
+                        archive.sync(binding, chat.windowAs(access.get().accessToken(), binding.getSpaceName(), FEED_LIMIT));
                         bindings.markSeen(binding);
                     } catch (CommunityBackendException e) {
                         status = e.isGone() ? "NO_ACCESS" : "UNAVAILABLE";
@@ -142,14 +141,18 @@ public class CommunityService {
         GoogleAccess access = requireUserAccess(actor);
 
         try {
-            chat.reactAs(access.accessToken(), messageId, emoji);
-            archive.syncThreads(binding, chat.listThreadsAs(access.accessToken(), binding.getSpaceName(), FEED_LIMIT));
+            chat.reactAs(access.accessToken(), googleUser(access), messageId, emoji);
+            archive.sync(binding, chat.windowAs(access.accessToken(), binding.getSpaceName(), FEED_LIMIT));
         } catch (CommunityBackendException e) {
             throw new ConflictException(e.isGone() ? "COMMUNITY_NO_ACCESS" : "COMMUNITY_UNAVAILABLE",
                 "The space did not accept the reaction (" + e.code() + ")");
         }
 
         auditLog.record("community :: react", AuditPayload.of("memberId", actor.memberId()).withFields(List.of("emoji")));
+    }
+
+    private static @Nullable String googleUser(GoogleAccess access) {
+        return access.subject().matches("[0-9A-Za-z_-]{1,128}") ? "users/" + access.subject() : null;
     }
 
     private GoogleAccess requireUserAccess(CommunityActor actor) {
@@ -240,7 +243,7 @@ public class CommunityService {
 
             try {
                 chat.replyAs(access.accessToken(), binding.getSpaceName(), threadId, body);
-                archive.syncThreads(binding, chat.listThreadsAs(access.accessToken(), binding.getSpaceName(), FEED_LIMIT));
+                archive.sync(binding, chat.windowAs(access.accessToken(), binding.getSpaceName(), FEED_LIMIT));
             } catch (CommunityBackendException e) {
                 throw new ConflictException(e.isGone() ? "COMMUNITY_NO_ACCESS" : "COMMUNITY_UNAVAILABLE",
                     "The space did not accept the reply (" + e.code() + ")");
@@ -358,7 +361,7 @@ public class CommunityService {
 
         for (ChatReply r : t.replies()) {
             CommunityThread.Reply reply = new CommunityThread.Reply(r.id(), PostFormat.decode(r.text()).body(),
-                authorLabel(r.text(), r.senderName()), r.createdAt(), r.reactionCount());
+                authorLabel(r.text(), r.senderName()), r.createdAt(), r.reactionCount(), r.attachments(), r.reactions());
 
             if (mark != null && mark.getReplyId().equals(r.id())) {
                 best = new CommunityThread.BestAnswer(r.id(), reply.text(), reply.authorLabel());
@@ -373,7 +376,7 @@ public class CommunityService {
 
         return new CommunityThread(t.id(), t.startMessageId(), post.kind(), post.topic(), post.body(), post.options(),
             authorLabel(t.text(), t.senderName()), t.createdAt(), t.lastActivityAt(), t.replyCount(), t.reactionCount(),
-            best, canMark, replies, url);
+            best, canMark, replies, url, t.attachments(), t.reactions());
     }
 
     private static String authorLabel(String text, @Nullable String sender) {

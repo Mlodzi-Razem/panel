@@ -24,8 +24,11 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.community.TCha
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.community.TChatMessageRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -40,6 +43,7 @@ import java.util.regex.Pattern;
 @Transactional
 public class ChatArchive {
     public static final String ANONYMOUS_LABEL = "—";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern TRAILING_SIGNATURE = Pattern.compile("\\n*— [^\\n]{1,60}\\s*$");
 
     public record Archived(ChatThread thread, @Nullable Long authorMemberId) {
@@ -53,13 +57,32 @@ public class ChatArchive {
 
         for (ChatThread t : threads) {
             upsert(binding, new ChatMessage(t.startMessageId(), t.id(), false, t.text(), t.senderName(), t.createdAt(),
-                t.startReactions()), null);
+                t.startReactions(), t.attachments(), t.reactions()), null);
             count++;
 
             for (ChatReply r : t.replies()) {
-                upsert(binding, new ChatMessage(r.id(), t.id(), true, r.text(), r.senderName(), r.createdAt(), r.reactionCount()),
-                    null);
+                upsert(binding, new ChatMessage(r.id(), t.id(), true, r.text(), r.senderName(), r.createdAt(), r.reactionCount(),
+                    r.attachments(), r.reactions()), null);
                 count++;
+            }
+        }
+
+        return count;
+    }
+
+    public int sync(TChatBinding binding, ChatWindow window) {
+        int count = syncThreads(binding, window.threads());
+        Instant since = window.coveredSince();
+
+        if (since == null) {
+            return count;
+        }
+
+        for (TChatMessage row : messages.findLive(binding.getId())) {
+            if (row.getMessageName().startsWith("spaces/") && !row.getCreatedAt().toInstant().isBefore(since)
+                && !window.messageNames().contains(row.getMessageName())) {
+                row.setDeletedAt(now());
+                messages.save(row);
             }
         }
 
@@ -80,6 +103,8 @@ public class ChatArchive {
         row.setPostKind(m.threadReply() ? null : post.kind().name());
         row.setTopic(m.threadReply() ? null : post.topic());
         row.setReactionCount(m.reactionCount());
+        row.setAttachments(JSON.writeValueAsString(m.attachments()));
+        row.setReactions(JSON.writeValueAsString(m.reactions()));
         row.setSyncedAt(now());
         row.setDeletedAt(null);
 
@@ -154,13 +179,43 @@ public class ChatArchive {
 
         List<ChatReply> replies = rows.stream().filter(m -> m != start)
             .map(m -> new ChatReply(m.getMessageName(), m.getText(), m.getAuthorLabel(), m.getCreatedAt().toInstant(),
-                m.getReactionCount()))
+                m.getReactionCount(), attachments(m), reactions(m)))
             .toList();
 
         ChatThread thread = new ChatThread(start.getThreadName(), start.getMessageName(), start.getText(),
-            start.getAuthorLabel(), start.getCreatedAt().toInstant(), start.getReactionCount(), replies);
+            start.getAuthorLabel(), start.getCreatedAt().toInstant(), start.getReactionCount(), replies,
+            attachments(start), reactions(start));
 
         return java.util.Optional.of(new Archived(thread, start.getAuthorMemberId()));
+    }
+
+    private static List<ChatAttachment> attachments(TChatMessage row) {
+        List<ChatAttachment> out = new ArrayList<>();
+
+        for (JsonNode item : tree(row.getAttachments())) {
+            out.add(new ChatAttachment(item.path("name").asString(""), item.path("contentName").asString(""),
+                item.path("contentType").asString("application/octet-stream")));
+        }
+
+        return out;
+    }
+
+    private static List<ChatReaction> reactions(TChatMessage row) {
+        List<ChatReaction> out = new ArrayList<>();
+
+        for (JsonNode item : tree(row.getReactions())) {
+            out.add(new ChatReaction(item.path("emoji").asString(""), item.path("count").asInt(0)));
+        }
+
+        return out;
+    }
+
+    private static JsonNode tree(@Nullable String text) {
+        try {
+            return text == null || text.isBlank() ? JSON.createArrayNode() : JSON.readTree(text);
+        } catch (RuntimeException e) {
+            return JSON.createArrayNode();
+        }
     }
 
     private ZonedDateTime now() {

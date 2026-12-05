@@ -25,12 +25,28 @@ import { chatModeSchema } from "@/panel-api/start/start";
 export type PostKind = typeof POST_KINDS[number];
 export type CommunityTab = typeof TABS[number];
 
+const attachmentSchema = z.object({
+    name: z.string(),
+    contentName: z.string(),
+    contentType: z.string(),
+});
+
+const reactionSchema = z.object({
+    emoji: z.string(),
+    count: z.number(),
+});
+
+export type CommunityAttachment = z.infer<typeof attachmentSchema>;
+export type CommunityReaction = z.infer<typeof reactionSchema>;
+
 const replySchema = z.object({
     id: z.string(),
     text: z.string(),
     authorLabel: z.string(),
     createdAt: z.string(),
     reactionCount: z.number(),
+    attachments: z.array(attachmentSchema).default([]),
+    reactions: z.array(reactionSchema).default([]),
 });
 
 export const threadSchema = z.object({
@@ -49,6 +65,8 @@ export const threadSchema = z.object({
     canMarkBestAnswer: z.boolean(),
     replies: z.array(replySchema),
     url: z.string(),
+    attachments: z.array(attachmentSchema).default([]),
+    reactions: z.array(reactionSchema).default([]),
 });
 
 export const feedSchema = z.object({

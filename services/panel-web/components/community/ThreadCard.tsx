@@ -19,6 +19,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { ArrowSquareOutIcon, CheckCircleIcon } from "@phosphor-icons/react/ssr";
 import { ClearBestAnswer, MarkBestAnswer } from "@/components/community/BestAnswerControls";
+import Attachments from "@/components/community/Attachments";
 import ReactionBar from "@/components/community/ReactionBar";
 import ReplyForm from "@/components/community/ReplyForm";
 import { FormattedDate } from "@/components/members/format";
@@ -41,19 +42,19 @@ export default function ThreadCard({thread, nativeReplies, reactions}: {
                 <span>{thread.authorLabel}</span>
                 <FormattedDate value={thread.createdAt}/>
             </div>
-            <p className={styles.text}>{thread.text}</p>
+            {thread.text && <p className={styles.text}>{thread.text}</p>}
+            <Attachments items={thread.attachments} label={t('attachment')}/>
             {thread.options.length > 0 && <ul className={styles.options} aria-label={t('pollOptions')}>
                 {thread.options.map(o => <li key={o}>{o}</li>)}
             </ul>}
             <div className={styles.counts}>
                 <span>{t('replies', {count: thread.replyCount})}</span>
-                <span>{t('reactions', {count: thread.reactionCount})}</span>
                 {thread.url && <a href={thread.url} target="_blank" rel="noopener noreferrer">
                     <ArrowSquareOutIcon aria-hidden/> {t('openThread')}
                     <span className={styles.srOnly}> {t('opensInNewTab')}</span>
                 </a>}
             </div>
-            {reactions && <ReactionBar messageId={thread.messageId}/>}
+            <ReactionBar messageId={thread.messageId} reactions={thread.reactions} enabled={reactions}/>
             {thread.bestAnswer && <div className={styles.best}>
                 <strong><CheckCircleIcon aria-hidden weight="fill"/>{t('bestAnswer')}</strong>
                 <span className={styles.text}>{thread.bestAnswer.text}</span>
@@ -64,11 +65,12 @@ export default function ThreadCard({thread, nativeReplies, reactions}: {
                 <summary>{t('showReplies', {count: thread.replyCount})}</summary>
                 <ul>
                     {thread.replies.map(r => <li key={r.id}>
-                        <span className={styles.text}>{r.text}</span>
+                        {r.text && <span className={styles.text}>{r.text}</span>}
+                        <Attachments items={r.attachments} label={t('attachment')}/>
                         <small className={styles.threadMeta}>
-                            {r.authorLabel} · <FormattedDate value={r.createdAt}/> · {t('reactions', {count: r.reactionCount})}
+                            {r.authorLabel} · <FormattedDate value={r.createdAt}/>
                         </small>
-                        {reactions && <ReactionBar messageId={r.id}/>}
+                        <ReactionBar messageId={r.id} reactions={r.reactions} enabled={reactions}/>
                         {thread.canMarkBestAnswer && thread.bestAnswer?.replyId !== r.id &&
                             <MarkBestAnswer threadId={thread.id} replyId={r.id}/>}
                     </li>)}

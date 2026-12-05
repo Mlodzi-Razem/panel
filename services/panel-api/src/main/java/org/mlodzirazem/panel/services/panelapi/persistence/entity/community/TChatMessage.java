@@ -79,6 +79,12 @@ public class TChatMessage {
     @Column(name = "synced_at", nullable = false)
     private ZonedDateTime syncedAt;
 
+    @Column(name = "attachments", nullable = false)
+    private String attachments = "[]";
+
+    @Column(name = "reactions", nullable = false)
+    private String reactions = "[]";
+
     @Column(name = "deleted_at")
     private @Nullable ZonedDateTime deletedAt;
 }

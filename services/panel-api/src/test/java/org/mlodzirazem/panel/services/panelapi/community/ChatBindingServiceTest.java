@@ -21,12 +21,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mlodzirazem.panel.services.panelapi.core.error.DomainException;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.community.TChatBinding;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.community.TChatBindingRepository;
 import org.mlodzirazem.panel.services.panelapi.test.DomainTestSupport;
 import org.mlodzirazem.panel.services.panelapi.test.db.PostgresTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,6 +46,12 @@ class ChatBindingServiceTest extends DomainTestSupport {
 
     @Autowired
     CommunityService community;
+
+    @Autowired
+    ChatArchive archive;
+
+    @Autowired
+    TChatBindingRepository bindingRows;
 
     private CommunityActor admin;
     private CommunityActor member;
@@ -181,6 +191,32 @@ class ChatBindingServiceTest extends DomainTestSupport {
 
         assertThat(community.feed(CommunityTab.ALL, member).status()).isEqualTo("NOT_CONFIGURED");
         assertThat(bindings.connect(admin, KAWIARNIA).id()).isNotEqualTo(view.id());
+    }
+
+    @Test
+    void messagesDeletedInChatDisappearAndImagesAndReactionsAreKept() {
+        BindingView view = bindings.connect(admin, KAWIARNIA);
+        TChatBinding binding = bindingRows.findById(view.id()).orElseThrow();
+        Instant old = Instant.parse("2026-09-01T10:00:00Z");
+        Instant recent = Instant.parse("2026-12-01T10:00:00Z");
+        ChatAttachment photo = new ChatAttachment("spaces/DEMOONE/messages/b.b/attachments/x1", "foto.jpg", "image/jpeg");
+        ChatThread kept = new ChatThread("spaces/DEMOONE/threads/a", "spaces/DEMOONE/messages/a.a", "Stary", null, old, 0,
+            List.of());
+        ChatThread live = new ChatThread("spaces/DEMOONE/threads/b", "spaces/DEMOONE/messages/b.b", "Zdjęcie", null, recent, 2,
+            List.of(), List.of(photo), List.of(new ChatReaction("👍", 2)));
+        ChatThread gone = new ChatThread("spaces/DEMOONE/threads/c", "spaces/DEMOONE/messages/c.c", "Usunięty", null, recent, 0,
+            List.of());
+        archive.syncThreads(binding, List.of(kept, live, gone));
+
+        archive.sync(binding, new ChatWindow(List.of(live), Set.of("spaces/DEMOONE/messages/b.b"),
+            Instant.parse("2026-11-01T00:00:00Z")));
+
+        List<ChatThread> threads = archive.threads(binding).stream().map(ChatArchive.Archived::thread).toList();
+        assertThat(threads).extracting(ChatThread::id)
+            .containsExactlyInAnyOrder("spaces/DEMOONE/threads/a", "spaces/DEMOONE/threads/b");
+        ChatThread photoThread = threads.stream().filter(t -> t.id().endsWith("/b")).findFirst().orElseThrow();
+        assertThat(photoThread.attachments()).containsExactly(photo);
+        assertThat(photoThread.reactions()).containsExactly(new ChatReaction("👍", 2));
     }
 
     @Test

@@ -17,6 +17,7 @@
 
 package org.mlodzirazem.panel.services.panelapi.chatclient.impl;
 
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientException;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
@@ -37,8 +38,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
+@Slf4j
 class ChatApiClient {
+    private static final Pattern IDS = Pattern.compile("(spaces|messages|threads|attachments|reactions|users|media)/[^/?]+");
     static final long[] THROTTLE_BACKOFF_MILLIS = {400, 1200};
     static final int MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
     private static final String API = "/v1";
@@ -91,7 +95,7 @@ class ChatApiClient {
         addToken(params, pageToken);
 
         if (thread != null) {
-            params.add(new String[]{"filter", "thread.name = \"" + thread + "\""});
+            params.add(new String[]{"filter", "thread.name = " + thread});
         }
 
         return json(access, HttpMethod.GET, API + "/" + space + "/messages", params, null);
@@ -128,10 +132,11 @@ class ChatApiClient {
             Map.of("emoji", Map.of("unicode", emoji)));
     }
 
-    JsonNode reactions(GoogleAccess access, String message, String emoji) {
+    JsonNode reactions(GoogleAccess access, String message, String emoji, @Nullable String user) {
         List<String[]> params = new ArrayList<>();
         params.add(new String[]{"pageSize", "200"});
-        params.add(new String[]{"filter", "emoji.unicode = \"" + emoji + "\""});
+        params.add(new String[]{"filter", "emoji.unicode = \"" + emoji + "\""
+            + (user == null ? "" : " AND user.name = \"" + user + "\"")});
 
         return json(access, HttpMethod.GET, API + "/" + message + "/reactions", params, null);
     }
@@ -172,8 +177,9 @@ class ChatApiClient {
 
             return data;
         } catch (RestClientResponseException e) {
-            throw map(e);
+            throw map(HttpMethod.GET, API + "/media/" + resourceName, e);
         } catch (RestClientException e) {
+            log.warn("Chat API GET media unreachable: {}", e.getClass().getSimpleName());
             throw ChatClientException.upstream();
         }
     }
@@ -232,8 +238,9 @@ class ChatApiClient {
 
             return parse(spec.retrieve().body(String.class));
         } catch (RestClientResponseException e) {
-            throw map(e);
+            throw map(method, path, e);
         } catch (RestClientException e) {
+            log.warn("Chat API {} {} unreachable: {}", method, operation(path), e.getClass().getSimpleName());
             throw ChatClientException.upstream();
         }
     }
@@ -250,9 +257,17 @@ class ChatApiClient {
         }
     }
 
-    private static ChatClientException map(RestClientResponseException e) {
+    static String operation(String path) {
+        return IDS.matcher(path).replaceAll("$1/*");
+    }
+
+    private static ChatClientException map(HttpMethod method, String path, RestClientResponseException e) {
         int status = e.getStatusCode().value();
         String reason = reason(e);
+
+        if (status != 404 && status != 409) {
+            log.warn("Chat API {} {} failed: HTTP {} {}", method, operation(path), status, reason.strip());
+        }
 
         if (status == 429 || reason.contains("resource_exhausted") || reason.contains("ratelimit")
             || (status == 403 && reason.contains("quota"))) {
@@ -271,7 +286,11 @@ class ChatApiClient {
             return ChatClientException.notFound();
         }
 
-        if (status == 400 || status == 409) {
+        if (status == 409) {
+            return ChatClientException.invalid("CHAT_CONFLICT", "The item already exists");
+        }
+
+        if (status == 400) {
             return ChatClientException.invalid("CHAT_REJECTED", "Google rejected the request");
         }
 

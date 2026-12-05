@@ -110,10 +110,17 @@ export default function MessageItem({message, canReply, handlers}: {
                 : message.text && <Body text={message.text}/>}
             {message.attachments.length > 0 && <ul className={styles.attachments}>
                 {message.attachments.map(attachment => <li key={attachment.name}>
-                    <a href={attachmentUrl(attachment.name)} download>
-                        <PaperclipIcon aria-hidden/>
-                        {attachment.contentName || t('attachment')}
-                    </a>
+                    {attachment.contentType.startsWith('image/')
+                        ? <a className={styles.imageLink} href={attachmentUrl(attachment.name)} target="_blank"
+                             rel="noopener noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={attachmentUrl(attachment.name)} alt={attachment.contentName || t('attachment')}
+                                 loading="lazy" decoding="async"/>
+                        </a>
+                        : <a href={attachmentUrl(attachment.name)} download>
+                            <PaperclipIcon aria-hidden/>
+                            {attachment.contentName || t('attachment')}
+                        </a>}
                 </li>)}
             </ul>}
             {message.reactions.length > 0 && <ul className={styles.reactions}>
