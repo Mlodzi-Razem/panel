@@ -18,8 +18,7 @@ właściciela; kroki toru K: `../deploy/stage/RUNBOOK.md §11`).
 
 ## Konwencja branchy
 
-- `main` — kod bieżący; PR-y na `main`/`release/stage` uruchamiają job verify panel-api.
-- `release/stage` — **wskaźnik wydania na stage**: push = deploy na VPS.
+- `main` — jedyna gałąź długotrwała: PR na `main` = verify panel-api, push na `main` = verify + obrazy + deploy na VPS.
 - `v*` — wydania wersjonowane (ten sam pipeline; tag ląduje na GHCR).
 
 ## Secrets wymagane przez workflow (bez wartości tutaj!)

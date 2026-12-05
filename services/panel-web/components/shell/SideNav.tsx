@@ -24,6 +24,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { XIcon } from "@phosphor-icons/react/ssr";
 import mrLogo from "@/assets/mr-logo.svg";
+import { useMailUnread } from "@/components/mailbox/useMailUnread";
 import { NAV_ICONS } from "@/components/shell/navIcons";
 import { activeHref, NavGroup } from "@/components/shell/nav";
 import styles from "./Shell.module.scss";
@@ -38,6 +39,7 @@ export default function SideNav({groups, collapsed, drawerOpen, mobile, onClose}
     const t = useTranslations('menu');
     const pathname = usePathname();
     const active = activeHref(pathname, groups);
+    const mailUnread = useMailUnread(groups.some(group => group.items.some(item => item.live === 'mail')));
 
     return <nav id="panel-sidebar"
                 className={styles.sidebar}
@@ -72,6 +74,10 @@ export default function SideNav({groups, collapsed, drawerOpen, mobile, onClose}
                             {item.badge !== undefined && item.badge > 0 &&
                                 <span className={styles.itemBadge} aria-label={t('pendingCount', {count: item.badge})}>
                                     {item.badge}
+                                </span>}
+                            {item.live === 'mail' && mailUnread > 0 &&
+                                <span className={styles.itemBadge} aria-label={t('mailUnread', {count: mailUnread})}>
+                                    {mailUnread > 99 ? '99+' : mailUnread}
                                 </span>}
                         </Link>
                     </li>)}

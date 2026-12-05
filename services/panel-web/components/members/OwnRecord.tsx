@@ -18,6 +18,8 @@
 import { getTranslations } from "next-intl/server";
 import { requestFormalChangeAction, updateOwnProfileAction } from "@/app/actions/me";
 import { getPanelServerSession } from "@/auth/authOptions";
+import { mailboxEnabled } from "@/config/env";
+import ConnectedServices from "@/components/mailbox/ConnectedServices";
 import EditCard from "@/components/form/EditCard";
 import { TextAreaField } from "@/components/form/Fields";
 import AffiliationsCard from "@/components/members/AffiliationsCard";
@@ -106,6 +108,8 @@ export default async function OwnRecord({basePath, tab, query = {}}: {
             {hasAnyField(fields, orgDefs) && <Card id="own-organisational" title={t('organisationalTitle')}>
                 <GroupedFieldList defs={orgDefs} values={fields}/>
             </Card>}
+
+            {mailboxEnabled() && <ConnectedServices/>}
 
             <ElectoralRights member={member}/>
             <MembershipEndNotice endsOn={member.membershipEndsOn}/>

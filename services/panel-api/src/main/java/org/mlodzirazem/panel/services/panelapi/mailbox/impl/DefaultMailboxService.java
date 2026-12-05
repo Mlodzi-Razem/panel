@@ -1,0 +1,434 @@
+/*
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package org.mlodzirazem.panel.services.panelapi.mailbox.impl;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
+import org.mlodzirazem.panel.services.panelapi.audit.AuditPayload;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleScopes;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxException;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Address;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.AttachmentContent;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Contact;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.DraftResult;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ImageContent;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ImageMode;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Label;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.LabelType;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.MessageView;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ModifyRequest;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.OutgoingAttachment;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendRequest;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendResult;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadDetail;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadPage;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadSummary;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Unread;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxService;
+import tools.jackson.databind.JsonNode;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.regex.Pattern;
+
+class DefaultMailboxService implements MailboxService {
+    static final List<String> SYSTEM_ORDER = List.of("INBOX", "SENT", "DRAFT", "STARRED", "IMPORTANT", "SPAM", "TRASH");
+    private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
+    private static final Pattern ATTACHMENT_ID = Pattern.compile("[A-Za-z0-9_.:-]{1,2048}");
+    private static final Set<String> SCOPES = Set.of(GoogleScopes.GMAIL_MODIFY);
+
+    private record Key(long memberId, String value) {
+    }
+
+    private final GoogleUserTokens tokens;
+    private final GmailClient client;
+    private final ImageProxy images;
+    private final AuditLog auditLog;
+    private final Cache<Key, ThreadSummary> summaries;
+    private final Cache<Key, List<Label>> labelCache;
+
+    DefaultMailboxService(GoogleUserTokens tokens, GmailClient client, ImageProxy images, AuditLog auditLog,
+                          int cacheSeconds) {
+        this.tokens = tokens;
+        this.client = client;
+        this.images = images;
+        this.auditLog = auditLog;
+        this.summaries = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
+        this.labelCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
+    }
+
+    @Override
+    public List<Label> labels(long memberId) {
+        Key key = new Key(memberId, "labels");
+        List<Label> cached = labelCache.getIfPresent(key);
+
+        if (cached != null) {
+            return cached;
+        }
+
+        GoogleAccess access = access(memberId);
+        List<JsonNode> wanted = new ArrayList<>();
+
+        for (JsonNode label : client.labels(access).path("labels")) {
+            String id = label.path("id").asString("");
+            boolean system = label.path("type").asString("").equalsIgnoreCase("system");
+
+            if (system ? SYSTEM_ORDER.contains(id) : !id.isEmpty()) {
+                wanted.add(label);
+            }
+        }
+
+        List<Label> result = parallel(wanted, label -> {
+            String id = label.path("id").asString();
+            JsonNode detail = client.label(access, id);
+            boolean system = label.path("type").asString("").equalsIgnoreCase("system");
+
+            return new Label(id, label.path("name").asString(id), system ? LabelType.SYSTEM : LabelType.USER,
+                detail.path("threadsUnread").asInt(0), detail.path("threadsTotal").asInt(0));
+        });
+
+        List<Label> sorted = new ArrayList<>(result);
+        sorted.sort(Comparator.<Label>comparingInt(l -> l.type() == LabelType.SYSTEM ? SYSTEM_ORDER.indexOf(l.id()) : 1000)
+            .thenComparing(l -> l.name().toLowerCase()));
+        List<Label> immutable = List.copyOf(sorted);
+        labelCache.put(key, immutable);
+
+        return immutable;
+    }
+
+    @Override
+    public ThreadPage threads(long memberId, @Nullable String label, @Nullable String query, @Nullable String pageToken,
+                              int size) {
+        if (label != null && !label.isBlank()) {
+            check(label, ID);
+        }
+
+        if (query != null && query.length() > 500) {
+            throw MailboxException.invalid("QUERY_TOO_LONG", "The query is too long");
+        }
+
+        if (pageToken != null && pageToken.length() > 512) {
+            throw MailboxException.invalid("INVALID_PAGE_TOKEN", "The page token is not valid");
+        }
+
+        GoogleAccess access = access(memberId);
+        JsonNode list = client.threads(access, label, query, pageToken, Math.max(1, Math.min(size, 100)));
+        List<JsonNode> ids = new ArrayList<>();
+        list.path("threads").forEach(ids::add);
+
+        List<ThreadSummary> threads = parallel(ids, item -> summary(memberId, access, item));
+        String next = list.path("nextPageToken").asString("");
+
+        return new ThreadPage(threads, next.isEmpty() ? null : next);
+    }
+
+    private ThreadSummary summary(long memberId, GoogleAccess access, JsonNode item) {
+        String id = item.path("id").asString();
+        Key key = new Key(memberId, "t:" + id + ":" + item.path("historyId").asString(""));
+        ThreadSummary cached = summaries.getIfPresent(key);
+
+        if (cached != null) {
+            return cached;
+        }
+
+        JsonNode thread = client.threadMetadata(access, id);
+        JsonNode messages = thread.path("messages");
+        JsonNode first = messages.isEmpty() ? thread : messages.get(0);
+        JsonNode last = messages.isEmpty() ? thread : messages.get(messages.size() - 1);
+        Set<String> labels = new LinkedHashSet<>();
+        Set<String> people = new LinkedHashSet<>();
+        boolean attachments = false;
+
+        for (JsonNode message : messages) {
+            labels.addAll(GmailMessageParser.labels(message));
+            JsonNode payload = message.path("payload");
+
+            for (Address from : GmailMessageParser.addresses(payload, "From")) {
+                people.add(from.email().toLowerCase());
+            }
+
+            attachments |= payload.path("mimeType").asString("").toLowerCase().startsWith("multipart/mixed");
+        }
+
+        ThreadSummary summary = new ThreadSummary(
+            id,
+            GmailMessageParser.subject(first.path("payload")),
+            item.path("snippet").asString(thread.path("snippet").asString("")),
+            GmailMessageParser.first(GmailMessageParser.addresses(last.path("payload"), "From")),
+            Math.max(1, people.size()),
+            GmailMessageParser.date(last, last.path("payload")),
+            labels.contains("UNREAD"),
+            labels.contains("STARRED"),
+            attachments,
+            List.copyOf(labels),
+            messages.size()
+        );
+        summaries.put(key, summary);
+
+        return summary;
+    }
+
+    @Override
+    public ThreadDetail thread(long memberId, String threadId, ImageMode mode) {
+        check(threadId, ID);
+        GoogleAccess access = access(memberId);
+        JsonNode thread = client.threadFull(access, threadId);
+        Set<String> labels = new LinkedHashSet<>();
+        List<MessageView> views = new ArrayList<>();
+        String subject = "";
+
+        for (JsonNode message : thread.path("messages")) {
+            labels.addAll(GmailMessageParser.labels(message));
+
+            if (views.isEmpty()) {
+                subject = GmailMessageParser.subject(message.path("payload"));
+            }
+
+            views.add(GmailMessageParser.view(message, mode, (mid, aid) -> client.attachment(access, mid, aid),
+                images::rewrite));
+        }
+
+        return new ThreadDetail(threadId, subject, List.copyOf(labels), views);
+    }
+
+    @Override
+    public void modify(long memberId, String threadId, ModifyRequest request) {
+        check(threadId, ID);
+        List<String> add = request.addLabelIds() == null ? List.of() : request.addLabelIds();
+        List<String> remove = request.removeLabelIds() == null ? List.of() : request.removeLabelIds();
+
+        if (add.size() > 20 || remove.size() > 20) {
+            throw MailboxException.invalid("TOO_MANY_LABELS", "Too many labels");
+        }
+
+        add.forEach(l -> check(l, ID));
+        remove.forEach(l -> check(l, ID));
+        client.modifyThread(access(memberId), threadId, add, remove);
+        forget(memberId);
+    }
+
+    @Override
+    public void trash(long memberId, String threadId) {
+        check(threadId, ID);
+        client.trash(access(memberId), threadId);
+        forget(memberId);
+    }
+
+    @Override
+    public void untrash(long memberId, String threadId) {
+        check(threadId, ID);
+        client.untrash(access(memberId), threadId);
+        forget(memberId);
+    }
+
+    @Override
+    public AttachmentContent attachment(long memberId, String messageId, String attachmentId) {
+        check(messageId, ID);
+        check(attachmentId, ATTACHMENT_ID);
+        GoogleAccess access = access(memberId);
+        JsonNode message = client.messageFull(access, messageId);
+
+        if (attachmentId.startsWith(GmailMessageParser.PART_PREFIX)) {
+            String partId = attachmentId.substring(GmailMessageParser.PART_PREFIX.length());
+            JsonNode part = find(message.path("payload"), p -> p.path("partId").asString("").equals(partId));
+
+            if (part == null || part.path("body").path("data").asString("").isEmpty()) {
+                throw notFound();
+            }
+
+            return content(part, GmailClient.decode(part.path("body").path("data").asString()));
+        }
+
+        JsonNode part = find(message.path("payload"), p -> p.path("body").path("attachmentId").asString("").equals(attachmentId));
+
+        return part == null
+            ? new AttachmentContent("attachment", "application/octet-stream", client.attachment(access, messageId, attachmentId))
+            : content(part, client.attachment(access, messageId, attachmentId));
+    }
+
+    @Override
+    public ImageContent image(String url, String signature) {
+        return images.fetch(url, signature);
+    }
+
+    @Override
+    public SendResult send(long memberId, SendRequest request, List<OutgoingAttachment> attachments) {
+        String threadId = optional(request.threadId());
+        String draftId = optional(request.draftId());
+        GoogleAccess access = access(memberId);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), request, attachments, true);
+        JsonNode sent = client.send(access, composed.bytes(), threadId);
+
+        if (draftId != null) {
+            try {
+                client.deleteDraft(access, draftId);
+            } catch (MailboxException ignored) {
+            }
+        }
+
+        forget(memberId);
+        auditLog.record("MAIL_SENT", AuditPayload.of("memberId", memberId)
+            .withId("recipients", composed.recipients()).withId("attachments", composed.attachments()));
+
+        return new SendResult(sent.path("id").asString(""), sent.path("threadId").asString(""));
+    }
+
+    @Override
+    public DraftResult createDraft(long memberId, SendRequest request, List<OutgoingAttachment> attachments) {
+        String threadId = optional(request.threadId());
+        GoogleAccess access = access(memberId);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), request, attachments, false);
+        JsonNode draft = client.createDraft(access, composed.bytes(), threadId);
+        forget(memberId);
+
+        return draftResult(draft);
+    }
+
+    @Override
+    public DraftResult updateDraft(long memberId, String draftId, SendRequest request, List<OutgoingAttachment> attachments) {
+        check(draftId, ID);
+        String threadId = optional(request.threadId());
+        GoogleAccess access = access(memberId);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), request, attachments, false);
+        JsonNode draft = client.updateDraft(access, draftId, composed.bytes(), threadId);
+        forget(memberId);
+
+        return draftResult(draft);
+    }
+
+    @Override
+    public void deleteDraft(long memberId, String draftId) {
+        check(draftId, ID);
+        client.deleteDraft(access(memberId), draftId);
+        forget(memberId);
+    }
+
+    @Override
+    public Unread unread(long memberId) {
+        return new Unread(client.label(access(memberId), "INBOX").path("threadsUnread").asInt(0));
+    }
+
+    @Override
+    public List<Contact> contacts(long memberId, @Nullable String query) {
+        access(memberId);
+
+        return List.of();
+    }
+
+    private GoogleAccess access(long memberId) {
+        return tokens.access(memberId, SCOPES).orElseThrow(MailboxException::grantRequired);
+    }
+
+    private void forget(long memberId) {
+        summaries.asMap().keySet().removeIf(k -> k.memberId() == memberId);
+        labelCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
+    }
+
+    private static DraftResult draftResult(JsonNode draft) {
+        JsonNode message = draft.path("message");
+
+        return new DraftResult(draft.path("id").asString(""), message.path("id").asString(""),
+            message.path("threadId").asString(""));
+    }
+
+    private static AttachmentContent content(JsonNode part, byte[] data) {
+        String name = part.path("filename").asString("");
+        String mime = part.path("mimeType").asString("application/octet-stream");
+
+        return new AttachmentContent(name.isEmpty() ? "attachment" : name, mime, data);
+    }
+
+    private static @Nullable JsonNode find(JsonNode part, java.util.function.Predicate<JsonNode> match) {
+        if (match.test(part)) {
+            return part;
+        }
+
+        for (JsonNode child : part.path("parts")) {
+            JsonNode found = find(child, match);
+
+            if (found != null) {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static @Nullable String optional(@Nullable String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+
+        check(id, ID);
+
+        return id;
+    }
+
+    private static void check(String value, Pattern pattern) {
+        if (!pattern.matcher(value).matches()) {
+            throw MailboxException.invalid("INVALID_ID", "The identifier is not valid");
+        }
+    }
+
+    private static MailboxException notFound() {
+        return new MailboxException(MailboxException.Kind.NOT_FOUND, "MAILBOX_NOT_FOUND", "The item does not exist");
+    }
+
+    private static <I, O> List<O> parallel(List<I> items, java.util.function.Function<I, O> task) {
+        if (items.size() <= 1) {
+            return items.stream().map(task).toList();
+        }
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<O>> futures = new ArrayList<>();
+
+            for (I item : items) {
+                futures.add(executor.submit(() -> task.apply(item)));
+            }
+
+            List<O> out = new ArrayList<>();
+
+            for (Future<O> future : futures) {
+                out.add(future.get());
+            }
+
+            return out;
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof MailboxException m) {
+                throw m;
+            }
+
+            throw new MailboxException(MailboxException.Kind.UPSTREAM, "MAILBOX_UPSTREAM", "Google is not reachable");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new MailboxException(MailboxException.Kind.UPSTREAM, "MAILBOX_UPSTREAM", "Interrupted");
+        }
+    }
+}

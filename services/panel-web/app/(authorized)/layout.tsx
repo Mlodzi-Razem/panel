@@ -18,6 +18,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getPanelServerSession } from "@/auth/authOptions";
+import { mailboxEnabled } from "@/config/env";
 import PanelAppRoot from "@/app/PanelAppRoot";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { Card, Page } from "@/components/page/Page";
@@ -58,6 +59,9 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
                 items: [
                     {href: '/', labelKey: 'start', icon: 'start'},
                     {href: '/kawiarnia', labelKey: 'kawiarnia', icon: 'community'},
+                    ...(mailboxEnabled() ? [{
+                        href: '/poczta', labelKey: 'mail', icon: 'mail' as const, live: 'mail' as const,
+                    }] : []),
                     {href: '/panel', labelKey: 'dashboard', icon: 'dashboard'},
                     {href: '/user', labelKey: 'user', icon: 'profile'},
                 ],

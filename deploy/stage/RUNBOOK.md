@@ -267,6 +267,8 @@ Destrukcyjne (drop schematów → load → up → healthcheck) — używać świ
 
 ## §6. Ścieżka domyślna: GitHub Actions (konfiguracja jednorazowa)
 
+Od 2026-12-05 gałąź `release/stage` nie istnieje: **push na `main` = deploy na stage**; poniższe wzmianki o `release/stage` są historyczne.
+
 Celem jest: **push na branch `release/stage` = deploy na stage** (jawny,
 przewidywalny); osobno tagi `v*` robią to samo (wersjonowane wydanie).
 Workflow: `.github/workflows/stage.yml` (verify panel-api → build 2 obrazów

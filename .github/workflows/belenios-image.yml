@@ -3,14 +3,12 @@ name: Belenios image
 on:
   push:
     branches:
-      - release/stage
       - main
     paths:
       - 'services/belenios/**'
       - '.github/workflows/belenios-image.yml'
   pull_request:
     branches:
-      - release/stage
       - main
     paths:
       - 'services/belenios/**'
@@ -103,7 +101,7 @@ jobs:
           tags: |
             type=sha,prefix=sha-,format=short
             type=ref,event=branch
-            type=raw,value=stage,enable=${{ github.ref == 'refs/heads/release/stage' }}
+            type=raw,value=stage,enable=${{ github.ref == 'refs/heads/main' }}
       - name: Push the image
         if: github.event_name != 'pull_request'
         uses: docker/build-push-action@v6

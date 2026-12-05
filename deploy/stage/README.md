@@ -17,7 +17,7 @@ standalone). Dwa tory utrzymywania (decyzja właściciela, raport „Sekcja K"):
 
 ```text
 commit (właściciel, po review; GPG)
-   │ push na branch release/stage (albo tag v*)
+   │ push na branch main (albo tag v*)
    ▼
 GitHub Actions (.github/workflows/stage.yml)
    ├─ panel-api: mvn verify (Testcontainers na runnerze) → artefakt panel-api-jar

@@ -207,6 +207,18 @@ const PanelChatEvents = z.object({
     .refine(v => !v.enabled || v.audience.trim() !== "", {message: "panel.chatEvents.audience is required when enabled"})
     .refine(v => !(v.enabled && v.mode === "ADDON") || v.endpointUrl.trim() !== "", {message: "panel.chatEvents.endpointUrl is required when enabled in ADDON mode"});
 
+const PanelMailbox = z.object({
+    enabled: z.boolean(),
+    push: z.object({
+        enabled: z.boolean(),
+        topic: z.string(),
+        audience: z.string(),
+        serviceAccount: z.string(),
+    }),
+})
+    .refine(v => !v.push.enabled || v.enabled, {message: "panel.mailbox.push.enabled requires panel.mailbox.enabled"})
+    .refine(v => !v.push.enabled || (v.push.topic.trim() !== "" && v.push.audience.trim() !== "" && v.push.serviceAccount.trim() !== ""), {message: "panel.mailbox.push.topic, audience and serviceAccount are required when push is enabled"});
+
 const PanelBelenios = z.object({
     enabled: z.boolean(),
     image: z.string(),
@@ -337,6 +349,9 @@ const Secrets = z.object({
         oidcClientId: z.string(),
         oidcClientSecret: z.string(),
     }).optional(),
+    mailbox: z.object({
+        tokenKey: z.string(),
+    }).optional(),
     googleDirectory: z.object({
         serviceAccountEmail: z.string(),
         privateKey: z.string(),
@@ -362,6 +377,7 @@ const PanelValues = z.object({
         google: PanelGoogle.optional(),
         notifications: PanelNotifications.optional(),
         chatEvents: PanelChatEvents.optional(),
+        mailbox: PanelMailbox.optional(),
         fees: PanelFees.optional(),
         belenios: PanelBelenios.optional(),
         web: PanelWeb,

@@ -32,11 +32,18 @@ panel:
     audience: '59865501255'
     mode: ADDON
     endpointUrl: 'https://dev.panel.mlodzirazem.org/chat/events'
+  mailbox:
+    enabled: true
+    push:
+      enabled: true
+      topic: 'projects/dev-panel-mr/topics/panel-gmail-stage'
+      audience: 'https://dev.panel.mlodzirazem.org/mailbox/push'
+      serviceAccount: 'panel-pubsub-push@dev-panel-mr.iam.gserviceaccount.com'
   belenios:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
     imagePullSecret: ghcr-pull
-    host: wybory.dev.panel.mlodzirazem.org
+    host: dev.wybory.mlodzirazem.org
     storageClassName: microk8s-hostpath
     sizeGigabytes: 5
     admin:

@@ -54,6 +54,7 @@ const OPTIONAL_ENV_VARS = {
     PANEL_IDENTITY_PROVIDER: 'The identity provider members sign in with: "google" (the default, Google Workspace) or "entra" (Microsoft 365 and Teams)',
     PANEL_GOOGLE_CLIENT_ID: 'The OAuth client ID of the Panel web client in Google Cloud; with the secret, enables Google sign-in when PANEL_IDENTITY_PROVIDER=google',
     PANEL_GOOGLE_CLIENT_SECRET: 'The OAuth client secret of PANEL_GOOGLE_CLIENT_ID',
+    PANEL_MAILBOX_ENABLED: 'Set to "true" to ask Google sign-in for the Gmail and Chat scopes and enable the mailbox',
     PANEL_GOOGLE_WORKSPACE_DOMAIN: 'The Google Workspace primary domain whose accounts may sign in (the hd claim); defaults to mlodzirazem.org',
     PANEL_ENTRA_TENANT_ID: 'The Microsoft Entra tenant ID; enables Microsoft 365 sign-in and the Teams app',
     PANEL_ENTRA_CLIENT_ID: 'The client ID of the Panel MR app registration in Microsoft Entra',
@@ -110,6 +111,10 @@ export function identityProvider(): IdentityProviderKind {
         return 'entra';
     }
     throw new Error('PANEL_IDENTITY_PROVIDER must be "entra" or "google"');
+}
+
+export function mailboxEnabled(): boolean {
+    return optional('PANEL_MAILBOX_ENABLED')?.toLowerCase() === 'true';
 }
 
 export type GoogleConfig = {

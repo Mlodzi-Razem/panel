@@ -4,12 +4,11 @@ name: Stage release
 on:
   push:
     branches:
-      - release/stage
+      - main
     tags:
       - 'v*'
   pull_request:
     branches:
-      - release/stage
       - main
   workflow_dispatch:
     inputs:
@@ -131,7 +130,7 @@ jobs:
             type=sha,prefix=sha-,format=short
             type=ref,event=branch
             type=ref,event=tag
-            type=raw,value=stage,enable=${{ github.ref == 'refs/heads/release/stage' }}
+            type=raw,value=stage,enable=${{ github.ref == 'refs/heads/main' }}
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
@@ -148,7 +147,7 @@ jobs:
     name: Deploy to the VPS (helm / microk8s)
     runs-on: ubuntu-24.04
     needs: build-images
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/release/stage' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     environment: stage
     steps:
       - uses: actions/checkout@v5
