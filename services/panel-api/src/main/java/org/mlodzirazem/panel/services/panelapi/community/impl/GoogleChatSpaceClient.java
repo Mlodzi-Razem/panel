@@ -168,6 +168,38 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
         return createThreadWith(() -> bearer, spaceName, text);
     }
 
+    @Override
+    public void replyAs(String bearer, String spaceName, String threadName, String text) {
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("text", text);
+        request.put("thread", Map.of("name", threadName));
+
+        call(() -> rest.post()
+            .uri(b -> b.scheme("https").host("chat.googleapis.com").path("/v1/spaces/{space}/messages")
+                .queryParam("messageReplyOption", "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD")
+                .build(CommunityProperties.spaceId(spaceName)))
+            .header("Authorization", "Bearer " + bearer)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve().body(String.class));
+    }
+
+    @Override
+    public void reactAs(String bearer, String messageName, String emoji) {
+        try {
+            call(() -> rest.post()
+                .uri("https://chat.googleapis.com/v1/" + messageName + "/reactions")
+                .header("Authorization", "Bearer " + bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("emoji", Map.of("unicode", emoji)))
+                .retrieve().body(String.class));
+        } catch (CommunityBackendException e) {
+            if (!e.code().equals("CHAT_HTTP_409")) {
+                throw e;
+            }
+        }
+    }
+
     private ChatThread createThreadWith(Supplier<String> bearer, String spaceName, String text) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("text", text);

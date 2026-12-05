@@ -107,6 +107,21 @@ class ChatBindingServiceTest extends DomainTestSupport {
     }
 
     @Test
+    void reactionsAreCheckedBeforeGoogleIsCalledAndRepliesNeedTheMembersGrant() {
+        bindings.connect(admin, KAWIARNIA);
+        CommunityFeed feed = community.feed(CommunityTab.ALL, member);
+        String message = feed.threads().getFirst().messageId();
+
+        assertThat(message).contains("/messages/");
+        assertThatThrownBy(() -> community.react(member, message, "🦄"))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_VALUE"));
+        assertThatThrownBy(() -> community.react(member, "spaces/INNA/messages/x", "👍"))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_VALUE"));
+        assertThatThrownBy(() -> community.reply(member, feed.threads().getFirst().id(), "Odpowiedź"))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("GOOGLE_GRANT_REQUIRED"));
+    }
+
+    @Test
     void aDeletedSpaceMarksTheBindingMissingAndThePageStillRendersFromTheArchive() {
         BindingView view = bindings.connect(admin, KAWIARNIA);
         int live = community.feed(CommunityTab.ALL, member).threads().size();

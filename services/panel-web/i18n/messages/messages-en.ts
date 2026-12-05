@@ -244,6 +244,8 @@ const enMessages = {
             GRANT_REQUIRED: "No saved threads.",
             NO_ACCESS: "No saved threads.",
         },
+        react: "React",
+        reactFailed: "The reaction was not added.",
         connectGoogle: "Connect Google account",
         demoData: "Demonstration data, not real conversations.",
         composerTitle: "Start a thread",

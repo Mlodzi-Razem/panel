@@ -24,6 +24,7 @@ import java.util.List;
 
 public record CommunityThread(
     String id,
+    String messageId,
     PostKind kind,
     @Nullable String topic,
     String text,

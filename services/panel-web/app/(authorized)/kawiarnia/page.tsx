@@ -85,7 +85,8 @@ export default async function KawiarniaPage({searchParams}: { searchParams: Sear
                 {feed.canCompose && <Card><Composer/></Card>}
                 {feed.threads.length === 0
                     ? <Card><EmptyState icon={<CoffeeIcon aria-hidden/>} title={t(`empty.${feed.status}`)}/></Card>
-                    : feed.threads.map(thread => <ThreadCard key={thread.id} thread={thread} nativeReplies={feed.nativeReplies}/>)}
+                    : feed.threads.map(thread => <ThreadCard key={thread.id} thread={thread} nativeReplies={feed.nativeReplies}
+                                                                       reactions={feed.nativeReplies && feed.binding?.provider === 'GOOGLE_CHAT'}/>)}
             </div>
             <aside className={styles.column} aria-label={t('sidebar')}>
                 {feed.binding?.driveFolderUrl && <Card title={t('aboutTitle')}>
