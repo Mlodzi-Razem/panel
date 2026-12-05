@@ -28,6 +28,7 @@ WORKDIR /application
 
 COPY --from=builder --chown=mrpanel:mrpanel /app/.next/standalone ./
 COPY --from=builder --chown=mrpanel:mrpanel /app/.next/static ./.next/static
+COPY --from=builder --chown=mrpanel:mrpanel /app/public ./public
 
 ENV NODE_ENV=production \
     PORT=3000 \
