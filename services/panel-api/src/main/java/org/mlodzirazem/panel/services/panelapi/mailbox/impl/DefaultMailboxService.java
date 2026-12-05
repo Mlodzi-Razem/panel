@@ -55,6 +55,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 
@@ -401,16 +402,28 @@ class DefaultMailboxService implements MailboxService {
         return new MailboxException(MailboxException.Kind.NOT_FOUND, "MAILBOX_NOT_FOUND", "The item does not exist");
     }
 
+    static final int GMAIL_CONCURRENCY = 6;
+
     private static <I, O> List<O> parallel(List<I> items, java.util.function.Function<I, O> task) {
         if (items.size() <= 1) {
             return items.stream().map(task).toList();
         }
 
+        Semaphore permits = new Semaphore(GMAIL_CONCURRENCY);
+
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<O>> futures = new ArrayList<>();
 
             for (I item : items) {
-                futures.add(executor.submit(() -> task.apply(item)));
+                futures.add(executor.submit(() -> {
+                    permits.acquire();
+
+                    try {
+                        return task.apply(item);
+                    } finally {
+                        permits.release();
+                    }
+                }));
             }
 
             List<O> out = new ArrayList<>();

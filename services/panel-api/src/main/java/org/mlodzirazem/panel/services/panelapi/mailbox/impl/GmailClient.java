@@ -37,9 +37,11 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 class GmailClient {
     static final int INLINE_SEND_LIMIT = 4 * 1024 * 1024;
+    static final long[] THROTTLE_BACKOFF_MILLIS = {400, 1200};
     private static final String API = "/gmail/v1/users/me";
     private static final String UPLOAD = "/upload/gmail/v1/users/me";
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -229,6 +231,33 @@ class GmailClient {
 
     private JsonNode json(GoogleAccess access, HttpMethod method, String path, List<String[]> params,
                           @Nullable Object body, Object... vars) {
+        int attempt = 0;
+
+        while (true) {
+            try {
+                return jsonOnce(access, method, path, params, body, vars);
+            } catch (MailboxException e) {
+                if (e.getKind() != MailboxException.Kind.THROTTLED || method != HttpMethod.GET
+                    || attempt >= THROTTLE_BACKOFF_MILLIS.length) {
+                    throw e;
+                }
+
+                pause(THROTTLE_BACKOFF_MILLIS[attempt++]);
+            }
+        }
+    }
+
+    private void pause(long millis) {
+        try {
+            Thread.sleep(millis + ThreadLocalRandom.current().nextLong(millis / 2 + 1));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw upstream();
+        }
+    }
+
+    private JsonNode jsonOnce(GoogleAccess access, HttpMethod method, String path, List<String[]> params,
+                              @Nullable Object body, Object... vars) {
         StringBuilder template = new StringBuilder(baseUrl).append(path);
         List<Object> values = new ArrayList<>(List.of(vars));
 
