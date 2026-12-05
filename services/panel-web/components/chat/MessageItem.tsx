@@ -46,15 +46,14 @@ function Body({text}: { text: string }) {
 }
 
 export type MessageHandlers = {
-    onReply: (message: ChatMessage) => void;
+    onReply?: (message: ChatMessage) => void;
     onEdit: (message: ChatMessage, text: string) => Promise<void>;
     onDelete: (message: ChatMessage) => void;
     onReact: (message: ChatMessage, emoji: string) => void;
 };
 
-export default function MessageItem({message, canReply, handlers}: {
+export default function MessageItem({message, handlers}: {
     message: ChatMessage;
-    canReply: boolean;
     handlers: MessageHandlers;
 }) {
     const t = useTranslations('chat');
@@ -144,7 +143,7 @@ export default function MessageItem({message, canReply, handlers}: {
             <button type="button" aria-label={t('addReaction')} onClick={() => setPicker(value => !value)}>
                 <SmileyIcon aria-hidden/>
             </button>
-            {canReply && <button type="button" aria-label={t('reply')} onClick={() => handlers.onReply(message)}>
+            {handlers.onReply && <button type="button" aria-label={t('reply')} onClick={() => handlers.onReply?.(message)}>
                 <ArrowBendUpLeftIcon aria-hidden/>
             </button>}
             {message.mine && <button type="button" aria-label={t('edit')} onClick={() => setEditing(message.text)}>

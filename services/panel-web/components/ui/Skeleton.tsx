@@ -30,6 +30,14 @@ function Card({lines = 3, title = true}: { lines?: number; title?: boolean }) {
     </div>;
 }
 
+export function CardSkeleton({lines = 4}: { lines?: number }) {
+    const t = useTranslations('suspense');
+    return <div aria-busy="true">
+        <p role="status" className={styles.srOnly}>{t('loading')}</p>
+        <Card lines={lines}/>
+    </div>;
+}
+
 function Frame({children}: React.PropsWithChildren<object>) {
     const t = useTranslations('suspense');
     return <main className={styles.page} aria-busy="true">

@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -53,6 +54,7 @@ public class CommunityService {
     public static final int FEED_LIMIT = 40;
     private static final int REPLIES_SHOWN = 10;
     private static final int SIDEBAR_ITEMS = 5;
+    private static final long SYNC_INTERVAL_MS = 15_000;
 
     private final ChatSpaceClient chat;
     private final ChatBindingService bindings;
@@ -62,6 +64,7 @@ public class CommunityService {
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final GoogleUserTokens userTokens;
+    private final Map<String, Long> lastSync = new ConcurrentHashMap<>();
 
     public static final List<String> REACTIONS = List.of("👍", "❤️", "😂", "🎉", "👀", "🙏");
     private static final java.util.regex.Pattern MESSAGE_NAME =
@@ -89,24 +92,29 @@ public class CommunityService {
                 Optional<GoogleAccess> access = userAccess(actor);
 
                 if (chat.mode() != ChatMode.GOOGLE) {
-                    try {
-                        archive.syncThreads(binding, chat.listThreads(binding.getSpaceName(), FEED_LIMIT));
-                        bindings.markSeen(binding);
-                    } catch (CommunityBackendException e) {
-                        if (e.isGone()) {
-                            bindings.markMissing(binding, e.code());
-                            status = "MISSING";
-                        } else {
-                            status = "UNAVAILABLE";
+                    if (claimSync(syncKey(binding))) {
+                        try {
+                            archive.syncThreads(binding, chat.listThreads(binding.getSpaceName(), FEED_LIMIT));
+                            bindings.markSeen(binding);
+                        } catch (CommunityBackendException e) {
+                            releaseSync(syncKey(binding));
+
+                            if (e.isGone()) {
+                                bindings.markMissing(binding, e.code());
+                                status = "MISSING";
+                            } else {
+                                status = "UNAVAILABLE";
+                            }
                         }
                     }
                 } else if (access.isEmpty()) {
                     status = "GRANT_REQUIRED";
-                } else {
+                } else if (claimSync(syncKey(binding))) {
                     try {
                         archive.sync(binding, chat.windowAs(access.get().accessToken(), binding.getSpaceName(), FEED_LIMIT));
                         bindings.markSeen(binding);
                     } catch (CommunityBackendException e) {
+                        releaseSync(syncKey(binding));
                         status = e.isGone() ? "NO_ACCESS" : "UNAVAILABLE";
                     }
                 }
@@ -122,6 +130,31 @@ public class CommunityService {
             new CommunityFeed.Info(binding.getId(), binding.getProvider(), binding.getDisplayNameCached(), binding.getState(),
                 binding.getDriveFolderUrl()),
             writable, writable, spaceUrl, shown, sidebar(all));
+    }
+
+    private static String syncKey(TChatBinding binding) {
+        return binding.getId() + ":" + binding.getSpaceName();
+    }
+
+    private boolean claimSync(String key) {
+        long now = clock.millis();
+        boolean[] claimed = {false};
+
+        lastSync.compute(key, (id, previous) -> {
+            if (previous == null || now < previous || now - previous >= SYNC_INTERVAL_MS) {
+                claimed[0] = true;
+
+                return now;
+            }
+
+            return previous;
+        });
+
+        return claimed[0];
+    }
+
+    private void releaseSync(String key) {
+        lastSync.remove(key);
     }
 
     public void react(CommunityActor actor, @Nullable String messageId, @Nullable String emoji) {

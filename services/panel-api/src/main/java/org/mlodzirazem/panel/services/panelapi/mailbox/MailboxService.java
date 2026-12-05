@@ -62,4 +62,7 @@ public interface MailboxService {
     Unread unread(long memberId);
 
     List<Contact> contacts(long memberId, @Nullable String query);
+
+    default void invalidate(long memberId) {
+    }
 }

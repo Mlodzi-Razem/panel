@@ -18,6 +18,7 @@
 import { COMPOSABLE_KINDS, FEED_STATUSES, POST_KINDS, TABS } from "@/panel-api/community/community-constants";
 export { COMPOSABLE_KINDS, FEED_STATUSES, POST_KINDS, TABS };
 
+import { cache } from "react";
 import * as z from "zod";
 import { apiCall } from "@/panel-api/members/client";
 import { chatModeSchema } from "@/panel-api/start/start";
@@ -111,8 +112,8 @@ export type ChatBinding = z.infer<typeof bindingSchema>;
 export type CommunityThread = z.infer<typeof threadSchema>;
 export type CommunityFeed = z.infer<typeof feedSchema>;
 
-export const getCommunityFeed = (tab: CommunityTab) =>
-    apiCall({method: 'GET', path: '/community/threads', query: {tab}}, feedSchema);
+export const getCommunityFeed = cache((tab: CommunityTab) =>
+    apiCall({method: 'GET', path: '/community/threads', query: {tab}}, feedSchema));
 
 export type CreateThreadInput = {
     kind: string;

@@ -15,19 +15,19 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import React from "react";
+import React, { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import AnnouncementsCard from "@/components/start/AnnouncementsCard";
-import CafePreview from "@/components/start/CafePreview";
+import CafePreviewLoader from "@/components/start/CafePreviewLoader";
 import EventsCard from "@/components/start/EventsCard";
 import MyAffairs from "@/components/start/MyAffairs";
 import QuickLinks from "@/components/start/QuickLinks";
 import UrgentBanner from "@/components/start/UrgentBanner";
 import Hero from "@/components/start/Hero";
 import styles from "@/components/start/Start.module.scss";
+import { CardSkeleton } from "@/components/ui/Skeleton";
 import { memberName } from "@/components/members/format";
 import { Page } from "@/components/page/Page";
-import { getCommunityFeed } from "@/panel-api/community/community";
 import { getMyFees } from "@/panel-api/fees/fees";
 import { hasPermission } from "@/panel-api/members/me";
 import { requireMe } from "@/panel-api/members/requireMe";
@@ -49,11 +49,10 @@ export default async function StartPage() {
     const t = await getTranslations('start');
     const canSeeRecruitment = hasPermission(me, PERMISSIONS.recruitmentRead);
 
-    const [links, news, events, cafe, fees, recruitment] = await Promise.all([
+    const [links, news, events, fees, recruitment] = await Promise.all([
         getQuickLinks(),
         getAnnouncements(10),
         getEvents(4),
-        getCommunityFeed('ALL'),
         getMyFees(),
         canSeeRecruitment ? getRecruitmentViewCounts() : Promise.resolve(null),
     ]);
@@ -72,7 +71,9 @@ export default async function StartPage() {
         {news.ok && news.data.urgent && <UrgentBanner announcement={news.data.urgent}/>}
         <div className={styles.columns}>
             <div className={styles.column}>
-                <CafePreview feed={cafe.ok ? cafe.data : null}/>
+                <Suspense fallback={<CardSkeleton/>}>
+                    <CafePreviewLoader/>
+                </Suspense>
                 {news.ok && <AnnouncementsCard news={news.data}/>}
             </div>
             <div className={styles.column}>

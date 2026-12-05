@@ -29,8 +29,11 @@ const MICROSOFT_365_FRAME_ANCESTORS = [
     'https://*.microsoft365.com',
 ].join(' ');
 
+const BUILD_ID = String(Date.now());
+
 const nextConfig: NextConfig = {
     reactCompiler: true,
+    env: {PANEL_BUILD_ID: BUILD_ID},
     async headers() {
         return [
             {

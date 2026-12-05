@@ -48,6 +48,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @RestController
 @RequestMapping("/chat")
@@ -56,10 +57,21 @@ import java.nio.charset.StandardCharsets;
 public class ChatController {
     private final CallerResolver callers;
     private final ChatClientService chat;
+    private final ChatTeamsQuery teams;
 
     @GetMapping("/spaces")
     public SpacePage spaces(@RequestParam(name = "pageToken", required = false) @Nullable String pageToken) {
         return chat.spaces(callers.require().id(), pageToken);
+    }
+
+    @PostMapping("/teams")
+    public ChatTeamsQuery.Teams teams(@RequestBody(required = false) @Nullable TeamsRequest request) {
+        callers.require();
+
+        return teams.list(request == null || request.spaces() == null ? List.of() : request.spaces());
+    }
+
+    public record TeamsRequest(@Nullable List<String> spaces) {
     }
 
     @GetMapping("/spaces/{space}/messages")
@@ -120,7 +132,7 @@ public class ChatController {
                 .filename(content.filename(), StandardCharsets.UTF_8).build().toString())
             .header("X-Content-Type-Options", "nosniff")
             .header("Content-Security-Policy", "default-src 'none'; sandbox")
-            .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+            .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400, immutable")
             .body(content.data());
     }
 

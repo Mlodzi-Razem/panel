@@ -32,6 +32,26 @@ export const spacePageSchema = z.object({
     nextPageToken: z.string().nullish(),
 });
 
+export const teamChannelSchema = z.object({
+    space: z.string(),
+    name: z.string().nullish().transform(value => value ?? ''),
+});
+
+export const teamSchema = z.object({
+    key: z.string(),
+    kind: z.string().default('BODY'),
+    bodyId: z.number().nullish(),
+    name: z.string().nullish().transform(value => value ?? ''),
+    shortName: z.string().nullish().transform(value => value ?? ''),
+    accessCount: z.number().nullish(),
+    driveUrl: z.string().nullish(),
+    channels: z.array(teamChannelSchema).default([]),
+});
+
+export const teamsSchema = z.object({
+    teams: z.array(teamSchema).default([]),
+});
+
 export const senderSchema = z.object({
     name: z.string().default(''),
     displayName: z.string().nullish().transform(value => value ?? ''),
@@ -94,8 +114,15 @@ export const directBodySchema = z.object({
     email: z.string().min(3).max(320),
 });
 
+export const teamsBodySchema = z.object({
+    spaces: z.array(z.string().max(160)).max(500),
+});
+
 export type ChatSpace = z.infer<typeof spaceSchema>;
 export type ChatSpacePage = z.infer<typeof spacePageSchema>;
+export type ChatTeam = z.infer<typeof teamSchema>;
+export type ChatTeams = z.infer<typeof teamsSchema>;
+export type TeamsBody = z.infer<typeof teamsBodySchema>;
 export type ChatSender = z.infer<typeof senderSchema>;
 export type ChatAttachment = z.infer<typeof attachmentSchema>;
 export type ChatReaction = z.infer<typeof reactionSchema>;

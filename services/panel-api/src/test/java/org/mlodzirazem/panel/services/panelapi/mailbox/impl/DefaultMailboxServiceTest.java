@@ -314,4 +314,18 @@ class DefaultMailboxServiceTest {
         assertThat(service.unread(7).inbox()).isEqualTo(12);
         Mockito.verify(tokens, Mockito.atLeastOnce()).access(anyLong(), any());
     }
+
+    @Test
+    void unreadIsCachedUntilInvalidated() {
+        GMAIL.stubFor(get(urlPathEqualTo(API + "/labels/INBOX")).willReturn(aResponse().withHeader("Content-Type", "application/json")
+            .withBody("{\"threadsUnread\":3}")));
+
+        service.unread(7);
+        service.unread(7);
+        GMAIL.verify(1, com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(urlPathEqualTo(API + "/labels/INBOX")));
+
+        service.invalidate(7);
+        service.unread(7);
+        GMAIL.verify(2, com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(urlPathEqualTo(API + "/labels/INBOX")));
+    }
 }

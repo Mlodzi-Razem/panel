@@ -83,12 +83,17 @@ class DefaultChatClientService implements ChatClientService {
     private final AuditLog auditLog;
     private final Cache<Key, String> names;
     private final Cache<Long, String> selves;
+    private final Cache<Key, UnreadMark> unreadMarks;
+
+    private record UnreadMark(String lastActive, boolean unread) {
+    }
 
     DefaultChatClientService(GoogleUserTokens tokens, ChatApiClient client, AuditLog auditLog, int cacheSeconds) {
         this.tokens = tokens;
         this.client = client;
         this.auditLog = auditLog;
-        this.names = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
+        this.names = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofSeconds(Math.max(cacheSeconds, 600))).build();
+        this.unreadMarks = Caffeine.newBuilder().maximumSize(20000).expireAfterWrite(Duration.ofSeconds(60)).build();
         this.selves = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofMinutes(30)).build();
     }
 
@@ -216,6 +221,7 @@ class DefaultChatClientService implements ChatClientService {
     public void markRead(long memberId, String space) {
         String name = resource(space, SPACE);
         client.markRead(access(memberId, READ_SCOPES), name, Instant.now().toString());
+        unreadMarks.invalidate(new Key(memberId, name));
     }
 
     @Override
@@ -286,14 +292,28 @@ class DefaultChatClientService implements ChatClientService {
         }
 
         return new SpaceSummary(name, displayName, type, ChatMessageParser.optional(lastActive),
-            unread(access, name, lastActive));
+            unread(memberId, access, name, lastActive));
     }
 
-    private boolean unread(GoogleAccess access, String space, String lastActive) {
+    private boolean unread(long memberId, GoogleAccess access, String space, String lastActive) {
         if (lastActive.isEmpty()) {
             return false;
         }
 
+        Key key = new Key(memberId, space);
+        UnreadMark mark = unreadMarks.getIfPresent(key);
+
+        if (mark != null && mark.lastActive().equals(lastActive)) {
+            return mark.unread();
+        }
+
+        boolean fresh = fetchUnread(access, space, lastActive);
+        unreadMarks.put(key, new UnreadMark(lastActive, fresh));
+
+        return fresh;
+    }
+
+    private boolean fetchUnread(GoogleAccess access, String space, String lastActive) {
         JsonNode state;
 
         try {

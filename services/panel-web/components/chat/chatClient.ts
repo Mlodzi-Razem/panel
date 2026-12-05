@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { ChatMessage, ChatMessagePage, ChatSpacePage } from "@/panel-api/chat/types";
+import type { ChatMessage, ChatMessagePage, ChatSpacePage, ChatTeams } from "@/panel-api/chat/types";
 import { toRef } from "@/panel-api/chat/refs";
 
 export class ChatError extends Error {
@@ -65,6 +65,9 @@ function json(method: string, body?: object): RequestInit {
 
 export const fetchSpaces = (pageToken?: string | null, signal?: AbortSignal) =>
     request<ChatSpacePage>(`/spaces${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`, {signal});
+
+export const fetchTeams = (spaces: string[], signal?: AbortSignal) =>
+    request<ChatTeams>('/teams', {...json('POST', {spaces}), signal});
 
 export const fetchMessages = (space: string, pageToken?: string | null, signal?: AbortSignal) =>
     request<ChatMessagePage>(

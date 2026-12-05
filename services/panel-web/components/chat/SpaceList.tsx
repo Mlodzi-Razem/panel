@@ -19,34 +19,27 @@
 
 import React from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { HashIcon, UsersThreeIcon } from "@phosphor-icons/react/ssr";
+import { UsersThreeIcon } from "@phosphor-icons/react/ssr";
 import Avatar from "@/components/ui/Avatar";
 import { formatListTime } from "@/components/chat/format";
 import type { ChatSpace, ChatSpaceType } from "@/panel-api/chat/types";
 import styles from "./Chat.module.scss";
 
-const SECTIONS: { type: ChatSpaceType; key: 'direct' | 'group' | 'space' }[] = [
+const SECTIONS: { type: ChatSpaceType; key: 'direct' | 'group' }[] = [
     {type: 'DIRECT_MESSAGE', key: 'direct'},
     {type: 'GROUP_CHAT', key: 'group'},
-    {type: 'SPACE', key: 'space'},
 ];
 
 function Glyph({space, label}: { space: ChatSpace; label: string }) {
-    if (space.type === 'SPACE') {
-        return <span className={styles.glyph}><HashIcon aria-hidden/></span>;
-    }
     if (space.type === 'GROUP_CHAT') {
         return <span className={styles.glyph}><UsersThreeIcon aria-hidden/></span>;
     }
     return <Avatar name={label} size={32}/>;
 }
 
-export default function SpaceList({spaces, selected, hasMore, loadingMore, onLoadMore, onSelect}: {
+export default function SpaceList({spaces, selected, onSelect}: {
     spaces: ChatSpace[];
     selected: string | null;
-    hasMore: boolean;
-    loadingMore: boolean;
-    onLoadMore: () => void;
     onSelect: (name: string) => void;
 }) {
     const t = useTranslations('chat');
@@ -82,8 +75,5 @@ export default function SpaceList({spaces, selected, hasMore, loadingMore, onLoa
                 </ul>
             </section>;
         })}
-        {hasMore && <button type="button" className={styles.more} disabled={loadingMore} onClick={onLoadMore}>
-            {loadingMore ? t('loadingMore') : t('moreSpaces')}
-        </button>}
     </div>;
 }

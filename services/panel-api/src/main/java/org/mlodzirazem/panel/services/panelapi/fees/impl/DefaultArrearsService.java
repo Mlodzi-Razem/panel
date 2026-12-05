@@ -42,6 +42,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -51,6 +52,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 class DefaultArrearsService implements ArrearsService {
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
+    private static final int BATCH = 1000;
 
     private final TFeeDueRepository dues;
     private final TFeePaymentAllocationRepository allocations;
@@ -71,6 +73,11 @@ class DefaultArrearsService implements ArrearsService {
         Map<Long, BigDecimal> paid = FeeReader.sums(allocations.sumByDueForMember(memberId));
         List<TFeeAdjustment> deferrals = adjustments.findByMemberIdAndKind(memberId, AdjustmentKind.DEFERRAL);
 
+        return compute(open, paid, deferrals, on);
+    }
+
+    private static Arrears compute(List<TFeeDue> open, Map<Long, BigDecimal> paid, List<TFeeAdjustment> deferrals,
+                                   LocalDate on) {
         LocalDate since = null;
         int overdue = 0;
         int justified = 0;
@@ -135,15 +142,50 @@ class DefaultArrearsService implements ArrearsService {
         Map<Long, TMember> candidateMembers = new HashMap<>();
         members.findAllById(candidates).forEach(m -> candidateMembers.put(m.getId(), m));
 
+        List<Long> relevant = candidates.stream()
+                                        .filter(id -> candidateMembers.get(id) != null
+                                            && candidateMembers.get(id).getStatus() != MemberStatus.REMOVED)
+                                        .filter(id -> scope.includes(districtByMember.get(id)))
+                                        .toList();
+        Batch batch = loadBatch(relevant);
+
         return candidates.stream()
                          .filter(id -> candidateMembers.get(id) != null
                              && candidateMembers.get(id).getStatus() != MemberStatus.REMOVED)
                          .filter(id -> scope.includes(districtByMember.get(id)))
-                         .map(id -> new MemberArrears(id, districtByMember.get(id), of(id, on)))
+                         .map(id -> new MemberArrears(id, districtByMember.get(id), batch.of(id, on)))
                          .filter(m -> m.arrears().longerThan(months))
                          .sorted(Comparator.comparing((MemberArrears m) -> m.arrears().since())
                                            .thenComparing(MemberArrears::memberId))
                          .toList();
+    }
+
+    private Batch loadBatch(List<Long> ids) {
+        Map<Long, List<TFeeDue>> open = new HashMap<>();
+        Map<Long, BigDecimal> paid = new HashMap<>();
+        Map<Long, List<TFeeAdjustment>> deferrals = new HashMap<>();
+
+        for (int from = 0; from < ids.size(); from += BATCH) {
+            List<Long> chunk = ids.subList(from, Math.min(ids.size(), from + BATCH));
+
+            dues.findByMemberIdInAndStatusOrderByDueMonthAsc(chunk, DueStatus.OPEN)
+                .forEach(d -> open.computeIfAbsent(d.getMember().getId(), k -> new ArrayList<>()).add(d));
+            paid.putAll(FeeReader.sums(allocations.sumByDueForMembers(chunk, DueStatus.OPEN)));
+            adjustments.findByMemberIdInAndKind(chunk, AdjustmentKind.DEFERRAL)
+                       .forEach(a -> deferrals.computeIfAbsent(a.getMember().getId(), k -> new ArrayList<>()).add(a));
+        }
+
+        return new Batch(open, paid, deferrals);
+    }
+
+    private record Batch(Map<Long, List<TFeeDue>> open, Map<Long, BigDecimal> paid,
+                         Map<Long, List<TFeeAdjustment>> deferrals) {
+        Arrears of(long memberId, LocalDate on) {
+            List<TFeeDue> dues = open.getOrDefault(memberId, List.of());
+
+            return dues.isEmpty() ? Arrears.none(on)
+                : compute(dues, paid, deferrals.getOrDefault(memberId, List.of()), on);
+        }
     }
 
     @Override

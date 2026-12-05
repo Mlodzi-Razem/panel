@@ -18,9 +18,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
-import { CaretDownIcon, CaretUpIcon, PaperPlaneRightIcon, XIcon } from "@phosphor-icons/react/ssr";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { ArrowLeftIcon, CaretDownIcon, CaretUpIcon, ShieldCheckIcon, XIcon } from "@phosphor-icons/react/ssr";
+import Avatar from "@/components/ui/Avatar";
+import Composer from "@/components/chat/Composer";
 import MessageItem, { MessageHandlers } from "@/components/chat/MessageItem";
+import type { TeamGroup } from "@/components/chat/TeamList";
 import {
     addReaction,
     ChatError,
@@ -31,7 +35,7 @@ import {
     removeReaction,
     sendMessage,
 } from "@/components/chat/chatClient";
-import { groupMessages, mergeFirstPage, mergeOlder } from "@/components/chat/format";
+import { formatTime, groupMessages, mergeFirstPage, mergeOlder, timeOf } from "@/components/chat/format";
 import type { ChatMessage, ChatSpace } from "@/panel-api/chat/types";
 import styles from "./Chat.module.scss";
 
@@ -56,20 +60,25 @@ function isAbort(error: unknown): boolean {
     return error instanceof DOMException && error.name === 'AbortError';
 }
 
-export default function Conversation({space, onRead, onProblem, onBack}: {
+export default function Conversation({space, team, channelName, onRead, onProblem, onBack}: {
     space: ChatSpace;
+    team: TeamGroup | null;
+    channelName: string;
     onRead: (name: string) => void;
     onProblem: (problem: ConversationProblem | null) => void;
     onBack: () => void;
 }) {
     const t = useTranslations('chat');
+    const locale = useLocale();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [next, setNext] = useState<string | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [text, setText] = useState('');
     const [sending, setSending] = useState(false);
-    const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+    const [replyText, setReplyText] = useState('');
+    const [replying, setReplying] = useState(false);
+    const [openKey, setOpenKey] = useState<string | null>(null);
     const [open, setOpen] = useState<Set<string>>(new Set());
     const [notice, setNotice] = useState<string | null>(null);
     const [tick, setTick] = useState(0);
@@ -77,8 +86,12 @@ export default function Conversation({space, onRead, onProblem, onBack}: {
     const stick = useRef(true);
     const known = useRef<Set<string>>(new Set());
     const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const canReply = space.type === 'SPACE';
+    const isChannel = space.type === 'SPACE';
     const groups = useMemo(() => groupMessages(messages), [messages]);
+    const threads = useMemo(() => groups
+        .map(group => ({group, last: group.replies.length > 0 ? group.replies[group.replies.length - 1] : group.root}))
+        .sort((a, b) => timeOf(b.last.createTime) - timeOf(a.last.createTime)), [groups]);
+    const openGroup = openKey ? groups.find(group => (group.root.thread || group.root.name) === openKey) ?? null : null;
 
     const flash = useCallback((message: string) => {
         setNotice(message);
@@ -168,10 +181,10 @@ export default function Conversation({space, onRead, onProblem, onBack}: {
 
     useEffect(() => {
         const element = scroller.current;
-        if (element && stick.current) {
+        if (element && !isChannel && stick.current) {
             element.scrollTop = element.scrollHeight;
         }
-    }, [messages, loaded, open]);
+    }, [messages, loaded, open, isChannel]);
 
     const onScroll = () => {
         const element = scroller.current;
@@ -198,19 +211,12 @@ export default function Conversation({space, onRead, onProblem, onBack}: {
             .finally(() => setLoadingOlder(false));
     };
 
-    const submit = () => {
-        const body = text.trim();
-        if (!body || sending) {
-            return;
-        }
-        setSending(true);
-        sendMessage(space.name, body, replyTo?.thread || undefined)
+    const post = (body: string, thread: string | undefined, done: () => void, finish: () => void) => {
+        sendMessage(space.name, body, thread)
             .then(sent => {
                 known.current.add(sent.name);
-                stick.current = true;
                 setMessages(current => (current.some(item => item.name === sent.name) ? current : [...current, sent]));
-                setText('');
-                setReplyTo(null);
+                done();
                 onProblem(null);
             })
             .catch(error => {
@@ -221,14 +227,34 @@ export default function Conversation({space, onRead, onProblem, onBack}: {
                     onProblem(problem);
                 }
             })
-            .finally(() => setSending(false));
+            .finally(finish);
+    };
+
+    const submit = () => {
+        const body = text.trim();
+        if (!body || sending) {
+            return;
+        }
+        setSending(true);
+        post(body, undefined, () => {
+            stick.current = true;
+            setText('');
+            if (isChannel && scroller.current) {
+                scroller.current.scrollTop = 0;
+            }
+        }, () => setSending(false));
+    };
+
+    const submitReply = () => {
+        const body = replyText.trim();
+        if (!body || replying || !openGroup) {
+            return;
+        }
+        setReplying(true);
+        post(body, openGroup.root.thread || undefined, () => setReplyText(''), () => setReplying(false));
     };
 
     const handlers: MessageHandlers = {
-        onReply: message => {
-            setReplyTo(message);
-            setOpen(current => new Set(current).add(message.thread || message.name));
-        },
         onEdit: async (message, body) => {
             try {
                 const updated = await editMessage(message.name, body);
@@ -269,61 +295,122 @@ export default function Conversation({space, onRead, onProblem, onBack}: {
         return copy;
     });
 
-    return <div className={styles.conversation}>
-        <header className={styles.conversationHead}>
-            <button type="button" className={styles.backButton} onClick={onBack}>{t('back')}</button>
-            <h1>{space.displayName || t('conversation')}</h1>
-        </header>
-        <div ref={scroller} className={styles.messages} onScroll={onScroll} aria-live="polite">
-            {!loaded && <p className={styles.state} role="status">{t('loading')}</p>}
-            {loaded && next && <button type="button" className={styles.older} disabled={loadingOlder}
-                                       onClick={loadOlder}>
-                {loadingOlder ? t('loadingMore') : t('olderMessages')}
-            </button>}
-            {loaded && groups.length === 0 && <p className={styles.state}>{t('emptyMessages')}</p>}
-            {groups.map(group => {
-                const key = group.root.thread || group.root.name;
-                const expanded = open.has(key);
-                return <div key={group.root.name} className={styles.group}>
-                    <MessageItem message={group.root} canReply={canReply} handlers={handlers}/>
-                    {group.replies.length > 0 && <button type="button" className={styles.threadToggle}
-                                                        aria-expanded={expanded} onClick={() => toggle(key)}>
-                        {expanded ? <CaretUpIcon aria-hidden/> : <CaretDownIcon aria-hidden/>}
-                        {t('replies', {count: group.replies.length})}
-                    </button>}
-                    {expanded && group.replies.length > 0 && <div className={styles.replies}>
-                        {group.replies.map(reply => <MessageItem key={reply.name} message={reply}
-                                                                 canReply={canReply} handlers={handlers}/>)}
-                    </div>}
-                </div>;
-            })}
-        </div>
-        {notice && <p className={styles.toast} role="status">{notice}</p>}
-        <form className={styles.composer} onSubmit={event => {
-            event.preventDefault();
-            submit();
-        }}>
-            {replyTo && <div className={styles.replyChip}>
-                <span>{t('replyTo', {name: replyTo.sender.displayName || t('unknownSender')})}</span>
-                <button type="button" aria-label={t('cancelReply')} onClick={() => setReplyTo(null)}>
-                    <XIcon aria-hidden/>
-                </button>
-            </div>}
-            <div className={styles.composerRow}>
-                <textarea value={text} rows={1} maxLength={32000} placeholder={t('placeholder')}
-                          aria-label={t('placeholder')}
-                          onChange={event => setText(event.target.value)}
-                          onKeyDown={event => {
-                              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                                  event.preventDefault();
-                                  submit();
-                              }
-                          }}/>
-                <button type="submit" className={styles.send} disabled={sending || !text.trim()}
-                        aria-label={t('send')}>
-                    <PaperPlaneRightIcon aria-hidden weight="fill"/>
-                </button>
+    if (!isChannel) {
+        return <div className={styles.conversation}>
+            <header className={styles.conversationHead}>
+                <button type="button" className={styles.backButton} onClick={onBack}>{t('back')}</button>
+                <h1>{space.displayName || t('conversation')}</h1>
+            </header>
+            <div ref={scroller} className={styles.messages} onScroll={onScroll} aria-live="polite">
+                {!loaded && <p className={styles.state} role="status">{t('loading')}</p>}
+                {loaded && next && <button type="button" className={styles.older} disabled={loadingOlder}
+                                           onClick={loadOlder}>
+                    {loadingOlder ? t('loadingMore') : t('olderMessages')}
+                </button>}
+                {loaded && groups.length === 0 && <p className={styles.state}>{t('emptyMessages')}</p>}
+                {groups.map(group => {
+                    const key = group.root.thread || group.root.name;
+                    const expanded = open.has(key);
+                    return <div key={group.root.name} className={styles.group}>
+                        <MessageItem message={group.root} handlers={handlers}/>
+                        {group.replies.length > 0 && <button type="button" className={styles.threadToggle}
+                                                            aria-expanded={expanded} onClick={() => toggle(key)}>
+                            {expanded ? <CaretUpIcon aria-hidden/> : <CaretDownIcon aria-hidden/>}
+                            {t('replies', {count: group.replies.length})}
+                        </button>}
+                        {expanded && group.replies.length > 0 && <div className={styles.replies}>
+                            {group.replies.map(reply => <MessageItem key={reply.name} message={reply}
+                                                                     handlers={handlers}/>)}
+                        </div>}
+                    </div>;
+                })}
             </div>
-        </form>
+            {notice && <p className={styles.toast} role="status">{notice}</p>}
+            <Composer value={text} onChange={setText} onSubmit={submit} sending={sending}
+                      placeholder={t('placeholder')} sendLabel={t('send')}/>
+        </div>;
+    }
+
+    const heading = `# ${channelName}`;
+    const newThread = t('channel.newThread', {channel: channelName});
+
+    return <div className={styles.conversation} data-thread={openGroup ? 'open' : 'closed'}>
+        <header className={styles.channelHead}>
+            <button type="button" className={styles.backButton} onClick={onBack}>{t('back')}</button>
+            <div className={styles.channelTitle}>
+                {team && <span>{team.name}</span>}
+                <h1>{heading}</h1>
+            </div>
+            <nav className={styles.channelTabs} aria-label={t('channel.views')}>
+                <span aria-current="page">{t('channel.threads')}</span>
+                {team?.driveUrl && <a href={team.driveUrl} target="_blank" rel="noopener noreferrer">
+                    {t('channel.files')}
+                </a>}
+                {team?.bodyId != null && <Link href={`/bodies/${team.bodyId}`}>{t('channel.page')}</Link>}
+            </nav>
+            {team && team.accessCount !== null && <span className={styles.accessBadge}>
+                <ShieldCheckIcon aria-hidden/>
+                {t('channel.access', {team: team.name, count: team.accessCount})}
+            </span>}
+        </header>
+        <div className={styles.channelBody}>
+            <div className={styles.channelMain}>
+                <div ref={scroller} className={styles.threads} aria-live="polite">
+                    {!loaded && <p className={styles.state} role="status">{t('loading')}</p>}
+                    {loaded && threads.length === 0 && <p className={styles.state}>{t('channel.emptyThreads')}</p>}
+                    {threads.map(({group, last}) => {
+                        const key = group.root.thread || group.root.name;
+                        const sender = group.root.sender.displayName || t('unknownSender');
+                        return <button type="button" key={group.root.name} className={styles.threadCard}
+                                       data-selected={openKey === key}
+                                       aria-pressed={openKey === key}
+                                       onClick={() => setOpenKey(key)}>
+                            <Avatar name={sender} size={36}/>
+                            <span className={styles.threadCardBody}>
+                                <span className={styles.threadCardHead}>
+                                    <strong>{sender}</strong>
+                                    <time dateTime={group.root.createTime ?? undefined}>
+                                        {formatTime(group.root.createTime, locale)}
+                                    </time>
+                                </span>
+                                <span className={styles.threadCardText}>
+                                    {group.root.text || (group.root.attachments.length > 0 ? t('attachment') : '')}
+                                </span>
+                                {group.replies.length > 0 && <span className={styles.threadCardMeta}>
+                                    <strong>{t('replies', {count: group.replies.length})}</strong>
+                                    <span>{t('channel.lastReply', {time: formatTime(last.createTime, locale)})}</span>
+                                </span>}
+                            </span>
+                        </button>;
+                    })}
+                    {loaded && next && <button type="button" className={styles.older} disabled={loadingOlder}
+                                               onClick={loadOlder}>
+                        {loadingOlder ? t('loadingMore') : t('channel.olderThreads')}
+                    </button>}
+                </div>
+                {notice && <p className={styles.toast} role="status">{notice}</p>}
+                <Composer value={text} onChange={setText} onSubmit={submit} sending={sending}
+                          placeholder={newThread} sendLabel={t('send')}/>
+            </div>
+            {openGroup && <aside className={styles.threadPanel} aria-label={t('channel.threadTitle')}>
+                <div className={styles.threadPanelHead}>
+                    <button type="button" className={styles.threadBack} aria-label={t('channel.closeThread')}
+                            onClick={() => setOpenKey(null)}>
+                        <ArrowLeftIcon aria-hidden/>
+                    </button>
+                    <h2>{t('channel.threadTitle')}</h2>
+                    <button type="button" className={styles.threadClose} aria-label={t('channel.closeThread')}
+                            onClick={() => setOpenKey(null)}>
+                        <XIcon aria-hidden/>
+                    </button>
+                </div>
+                <div className={styles.threadMessages}>
+                    <MessageItem message={openGroup.root} handlers={handlers}/>
+                    {openGroup.replies.map(reply => <MessageItem key={reply.name} message={reply} handlers={handlers}/>)}
+                </div>
+                <Composer value={replyText} onChange={setReplyText} onSubmit={submitReply} sending={replying}
+                          placeholder={t('channel.replyPlaceholder')} sendLabel={t('send')}/>
+            </aside>}
+        </div>
     </div>;
 }

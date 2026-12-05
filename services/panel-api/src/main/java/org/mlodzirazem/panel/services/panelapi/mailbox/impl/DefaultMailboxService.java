@@ -61,6 +61,7 @@ import java.util.regex.Pattern;
 
 class DefaultMailboxService implements MailboxService {
     static final List<String> SYSTEM_ORDER = List.of("INBOX", "SENT", "DRAFT", "STARRED", "IMPORTANT", "SPAM", "TRASH");
+    private static final int SHORT_CACHE_SECONDS = 30;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
     private static final Pattern ATTACHMENT_ID = Pattern.compile("[A-Za-z0-9_.:-]{1,2048}");
     private static final Set<String> SCOPES = Set.of(GoogleScopes.GMAIL_MODIFY);
@@ -75,6 +76,8 @@ class DefaultMailboxService implements MailboxService {
     private final MailDirectory directory;
     private final Cache<Key, ThreadSummary> summaries;
     private final Cache<Key, List<Label>> labelCache;
+    private final Cache<Key, ThreadPage> pageCache;
+    private final Cache<Key, Unread> unreadCache;
 
     DefaultMailboxService(GoogleUserTokens tokens, GmailClient client, ImageProxy images, AuditLog auditLog,
                           int cacheSeconds) {
@@ -89,6 +92,9 @@ class DefaultMailboxService implements MailboxService {
         this.images = images;
         this.auditLog = auditLog;
         this.summaries = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
+        Duration shortTtl = Duration.ofSeconds(Math.min(cacheSeconds, SHORT_CACHE_SECONDS));
+        this.pageCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(shortTtl).build();
+        this.unreadCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(shortTtl).build();
         this.labelCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
     }
 
@@ -146,6 +152,14 @@ class DefaultMailboxService implements MailboxService {
             throw MailboxException.invalid("INVALID_PAGE_TOKEN", "The page token is not valid");
         }
 
+        boolean first = pageToken == null || pageToken.isBlank();
+        Key pageKey = new Key(memberId, "page:" + label + ":" + query + ":" + size);
+        ThreadPage cachedPage = first ? pageCache.getIfPresent(pageKey) : null;
+
+        if (cachedPage != null) {
+            return cachedPage;
+        }
+
         GoogleAccess access = access(memberId);
         JsonNode list = client.threads(access, label, query, pageToken, Math.max(1, Math.min(size, 100)));
         List<JsonNode> ids = new ArrayList<>();
@@ -154,7 +168,13 @@ class DefaultMailboxService implements MailboxService {
         List<ThreadSummary> threads = parallel(ids, item -> summary(memberId, access, item));
         String next = list.path("nextPageToken").asString("");
 
-        return new ThreadPage(threads, next.isEmpty() ? null : next);
+        ThreadPage page = new ThreadPage(threads, next.isEmpty() ? null : next);
+
+        if (first) {
+            pageCache.put(pageKey, page);
+        }
+
+        return page;
     }
 
     private ThreadSummary summary(long memberId, GoogleAccess access, JsonNode item) {
@@ -343,7 +363,17 @@ class DefaultMailboxService implements MailboxService {
 
     @Override
     public Unread unread(long memberId) {
-        return new Unread(client.label(access(memberId), "INBOX").path("threadsUnread").asInt(0));
+        Key key = new Key(memberId, "unread");
+        Unread cached = unreadCache.getIfPresent(key);
+
+        if (cached != null) {
+            return cached;
+        }
+
+        Unread fresh = new Unread(client.label(access(memberId), "INBOX").path("threadsUnread").asInt(0));
+        unreadCache.put(key, fresh);
+
+        return fresh;
     }
 
     @Override
@@ -361,7 +391,14 @@ class DefaultMailboxService implements MailboxService {
         return tokens.access(memberId, SCOPES).orElseThrow(MailboxException::grantRequired);
     }
 
+    @Override
+    public void invalidate(long memberId) {
+        forget(memberId);
+    }
+
     private void forget(long memberId) {
+        pageCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
+        unreadCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
         summaries.asMap().keySet().removeIf(k -> k.memberId() == memberId);
         labelCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
     }
