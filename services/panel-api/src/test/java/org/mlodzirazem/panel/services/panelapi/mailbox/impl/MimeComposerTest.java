@@ -46,6 +46,16 @@ class MimeComposerTest {
     }
 
     @Test
+    void theSenderNameGoesIntoTheFromHeader() throws Exception {
+        MimeMessage message = parse(MimeComposer.compose("me@mlodzirazem.org", "Zofia Łącka", reply(), List.of(), true).bytes());
+
+        jakarta.mail.internet.InternetAddress from = (jakarta.mail.internet.InternetAddress) message.getFrom()[0];
+
+        assertThat(from.getAddress()).isEqualTo("me@mlodzirazem.org");
+        assertThat(from.getPersonal()).isEqualTo("Zofia Łącka");
+    }
+
+    @Test
     void replyCarriesThreadingHeaders() throws Exception {
         MimeComposer.Composed composed = MimeComposer.compose("me@mlodzirazem.org", reply(), List.of(), true);
         MimeMessage message = parse(composed.bytes());

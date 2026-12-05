@@ -22,6 +22,7 @@ import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
@@ -29,7 +30,8 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnProperty(name = "panel.mailbox.enabled", havingValue = "true")
 class MailboxConfiguration {
     @Bean
-    MailboxService mailboxService(GoogleUserTokens tokens, AuditLog auditLog, MailboxProperties properties) {
-        return org.mlodzirazem.panel.services.panelapi.mailbox.impl.MailboxServices.create(tokens, auditLog, properties);
+    MailboxService mailboxService(GoogleUserTokens tokens, AuditLog auditLog, MailboxProperties properties,
+                                  JdbcClient jdbc) {
+        return org.mlodzirazem.panel.services.panelapi.mailbox.impl.MailboxServices.create(tokens, auditLog, properties, jdbc);
     }
 }

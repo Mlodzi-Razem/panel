@@ -125,6 +125,22 @@ class MailboxApiTest extends ApiTestSupport {
     }
 
     @Test
+    void contactsComeFromTheMemberRegistry() {
+        connect();
+        var zofia = newMember("Zofia", "Katalogowa", "mazowieckie");
+        jdbc.update("UPDATE members SET status = 'ACTIVE' WHERE id = ?", zofia.getId());
+
+        Res res = get(member, "/mailbox/contacts?q=katalog");
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body().isArray()).isTrue();
+        assertThat(res.body().size()).isEqualTo(1);
+        assertThat(res.body().path(0).path("email").asString()).isEqualTo(zofia.getDomainEmail());
+        assertThat(res.body().path(0).path("name").asString()).contains("Zofia");
+        assertThat(get(member, "/mailbox/contacts?q=k").body().size()).isZero();
+    }
+
+    @Test
     void throttlingBecomesServiceUnavailable() {
         connect();
         GMAIL.stubFor(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).willReturn(aResponse().withStatus(429)));
