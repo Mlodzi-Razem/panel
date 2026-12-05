@@ -18,5 +18,5 @@ package org.mlodzirazem.panel.services.panelapi.elections;
 
 import org.jspecify.annotations.Nullable;
 
-public record EligibleVoter(long memberId, String login, @Nullable Long districtId) {
+public record EligibleVoter(long memberId, @Nullable String login, @Nullable Long districtId) {
 }

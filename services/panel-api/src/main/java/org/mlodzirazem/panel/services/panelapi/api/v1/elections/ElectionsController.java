@@ -22,25 +22,39 @@ import org.mlodzirazem.panel.services.panelapi.api.v1.common.ApiException;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.Caller;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.CallerResolver;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
+import org.mlodzirazem.panel.services.panelapi.bodies.FunctionWarning;
+import org.mlodzirazem.panel.services.panelapi.elections.ApproveResult;
 import org.mlodzirazem.panel.services.panelapi.elections.Candidacy;
 import org.mlodzirazem.panel.services.panelapi.elections.Election;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionBeleniosService;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionEvent;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionKind;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionPlanning;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionQuestion;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionResult;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionResultService;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionSchedule;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionService;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionState;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionTransition;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionTrustee;
+import org.mlodzirazem.panel.services.panelapi.elections.MandateParity;
 import org.mlodzirazem.panel.services.panelapi.elections.NewCandidacy;
+import org.mlodzirazem.panel.services.panelapi.elections.ParityGroup;
+import org.mlodzirazem.panel.services.panelapi.elections.ParityOverview;
 import org.mlodzirazem.panel.services.panelapi.elections.NewElection;
 import org.mlodzirazem.panel.services.panelapi.elections.QuestionDraft;
+import org.mlodzirazem.panel.services.panelapi.elections.ResolveTie;
+import org.mlodzirazem.panel.services.panelapi.elections.RollSummary;
 import org.mlodzirazem.panel.services.panelapi.elections.ScheduleChange;
+import org.mlodzirazem.panel.services.panelapi.elections.SetParameters;
+import org.mlodzirazem.panel.services.panelapi.elections.TieRule;
 import org.mlodzirazem.panel.services.panelapi.elections.UpdateElection;
 import org.mlodzirazem.panel.services.panelapi.elections.VerificationDecision;
 import org.mlodzirazem.panel.services.panelapi.elections.VerifyCandidacy;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -48,11 +62,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequiredArgsConstructor
@@ -60,6 +78,8 @@ import java.util.List;
 public class ElectionsController {
     private final CallerResolver callers;
     private final ElectionService elections;
+    private final ElectionResultService results;
+    private final ElectionBeleniosService belenios;
 
     public record CreateElectionRequest(
         @Nullable String title,
@@ -112,7 +132,49 @@ public class ElectionsController {
     ) {
     }
 
-    public record CandidacyRequest(@Nullable Long questionId, @Nullable Long candidateMemberId) {
+    public record CandidacyRequest(
+        @Nullable Long questionId,
+        @Nullable Long candidateMemberId,
+        @Nullable ParityGroup parityGroup
+    ) {
+    }
+
+    public record ParametersRequest(
+        @Nullable Long targetBodyId,
+        @Nullable Integer seatsToFill,
+        @Nullable Integer seatsFull,
+        @Nullable LocalDate rollDate,
+        @Nullable Boolean blankVote,
+        @Nullable TieRule tieRule,
+        @Nullable Integer minTurnoutPercent,
+        @Nullable String reason,
+        @Nullable String decisionReference
+    ) {
+    }
+
+    public record RollRequest(@Nullable String decisionReference) {
+    }
+
+    public record ParityDeclarationRequest(
+        @Nullable Long membershipId,
+        @Nullable ParityGroup group,
+        @Nullable String decisionReference,
+        @Nullable String reason
+    ) {
+    }
+
+    public record TieResolutionRequest(
+        @Nullable List<Long> orderedCandidacyIds,
+        @Nullable String decisionReference,
+        @Nullable String reason
+    ) {
+    }
+
+    public record ApprovalRequest(
+        @Nullable String decisionReference,
+        @Nullable LocalDate termStart,
+        @Nullable List<FunctionWarning.Code> confirmedWarnings
+    ) {
     }
 
     public record VerificationRequest(
@@ -129,7 +191,10 @@ public class ElectionsController {
         Election election,
         List<ElectionQuestion> questions,
         List<ElectionTrustee> trustees,
-        Access access
+        Access access,
+        @Nullable RollSummary roll,
+        ElectionPlanning.Timeline timeline,
+        List<String> setupSteps
     ) {
     }
 
@@ -172,7 +237,8 @@ public class ElectionsController {
         Election election = readable(caller, electionId);
 
         return new ElectionDetail(election, elections.questions(electionId), elections.trustees(electionId),
-            new Access(true, canManage(caller, election)));
+            new Access(true, canManage(caller, election)), elections.roll(electionId),
+            ElectionPlanning.timeline(election.schedule()), belenios.setupStatus(electionId));
     }
 
     @PatchMapping("/elections/{id}")
@@ -255,7 +321,7 @@ public class ElectionsController {
         }
 
         return elections.submitCandidacy(electionId, new NewCandidacy(request.questionId(),
-            request.candidateMemberId()), caller.id());
+            request.candidateMemberId(), request.parityGroup()), caller.id());
     }
 
     @PostMapping("/elections/{id}/candidacies/{candidacyId}/consent")
@@ -284,6 +350,142 @@ public class ElectionsController {
         readable(caller, electionId);
 
         return elections.events(electionId);
+    }
+
+    @PutMapping("/elections/{id}/parameters")
+    public Election parameters(@PathVariable("id") long electionId, @RequestBody ParametersRequest request) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return elections.setParameters(electionId, new SetParameters(request.targetBodyId(), request.seatsToFill(),
+            request.seatsFull(), request.rollDate(), request.blankVote(), request.tieRule(),
+            request.minTurnoutPercent(), request.reason(), request.decisionReference()), caller.id());
+    }
+
+    @PostMapping("/elections/{id}/roll")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RollSummary freezeRoll(@PathVariable("id") long electionId, @RequestBody RollRequest request) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return elections.freezeRoll(electionId, request.decisionReference() == null ? "" : request.decisionReference(),
+            caller.id());
+    }
+
+    @PostMapping("/elections/{id}/trustees/appointment")
+    public List<ElectionTrustee> appointTrustees(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return elections.appointTrustees(electionId, caller.id());
+    }
+
+    @GetMapping("/elections/{id}/parity")
+    public ParityOverview parity(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        readable(caller, electionId);
+
+        return elections.parityOverview(electionId);
+    }
+
+    @GetMapping("/elections/parity-declarations")
+    public List<MandateParity> parityDeclarations(@RequestParam("bodyId") long bodyId) {
+        Caller caller = callers.require();
+
+        if (!caller.permissions().canAny(PermissionType.ELECTIONS_READ, PermissionType.ELECTIONS_MANAGE)) {
+            throw new ForbiddenException("ELECTIONS_READ is required");
+        }
+
+        return elections.mandateParities(bodyId);
+    }
+
+    @PostMapping("/elections/parity-declarations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MandateParity declareParity(@RequestBody ParityDeclarationRequest request) {
+        Caller caller = callers.require();
+
+        if (!caller.permissions().can(PermissionType.ELECTIONS_MANAGE)) {
+            throw new ForbiddenException("ELECTIONS_MANAGE is required");
+        }
+
+        if (request.membershipId() == null || request.group() == null) {
+            throw ApiException.badRequest("PARITY_INCOMPLETE", "The mandate and the parity group are required",
+                List.of("membershipId", "group"));
+        }
+
+        return elections.declareMandateParity(request.membershipId(), request.group(),
+            request.decisionReference() == null ? "" : request.decisionReference(), request.reason(), caller.id());
+    }
+
+    @GetMapping("/elections/{id}/result")
+    public @Nullable ElectionResult result(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        readable(caller, electionId);
+
+        return results.result(electionId);
+    }
+
+    @PostMapping("/elections/{id}/result/tie-resolution")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void resolveTie(@PathVariable("id") long electionId, @RequestBody TieResolutionRequest request) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        results.resolveTie(electionId,
+            new ResolveTie(request.orderedCandidacyIds(), request.decisionReference(), request.reason()), caller.id());
+    }
+
+    @PostMapping("/elections/{id}/result/approval")
+    public ElectionResult approve(@PathVariable("id") long electionId, @RequestBody ApprovalRequest request) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return results.approve(electionId, new ApproveResult(request.decisionReference(), request.termStart(),
+            request.confirmedWarnings() == null ? Set.of() : new HashSet<>(request.confirmedWarnings())), caller.id());
+    }
+
+    @PostMapping("/elections/{id}/belenios/setup")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Election beleniosSetup(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return belenios.setup(electionId, caller.id());
+    }
+
+    @PostMapping("/elections/{id}/belenios/sync")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Election beleniosSync(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return belenios.sync(electionId, caller.id());
+    }
+
+    @PostMapping("/elections/{id}/belenios/tally")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Election beleniosTally(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return belenios.requestTally(electionId, caller.id());
+    }
+
+    @PostMapping("/elections/{id}/belenios/result")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ElectionResult beleniosResult(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        manageable(caller, electionId);
+
+        return belenios.fetchResult(electionId, caller.id());
+    }
+
+    @GetMapping("/elections/{id}/belenios/turnout")
+    public ElectionBeleniosService.Turnout beleniosTurnout(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        readable(caller, electionId);
+
+        return belenios.turnout(electionId);
     }
 
     private Election readable(Caller caller, long electionId) {

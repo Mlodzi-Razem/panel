@@ -16,5 +16,7 @@
  */
 package org.mlodzirazem.panel.services.panelapi.elections;
 
-public record NewCandidacy(long questionId, long candidateMemberId) {
+import org.jspecify.annotations.Nullable;
+
+public record NewCandidacy(long questionId, long candidateMemberId, @Nullable ParityGroup parityGroup) {
 }

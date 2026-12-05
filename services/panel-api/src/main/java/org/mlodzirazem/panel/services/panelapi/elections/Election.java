@@ -32,6 +32,7 @@ public record Election(
     int trusteeThreshold,
     @Nullable String beleniosUuid,
     @Nullable String electionFingerprint,
-    Instant createdAt
+    Instant createdAt,
+    @Nullable ElectionParameters parameters
 ) {
 }

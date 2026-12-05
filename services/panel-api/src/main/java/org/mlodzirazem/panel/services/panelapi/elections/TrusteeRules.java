@@ -18,6 +18,7 @@ package org.mlodzirazem.panel.services.panelapi.elections;
 
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,6 +26,7 @@ import java.util.Set;
 public final class TrusteeRules {
     public static final int TRUSTEE_COUNT = 3;
     public static final int THRESHOLD = 2;
+    public static final int MIN_TRUSTEES = 3;
 
     private TrusteeRules() {
     }
@@ -64,5 +66,48 @@ public final class TrusteeRules {
         }
 
         return chairs.getFirst().memberId();
+    }
+
+    public static int threshold(int trustees) {
+        if (trustees < MIN_TRUSTEES) {
+            throw new RuleViolationException("NOT_ENOUGH_TRUSTEES",
+                "At least " + MIN_TRUSTEES + " commission members are needed to run the election");
+        }
+
+        return trustees / 2 + 1;
+    }
+
+    public record Member(long memberId, boolean chair, boolean viceChair, boolean candidate, boolean itProxy) {
+    }
+
+    public record Appointment(List<Long> trustees, long credentialAuthority, int threshold, List<Long> excluded) {
+    }
+
+    public static Appointment appoint(List<Member> commission) {
+        List<Member> serving = new ArrayList<>();
+        List<Long> excluded = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+
+        for (Member member : commission) {
+            if (!seen.add(member.memberId())) {
+                continue;
+            }
+
+            if (member.candidate()) {
+                excluded.add(member.memberId());
+            } else if (!member.itProxy()) {
+                serving.add(member);
+            }
+        }
+
+        int threshold = threshold(serving.size());
+
+        Member authority = serving.stream().filter(Member::chair).findFirst()
+                                  .or(() -> serving.stream().filter(Member::viceChair).findFirst())
+                                  .orElseThrow(() -> new RuleViolationException("CREDENTIAL_AUTHORITY_UNAVAILABLE",
+                                      "Neither the chair nor the vice-chair of the commission can issue the credentials"));
+
+        return new Appointment(serving.stream().map(Member::memberId).toList(), authority.memberId(), threshold,
+            List.copyOf(excluded));
     }
 }

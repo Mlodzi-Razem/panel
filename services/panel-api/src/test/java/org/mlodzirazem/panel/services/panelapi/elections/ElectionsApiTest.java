@@ -26,6 +26,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -111,11 +112,23 @@ class ElectionsApiTest extends ApiTestSupport {
         return Map.of("questions", List.of(question));
     }
 
+    private Map<String, Object> parameters() {
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("targetBodyId", board("mazowieckie").getId());
+        request.put("seatsToFill", 3);
+        request.put("seatsFull", 5);
+        request.put("rollDate", LocalDate.now().toString());
+        request.put("blankVote", false);
+
+        return request;
+    }
+
     private long prepared() {
         long id = create();
 
         assertThat(put(chair, "/elections/" + id + "/schedule", schedule()).status()).isEqualTo(200);
         assertThat(put(chair, "/elections/" + id + "/questions", questions()).status()).isEqualTo(200);
+        assertThat(put(chair, "/elections/" + id + "/parameters", parameters()).status()).isEqualTo(200);
         assertThat(put(chair, "/elections/" + id + "/trustees",
             Map.of("memberIds", List.of(chair.getId(), vice.getId(), secretary.getId()))).status()).isEqualTo(200);
 
@@ -223,14 +236,14 @@ class ElectionsApiTest extends ApiTestSupport {
 
         long question = elections.questions(id).getFirst().id();
         Res submitted = post(plain, "/elections/" + id + "/candidacies",
-            Map.of("questionId", question, "candidateMemberId", kandydat.getId()));
+            Map.of("questionId", question, "candidateMemberId", kandydat.getId(), "parityGroup", "FEMALE"));
         assertThat(submitted.status()).as(submitted.body().toString()).isEqualTo(201);
         long candidacy = submitted.body().path("id").asLong();
 
-        Res commissionCandidate = post(plain, "/elections/" + id + "/candidacies",
-            Map.of("questionId", question, "candidateMemberId", chair.getId()));
-        assertThat(commissionCandidate.status()).isEqualTo(422);
-        assertThat(commissionCandidate.code()).isEqualTo("CANDIDATE_IS_COMMISSION_MEMBER");
+        Res undeclared = post(plain, "/elections/" + id + "/candidacies",
+            Map.of("questionId", question, "candidateMemberId", secretary.getId()));
+        assertThat(undeclared.status()).isEqualTo(422);
+        assertThat(undeclared.code()).isEqualTo("PARITY_DECLARATION_REQUIRED");
 
         assertThat(post(plain, "/elections/" + id + "/candidacies/" + candidacy + "/consent", Map.of()).status())
             .isEqualTo(403);
@@ -248,6 +261,9 @@ class ElectionsApiTest extends ApiTestSupport {
         assertThat(post(chair, "/elections/" + id + "/candidacies/" + candidacy + "/verification", decision).status())
             .isEqualTo(409);
 
+        assertThat(transition(chair, id, "READY").status()).isEqualTo(422);
+        assertThat(post(chair, "/elections/" + id + "/roll", Map.of("decisionReference", "KKW/3/2026")).status())
+            .isEqualTo(201);
         assertThat(transition(chair, id, "READY").status()).isEqualTo(200);
         assertThat(transition(chair, id, "VOTING").status()).isEqualTo(422);
 
