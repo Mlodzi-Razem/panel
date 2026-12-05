@@ -18,6 +18,7 @@
 package org.mlodzirazem.panel.services.panelapi.mailbox;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,6 +133,21 @@ class MailboxApiTest extends ApiTestSupport {
 
         assertThat(res.status()).isEqualTo(503);
         assertThat(res.code()).isEqualTo("MAILBOX_THROTTLED");
+    }
+
+    @Test
+    void aThrottledReadIsRetried() {
+        connect();
+        GMAIL.stubFor(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).inScenario("throttle")
+            .whenScenarioStateIs(Scenario.STARTED).willReturn(aResponse().withStatus(429)).willSetStateTo("open"));
+        GMAIL.stubFor(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).inScenario("throttle")
+            .whenScenarioStateIs("open").willReturn(aResponse()
+                .withHeader("Content-Type", "application/json").withBody("{\"threadsUnread\":5}")));
+
+        Res res = get(member, "/mailbox/unread");
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body().path("inbox").asInt()).isEqualTo(5);
     }
 
     @Test
