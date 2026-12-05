@@ -22,13 +22,18 @@ import {
     messagePageSchema,
     messageSchema,
     spacePageSchema,
+    teamsSchema,
     type DirectBody,
     type EditBody,
     type PostBody,
+    type TeamsBody,
 } from "@/panel-api/chat/types";
 
 export const listSpaces = (query: Record<string, string>) =>
     apiCall({method: 'GET', path: '/chat/spaces', query}, spacePageSchema);
+
+export const listTeams = (body: TeamsBody) =>
+    apiCall({method: 'POST', path: '/chat/teams', body}, teamsSchema);
 
 export const listMessages = (space: string, query: Record<string, string>) =>
     apiCall({method: 'GET', path: `/chat/spaces/${encodeURIComponent(space)}/messages`, query}, messagePageSchema);

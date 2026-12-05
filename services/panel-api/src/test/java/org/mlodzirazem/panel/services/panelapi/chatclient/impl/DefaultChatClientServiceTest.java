@@ -215,6 +215,25 @@ class DefaultChatClientServiceTest {
     }
 
     @Test
+    void unreadStateIsCachedUntilTheSpaceBecomesActiveOrIsMarkedRead() {
+        json(get(urlPathEqualTo("/v1/spaces")), """
+            {"spaces":[{"name":"spaces/AAA","displayName":"Zarząd","spaceType":"SPACE","lastActiveTime":"2026-12-05T10:00:00Z"}]}
+            """);
+        json(get(urlPathEqualTo("/v1/users/me/spaces/AAA/spaceReadState")), "{\"lastReadTime\":\"2026-12-05T09:00:00Z\"}");
+        json(patch(urlPathEqualTo("/v1/users/me/spaces/AAA/spaceReadState")), "{}");
+
+        service.spaces(7, null);
+        service.spaces(7, null);
+
+        CHAT.verify(1, getRequestedFor(urlPathEqualTo("/v1/users/me/spaces/AAA/spaceReadState")));
+
+        service.markRead(7, "spaces/AAA");
+        service.spaces(7, null);
+
+        CHAT.verify(2, getRequestedFor(urlPathEqualTo("/v1/users/me/spaces/AAA/spaceReadState")));
+    }
+
+    @Test
     void aFailingReadStateDoesNotHideTheSpaceList() {
         json(get(urlPathEqualTo("/v1/spaces")), """
             {"spaces":[{"name":"spaces/CCC","displayName":"Zarząd","spaceType":"SPACE","lastActiveTime":"2026-12-05T10:00:00Z"}]}

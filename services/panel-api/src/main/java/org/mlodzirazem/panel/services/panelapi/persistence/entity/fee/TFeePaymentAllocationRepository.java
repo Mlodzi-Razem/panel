@@ -36,6 +36,9 @@ public interface TFeePaymentAllocationRepository extends JpaRepository<TFeePayme
     @Query("select a.due.id, sum(a.amount) from TFeePaymentAllocation a where a.due.member.id = :memberId group by a.due.id")
     List<Object[]> sumByDueForMember(@Param("memberId") Long memberId);
 
+    @Query("select a.due.id, sum(a.amount) from TFeePaymentAllocation a where a.due.member.id in :memberIds and a.due.status = :status group by a.due.id")
+    List<Object[]> sumByDueForMembers(@Param("memberIds") Collection<Long> memberIds, @Param("status") DueStatus status);
+
     @Query("select a.payment.id, sum(a.amount) from TFeePaymentAllocation a where a.payment.member.id = :memberId group by a.payment.id")
     List<Object[]> sumByPaymentForMember(@Param("memberId") Long memberId);
 }

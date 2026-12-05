@@ -34,6 +34,8 @@ public interface TFeeDueRepository extends JpaRepository<TFeeDue, Long> {
 
     List<TFeeDue> findByMemberIdAndStatusOrderByDueMonthAsc(Long memberId, DueStatus status);
 
+    List<TFeeDue> findByMemberIdInAndStatusOrderByDueMonthAsc(Collection<Long> memberIds, DueStatus status);
+
     boolean existsByTierIdAndDueMonthGreaterThanEqual(Long tierId, LocalDate dueMonth);
 
     @Query("select distinct d.member.id from TFeeDue d where d.status = :status and d.dueMonth <= :maxMonth")

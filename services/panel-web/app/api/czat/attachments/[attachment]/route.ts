@@ -29,5 +29,9 @@ export async function GET(request: Request, context: { params: Promise<{ attachm
     if (!validRef(attachment)) {
         return errorResponse(404, "NOT_FOUND");
     }
-    return streamFromApi(request, `/chat/attachments/${encodeURIComponent(attachment)}`, {}, "attachment");
+    const response = await streamFromApi(request, `/chat/attachments/${encodeURIComponent(attachment)}`, {}, "attachment");
+    if (response.ok) {
+        response.headers.set("Cache-Control", "private, max-age=86400, immutable");
+    }
+    return response;
 }

@@ -33,4 +33,6 @@ public interface TFeeAdjustmentRepository extends JpaRepository<TFeeAdjustment, 
     List<TFeeAdjustment> findByMemberIdOrderByFromMonthAscIdAsc(Long memberId);
 
     List<TFeeAdjustment> findByMemberIdAndKind(Long memberId, AdjustmentKind kind);
+
+    List<TFeeAdjustment> findByMemberIdInAndKind(Collection<Long> memberIds, AdjustmentKind kind);
 }

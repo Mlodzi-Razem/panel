@@ -30,6 +30,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -157,5 +158,24 @@ class ChatApiTest extends ApiTestSupport {
 
         assertThat(res.status()).isEqualTo(503);
         assertThat(res.code()).isEqualTo("CHAT_THROTTLED");
+    }
+
+    @Test
+    void teamsGroupBoundSpacesUnderTheirOrgan() {
+        Long body = jdbc.queryForObject("INSERT INTO bodies (name) VALUES ('ZO Mazowieckie') RETURNING id", Long.class);
+        jdbc.update("INSERT INTO chat_channel_bindings (owner_kind, owner_ref, provider, space_name, display_name_cached) "
+            + "VALUES ('BODY', ?, 'GOOGLE_CHAT', 'spaces/AAA', 'rekrutacja')", Long.toString(body));
+        jdbc.update("INSERT INTO body_linked_resources (body_id, kind, address) VALUES (?, 'DRIVE_FOLDER', 'https://drive.google.com/x')", body);
+
+        Res res = post(member, "/chat/teams", Map.of("spaces", List.of("spaces/AAA")));
+
+        assertThat(res.status()).isEqualTo(200);
+        String json = res.body().toString();
+
+        assertThat(json).contains("ZO Mazowieckie", "\"shortName\":\"ZM\"", "https://drive.google.com/x", "spaces/AAA");
+
+        String other = post(member, "/chat/teams", Map.of("spaces", List.of("spaces/ZZZ"))).body().toString();
+
+        assertThat(other).doesNotContain("ZO Mazowieckie", "https://drive.google.com/x");
     }
 }

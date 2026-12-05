@@ -24,21 +24,25 @@ import {
     ChatCircleDotsIcon,
     MagnifyingGlassIcon,
     PlugsConnectedIcon,
+    PlusIcon,
     XIcon,
 } from "@phosphor-icons/react/ssr";
 import { requestGoogleConsent } from "@/auth/googleGrant";
 import Conversation, { ConversationProblem } from "@/components/chat/Conversation";
 import SpaceList from "@/components/chat/SpaceList";
-import { ChatError, fetchSpaces, openDirect } from "@/components/chat/chatClient";
+import TeamList, { channelLabel, type TeamChannel, type TeamGroup } from "@/components/chat/TeamList";
+import { ChatError, fetchSpaces, fetchTeams, openDirect } from "@/components/chat/chatClient";
 import { mergeSpaces, sortSpaces } from "@/components/chat/format";
 import { EmptyState } from "@/components/ui/Blocks";
-import type { ChatSpace } from "@/panel-api/chat/types";
+import type { ChatSpace, ChatTeam } from "@/panel-api/chat/types";
 import styles from "./Chat.module.scss";
 
 const POLL_MS = 30_000;
 
 type Problem = ConversationProblem | null;
 type View = 'list' | 'conversation';
+type Tab = 'teams' | 'chats';
+const TONES = 3;
 
 function problemOf(error: unknown): ConversationProblem {
     if (error instanceof ChatError) {
@@ -67,6 +71,12 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
     const [listProblem, setListProblem] = useState<Problem>(null);
     const [conversationProblem, setConversationProblem] = useState<Problem>(null);
     const [view, setView] = useState<View>('list');
+    const [tab, setTab] = useState<Tab>('teams');
+    const [teams, setTeams] = useState<ChatTeam[]>([]);
+    const [composing, setComposing] = useState(false);
+    const [email, setEmail] = useState('');
+    const [opening, setOpening] = useState(false);
+    const [directError, setDirectError] = useState(false);
     const [tick, setTick] = useState(0);
     const directDone = useRef(false);
     const firstLoad = useRef(true);
@@ -95,6 +105,7 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
         return () => controller.abort();
     }, [tick]);
 
+
     useEffect(() => {
         const timer = setInterval(() => {
             if (document.visibilityState === 'visible') {
@@ -115,12 +126,45 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
                     {name: result.space, displayName: directEmail, type: 'DIRECT_MESSAGE', unread: false},
                     ...current.filter(space => space.name !== result.space),
                 ]);
+                setTab('chats');
                 setSelected(result.space);
                 setView('conversation');
                 setTick(value => value + 1);
             })
             .catch(error => setListProblem(problemOf(error)));
     }, [directEmail]);
+
+    const openByEmail = () => {
+        const address = email.trim();
+        if (!address || opening) {
+            return;
+        }
+        setOpening(true);
+        setDirectError(false);
+        openDirect(address)
+            .then(result => {
+                setExtra(current => [
+                    {name: result.space, displayName: address, type: 'DIRECT_MESSAGE', unread: false},
+                    ...current.filter(space => space.name !== result.space),
+                ]);
+                setTab('chats');
+                setSelected(result.space);
+                setView('conversation');
+                setComposing(false);
+                setEmail('');
+                setListProblem(null);
+                setTick(value => value + 1);
+            })
+            .catch(error => {
+                const kind = problemOf(error);
+                if (kind === 'error') {
+                    setDirectError(true);
+                } else {
+                    setListProblem(kind);
+                }
+            })
+            .finally(() => setOpening(false));
+    };
 
     const loadMore = useCallback(() => {
         if (!next || loadingMore) {
@@ -148,12 +192,88 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
         return [...extra.filter(space => !known.has(space.name)), ...(spaces ?? [])];
     }, [spaces, extra]);
 
+    const channelKey = useMemo(() => all
+        .filter(space => space.type === 'SPACE')
+        .map(space => space.name)
+        .sort()
+        .join('|'), [all]);
+
+    useEffect(() => {
+        if (!channelKey) {
+            return;
+        }
+        const controller = new AbortController();
+        fetchTeams(channelKey.split('|'), controller.signal)
+            .then(result => setTeams(result.teams))
+            .catch(() => undefined);
+        return () => controller.abort();
+    }, [channelKey]);
+
     const visible = useMemo(() => {
         const needle = filter.trim().toLocaleLowerCase();
         return needle ? all.filter(space => space.displayName.toLocaleLowerCase().includes(needle)) : all;
     }, [all, filter]);
 
+    const channelOf = useMemo(() => {
+        const map = new Map<string, TeamChannel & { group: TeamGroup }>();
+        const bySpace = new Map(all.map(space => [space.name, space]));
+        teams.forEach((team, index) => {
+            const group: TeamGroup = {
+                key: team.key,
+                name: team.name,
+                shortName: team.shortName,
+                accessCount: team.accessCount ?? null,
+                driveUrl: team.driveUrl ?? null,
+                bodyId: team.bodyId ?? null,
+                tone: index % TONES,
+                channels: [],
+            };
+            for (const channel of team.channels) {
+                const space = bySpace.get(channel.space);
+                if (space && space.type === 'SPACE' && !map.has(space.name)) {
+                    const entry = {space, label: channelLabel(space.displayName || channel.name), group};
+                    group.channels.push(entry);
+                    map.set(space.name, entry);
+                }
+            }
+        });
+        return map;
+    }, [all, teams]);
+
+    const teamGroups = useMemo(() => {
+        const needle = filter.trim().toLocaleLowerCase();
+        const seen = new Set<TeamGroup>();
+        for (const entry of channelOf.values()) {
+            seen.add(entry.group);
+        }
+        return [...seen].map(group => {
+            const teamMatch = needle !== '' && group.name.toLocaleLowerCase().includes(needle);
+            return {
+                ...group,
+                channels: needle && !teamMatch
+                    ? group.channels.filter(channel => channel.label.toLocaleLowerCase().includes(needle))
+                    : group.channels,
+            };
+        }).filter(group => group.channels.length > 0);
+    }, [channelOf, filter]);
+
+    const otherChannels = useMemo<TeamChannel[]>(() => visible
+        .filter(space => space.type === 'SPACE' && !channelOf.has(space.name))
+        .map(space => ({space, label: channelLabel(space.displayName || t('conversation'))})), [visible, channelOf, t]);
+
+    const chats = useMemo(() => visible.filter(space => space.type !== 'SPACE'), [visible]);
+
+    const unreadTeams = useMemo(() => all.some(space => space.type === 'SPACE' && space.unread && space.name !== selected), [all, selected]);
+    const unreadChats = useMemo(() => all.some(space => space.type !== 'SPACE' && space.unread && space.name !== selected), [all, selected]);
+
+    const select = useCallback((name: string) => {
+        setSelected(name);
+        setView('conversation');
+    }, []);
+
     const current = all.find(space => space.name === selected) ?? null;
+    const currentTeam = current ? channelOf.get(current.name)?.group ?? null : null;
+    const empty = tab === 'teams' ? teamGroups.length === 0 && otherChannels.length === 0 : chats.length === 0;
 
     if (problem === 'grant') {
         return <div className={styles.blocked}>
@@ -168,6 +288,37 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
 
     return <div className={styles.root} data-view={view}>
         <section className={styles.listCol} aria-label={t('listLabel')}>
+            <div className={styles.listHead}>
+                <h1>{t('title')}</h1>
+                <button type="button" className={styles.newChat} aria-expanded={composing}
+                        onClick={() => setComposing(value => !value)}>
+                    <PlusIcon aria-hidden/>
+                    {t('newChat')}
+                </button>
+            </div>
+            {composing && <form className={styles.newChatForm} onSubmit={event => {
+                event.preventDefault();
+                openByEmail();
+            }}>
+                <input type="email" value={email} autoFocus maxLength={320} onChange={event => setEmail(event.target.value)}
+                       placeholder={t('newChatEmail')} aria-label={t('newChatEmail')}/>
+                <button type="submit" className={styles.smallPrimary} disabled={opening || !email.trim()}>
+                    {t('newChatOpen')}
+                </button>
+            </form>}
+            {directError && <p className={styles.banner} role="alert">{t('errors.direct')}</p>}
+            <div className={styles.tabs} role="group" aria-label={t('tabs.label')}>
+                <button type="button" data-active={tab === 'teams'} aria-pressed={tab === 'teams'}
+                        onClick={() => setTab('teams')}>
+                    {t('tabs.teams')}
+                    {unreadTeams && <span className={styles.tabDot} aria-hidden/>}
+                </button>
+                <button type="button" data-active={tab === 'chats'} aria-pressed={tab === 'chats'}
+                        onClick={() => setTab('chats')}>
+                    {t('tabs.chats')}
+                    {unreadChats && <span className={styles.tabDot} aria-hidden/>}
+                </button>
+            </div>
             <form className={styles.search} role="search" onSubmit={event => event.preventDefault()}>
                 <MagnifyingGlassIcon aria-hidden/>
                 <input value={filter} onChange={event => setFilter(event.target.value)}
@@ -183,19 +334,22 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
             {problem === 'error' && <p className={styles.banner} role="alert">{t('errors.generic')}</p>}
             {spaces === null
                 ? <p className={styles.state} role="status">{t('loading')}</p>
-                : visible.length === 0
+                : empty
                     ? <p className={styles.state}>{filter ? t('emptySearch') : t('emptyList')}</p>
-                    : <SpaceList spaces={visible} selected={selected} hasMore={next !== null && !filter}
-                                 loadingMore={loadingMore} onLoadMore={loadMore}
-                                 onSelect={name => {
-                                     setSelected(name);
-                                     setView('conversation');
-                                 }}/>}
+                    : tab === 'teams'
+                        ? <TeamList groups={teamGroups} others={otherChannels} selected={selected} onSelect={select}/>
+                        : <SpaceList spaces={chats} selected={selected} onSelect={select}/>}
+            {next !== null && !filter && <button type="button" className={styles.more} disabled={loadingMore}
+                                                 onClick={loadMore}>
+                {loadingMore ? t('loadingMore') : t('moreSpaces')}
+            </button>}
         </section>
         <section className={styles.readCol} aria-label={t('conversationLabel')}>
             {current
-                ? <Conversation key={current.name} space={current} onRead={markLocalRead}
-                                onProblem={setConversationProblem} onBack={() => setView('list')}/>
+                ? <Conversation key={current.name} space={current} team={currentTeam}
+                                channelName={channelOf.get(current.name)?.label ?? channelLabel(current.displayName)}
+                                onRead={markLocalRead} onProblem={setConversationProblem}
+                                onBack={() => setView('list')}/>
                 : <div className={styles.placeholder}>
                     <EmptyState icon={<ChatCircleDotsIcon aria-hidden weight="duotone"/>} title={t('noSelection')}/>
                 </div>}
