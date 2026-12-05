@@ -19,14 +19,17 @@ package org.mlodzirazem.panel.services.panelapi.community.impl;
 
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.community.ChatAttachment;
 import org.mlodzirazem.panel.services.panelapi.community.ChatCard;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMessage;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMessagesPage;
 import org.mlodzirazem.panel.services.panelapi.community.ChatMode;
+import org.mlodzirazem.panel.services.panelapi.community.ChatReaction;
 import org.mlodzirazem.panel.services.panelapi.community.ChatReply;
 import org.mlodzirazem.panel.services.panelapi.community.ChatSpaceClient;
 import org.mlodzirazem.panel.services.panelapi.community.ChatSpaceInfo;
 import org.mlodzirazem.panel.services.panelapi.community.ChatThread;
+import org.mlodzirazem.panel.services.panelapi.community.ChatWindow;
 import org.mlodzirazem.panel.services.panelapi.community.CommunityBackendException;
 import org.mlodzirazem.panel.services.panelapi.community.CommunityProperties;
 import org.springframework.http.MediaType;
@@ -43,9 +46,11 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -97,10 +102,20 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
         return listThreadsWith(() -> bearer, spaceName, limit);
     }
 
+    @Override
+    public ChatWindow windowAs(String bearer, String spaceName, int limit) {
+        return windowWith(() -> bearer, spaceName, limit);
+    }
+
     private List<ChatThread> listThreadsWith(Supplier<String> bearer, String spaceName, int limit) {
-        String since = clock.instant().minus(Duration.ofDays(WINDOW_DAYS)).toString();
+        return windowWith(bearer, spaceName, limit).threads();
+    }
+
+    private ChatWindow windowWith(Supplier<String> bearer, String spaceName, int limit) {
+        Instant start = clock.instant().minus(Duration.ofDays(WINDOW_DAYS));
+        String since = start.toString();
         List<JsonNode> messages = new ArrayList<>();
-        String pageToken = null;
+        String pageToken = "";
 
         for (int page = 0; page < MAX_PAGES; page++) {
             String token = pageToken;
@@ -111,7 +126,7 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
                         .queryParam("orderBy", "createTime desc")
                         .queryParam("filter", "createTime > \"" + since + "\"");
 
-                    if (token != null) {
+                    if (!token.isEmpty()) {
                         uri.queryParam("pageToken", token);
                     }
 
@@ -128,10 +143,25 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
             }
         }
 
-        return group(messages).stream()
+        Set<String> names = new HashSet<>();
+        Instant oldest = null;
+
+        for (JsonNode message : messages) {
+            names.add(message.path("name").asString(""));
+            Instant created = time(message.path("createTime").asString(""));
+
+            if (oldest == null || created.isBefore(oldest)) {
+                oldest = created;
+            }
+        }
+
+        Instant covered = pageToken.isEmpty() ? start : oldest;
+        List<ChatThread> threads = group(messages).stream()
             .sorted(Comparator.comparing(ChatThread::lastActivityAt).reversed())
             .limit(limit)
             .toList();
+
+        return new ChatWindow(threads, names, covered);
     }
 
     @Override
@@ -185,7 +215,7 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
     }
 
     @Override
-    public void reactAs(String bearer, String messageName, String emoji) {
+    public void reactAs(String bearer, @Nullable String user, String messageName, String emoji) {
         try {
             call(() -> rest.post()
                 .uri("https://chat.googleapis.com/v1/" + messageName + "/reactions")
@@ -196,6 +226,31 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
         } catch (CommunityBackendException e) {
             if (!e.code().equals("CHAT_HTTP_409")) {
                 throw e;
+            }
+
+            if (user != null) {
+                removeOwnReaction(bearer, user, messageName, emoji);
+            }
+        }
+    }
+
+    private void removeOwnReaction(String bearer, String user, String messageName, String emoji) {
+        JsonNode found = call(() -> rest.get()
+            .uri("https://chat.googleapis.com/v1/" + messageName + "/reactions?pageSize={size}&filter={filter}", 50,
+                "emoji.unicode = \"" + emoji + "\" AND user.name = \"" + user + "\"")
+            .header("Authorization", "Bearer " + bearer)
+            .retrieve().body(String.class));
+
+        for (JsonNode reaction : found.path("reactions")) {
+            String name = reaction.path("name").asString("");
+
+            if (name.startsWith(messageName + "/reactions/") && user.equals(reaction.path("user").path("name").asString(""))) {
+                call(() -> rest.delete()
+                    .uri("https://chat.googleapis.com/v1/" + name)
+                    .header("Authorization", "Bearer " + bearer)
+                    .retrieve().body(String.class));
+
+                return;
             }
         }
     }
@@ -306,7 +361,36 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
     static ChatMessage toMessage(JsonNode m) {
         return new ChatMessage(m.path("name").asString(""), m.path("thread").path("name").asString(""),
             m.path("threadReply").asBoolean(false), m.path("text").asString(""), sender(m),
-            time(m.path("createTime").asString("")), reactions(m));
+            time(m.path("createTime").asString("")), reactions(m), attachments(m), reactionList(m));
+    }
+
+    private static List<ChatAttachment> attachments(JsonNode message) {
+        List<ChatAttachment> out = new ArrayList<>();
+
+        for (JsonNode item : message.path("attachment")) {
+            String name = item.path("name").asString("");
+
+            if (!name.isEmpty() && "UPLOADED_CONTENT".equals(item.path("source").asString("UPLOADED_CONTENT"))) {
+                out.add(new ChatAttachment(name, item.path("contentName").asString(""),
+                    item.path("contentType").asString("application/octet-stream")));
+            }
+        }
+
+        return out;
+    }
+
+    private static List<ChatReaction> reactionList(JsonNode message) {
+        List<ChatReaction> out = new ArrayList<>();
+
+        for (JsonNode summary : message.path("emojiReactionSummaries")) {
+            String emoji = summary.path("emoji").path("unicode").asString("");
+
+            if (!emoji.isEmpty()) {
+                out.add(new ChatReaction(emoji, summary.path("reactionCount").asInt(0)));
+            }
+        }
+
+        return out;
     }
 
     static List<ChatThread> group(List<JsonNode> nodes) {
@@ -331,11 +415,12 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
             }
 
             List<ChatReply> replies = sorted.stream().filter(m -> m != start)
-                .map(m -> new ChatReply(m.name(), m.text(), m.senderName(), m.createdAt(), m.reactionCount()))
+                .map(m -> new ChatReply(m.name(), m.text(), m.senderName(), m.createdAt(), m.reactionCount(),
+                    m.attachments(), m.reactions()))
                 .toList();
 
             result.add(new ChatThread(entry.getKey(), start.name(), start.text(), start.senderName(), start.createdAt(),
-                start.reactionCount(), replies));
+                start.reactionCount(), replies, start.attachments(), start.reactions()));
         }
 
         return result;
@@ -365,6 +450,21 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
         }
     }
 
+    private static String reason(RestClientResponseException e) {
+        try {
+            JsonNode error = JSON.readTree(e.getResponseBodyAsString()).path("error");
+            StringBuilder out = new StringBuilder(error.path("status").asString(""));
+
+            for (JsonNode item : error.path("details")) {
+                out.append(' ').append(item.path("reason").asString(""));
+            }
+
+            return out.toString().strip();
+        } catch (RuntimeException ex) {
+            return "";
+        }
+    }
+
     private String scope() {
         return tokens.delegated() ? SCOPE_USER : SCOPE_APP;
     }
@@ -376,6 +476,10 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
             return JSON.readTree(body == null ? "{}" : body);
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
+
+            if (status != 404 && status != 409) {
+                log.warn("Kawiarnia Chat call failed: HTTP {} {}", status, reason(e));
+            }
 
             throw new CommunityBackendException("CHAT_HTTP_" + status, status == 403 || status == 404 || status == 410);
         } catch (CommunityBackendException e) {

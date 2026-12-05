@@ -36,6 +36,10 @@ public interface ChatSpaceClient {
         return listThreads(spaceName, limit);
     }
 
+    default ChatWindow windowAs(String bearer, String spaceName, int limit) {
+        return new ChatWindow(listThreadsAs(bearer, spaceName, limit), java.util.Set.of(), null);
+    }
+
     default ChatThread createThreadAs(String bearer, String spaceName, String text) {
         return createThread(spaceName, text);
     }
@@ -44,7 +48,7 @@ public interface ChatSpaceClient {
         throw new CommunityBackendException("CHAT_REPLY_UNSUPPORTED");
     }
 
-    default void reactAs(String bearer, String messageName, String emoji) {
+    default void reactAs(String bearer, @Nullable String user, String messageName, String emoji) {
         throw new CommunityBackendException("CHAT_REACTION_UNSUPPORTED");
     }
 

@@ -129,7 +129,7 @@ class DefaultChatClientServiceTest {
 
         CHAT.verify(getRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages"))
             .withQueryParam("orderBy", equalTo("createTime DESC"))
-            .withQueryParam("filter", equalTo("thread.name = \"spaces/AAA/threads/t1\"")));
+            .withQueryParam("filter", equalTo("thread.name = spaces/AAA/threads/t1")));
         MessageView first = page.messages().get(0);
         assertThat(first.mine()).isTrue();
         assertThat(first.threadReply()).isTrue();
@@ -193,6 +193,40 @@ class DefaultChatClientServiceTest {
             .withQueryParam("filter", equalTo("emoji.unicode = \"👍\"")));
         CHAT.verify(deleteRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r2")));
         CHAT.verify(0, deleteRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r1")));
+    }
+
+    @Test
+    void reactingTwiceRemovesTheOwnReactionFoundByGoogleId() {
+        Mockito.when(tokens.access(eq(9L), anySet()))
+            .thenReturn(Optional.of(new GoogleAccess("tok", "me@mlodzirazem.org", "42")));
+        CHAT.stubFor(post(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions"))
+            .willReturn(aResponse().withStatus(409).withHeader("Content-Type", "application/json")
+                .withBody("{\"error\":{\"status\":\"ALREADY_EXISTS\"}}")));
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions")), """
+            {"reactions":[{"name":"spaces/AAA/messages/m1.m1/reactions/r9","user":{"name":"users/42"}}]}
+            """);
+        json(delete(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r9")), "{}");
+
+        service.addReaction(9, "spaces~AAA~messages~m1.m1", "👍");
+
+        CHAT.verify(getRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions"))
+            .withQueryParam("filter", equalTo("emoji.unicode = \"👍\" AND user.name = \"users/42\"")));
+        CHAT.verify(deleteRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r9")));
+    }
+
+    @Test
+    void aFailingReadStateDoesNotHideTheSpaceList() {
+        json(get(urlPathEqualTo("/v1/spaces")), """
+            {"spaces":[{"name":"spaces/CCC","displayName":"Zarząd","spaceType":"SPACE","lastActiveTime":"2026-12-05T10:00:00Z"}]}
+            """);
+        CHAT.stubFor(get(urlPathEqualTo("/v1/users/me/spaces/CCC/spaceReadState"))
+            .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
+                .withBody("{\"error\":{\"status\":\"FAILED_PRECONDITION\"}}")));
+
+        SpacePage page = service.spaces(7, null);
+
+        assertThat(page.spaces()).extracting(s -> s.name()).containsExactly("spaces/CCC");
+        assertThat(page.spaces().getFirst().unread()).isFalse();
     }
 
     @Test

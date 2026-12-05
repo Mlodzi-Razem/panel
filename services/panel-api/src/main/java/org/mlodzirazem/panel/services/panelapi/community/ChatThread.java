@@ -30,10 +30,19 @@ public record ChatThread(
     @Nullable String senderName,
     Instant createdAt,
     int startReactions,
-    List<ChatReply> replies
+    List<ChatReply> replies,
+    List<ChatAttachment> attachments,
+    List<ChatReaction> reactions
 ) {
     public ChatThread {
         replies = List.copyOf(replies);
+        attachments = List.copyOf(attachments);
+        reactions = List.copyOf(reactions);
+    }
+
+    public ChatThread(String id, String startMessageId, String text, @Nullable String senderName, Instant createdAt,
+                      int startReactions, List<ChatReply> replies) {
+        this(id, startMessageId, text, senderName, createdAt, startReactions, replies, List.of(), List.of());
     }
 
     public int replyCount() {

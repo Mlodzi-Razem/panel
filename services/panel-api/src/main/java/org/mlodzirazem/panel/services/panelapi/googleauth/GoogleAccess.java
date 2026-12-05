@@ -17,7 +17,11 @@
 
 package org.mlodzirazem.panel.services.panelapi.googleauth;
 
-public record GoogleAccess(String accessToken, String email) {
+public record GoogleAccess(String accessToken, String email, String subject) {
+    public GoogleAccess(String accessToken, String email) {
+        this(accessToken, email, "");
+    }
+
     @Override
     public String toString() {
         return "GoogleAccess[redacted]";

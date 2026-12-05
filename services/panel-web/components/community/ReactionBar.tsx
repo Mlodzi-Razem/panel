@@ -18,22 +18,51 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import { SmileyIcon } from "@phosphor-icons/react/ssr";
 import { reactAction } from "@/app/actions/community";
+import type { CommunityReaction } from "@/panel-api/community/community";
 import styles from "./Kawiarnia.module.scss";
 
 const EMOJI = ["👍", "❤️", "😂", "🎉", "👀", "🙏"] as const;
 
-export default function ReactionBar({messageId}: { messageId: string }) {
+export default function ReactionBar({messageId, reactions, enabled}: {
+    messageId: string;
+    reactions: CommunityReaction[];
+    enabled: boolean;
+}) {
     const t = useTranslations('kawiarnia');
     const [pending, start] = React.useTransition();
     const [failed, setFailed] = React.useState(false);
+    const [picker, setPicker] = React.useState(false);
+
+    const react = (emoji: string) => start(async () => {
+        setPicker(false);
+        const result = await reactAction(messageId, emoji);
+        setFailed(!result.ok);
+    });
+
+    if (!enabled && reactions.length === 0) {
+        return null;
+    }
 
     return <div className={styles.reactionBar} role="group" aria-label={t('react')}>
-        {EMOJI.map(emoji => <button key={emoji} type="button" disabled={pending} aria-label={`${t('react')} ${emoji}`}
-                                    onClick={() => start(async () => {
-                                        const result = await reactAction(messageId, emoji);
-                                        setFailed(!result.ok);
-                                    })}>
+        {reactions.map(reaction => {
+            const clickable = enabled && (EMOJI as readonly string[]).includes(reaction.emoji);
+            return clickable
+                ? <button key={reaction.emoji} type="button" disabled={pending}
+                          aria-label={`${t('react')} ${reaction.emoji}`} onClick={() => react(reaction.emoji)}>
+                    <span aria-hidden>{reaction.emoji}</span> {reaction.count}
+                </button>
+                : <span key={reaction.emoji} className={styles.reactionChip}>
+                    <span aria-hidden>{reaction.emoji}</span> {reaction.count}
+                </span>;
+        })}
+        {enabled && <button type="button" disabled={pending} aria-label={t('addReaction')} aria-expanded={picker}
+                            onClick={() => setPicker(value => !value)}>
+            <SmileyIcon aria-hidden/>
+        </button>}
+        {picker && EMOJI.map(emoji => <button key={emoji} type="button" disabled={pending}
+                                              aria-label={`${t('react')} ${emoji}`} onClick={() => react(emoji)}>
             {emoji}
         </button>)}
         {failed && <span role="alert">{t('reactFailed')}</span>}
