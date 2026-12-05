@@ -134,7 +134,7 @@ class ChatApiTest extends ApiTestSupport {
     void invalidIdentifiersAreRejectedBeforeCallingGoogle() {
         connect();
 
-        assertThat(get(member, "/chat/spaces/spaces~A%20B/messages").status()).isEqualTo(400);
+        assertThat(get(member, "/chat/spaces/spaces~A!B/messages").status()).isEqualTo(400);
         assertThat(delete(member, "/chat/messages/spaces~AAA~threads~x").status()).isEqualTo(400);
         assertThat(CHAT.getAllServeEvents()).isEmpty();
     }

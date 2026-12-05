@@ -325,6 +325,7 @@ class ElectionParityTest extends ElectionTestBase {
         TMember beta = newMember("Beta", "Drugi", "mazowieckie");
         TMember gamma = newMember("Gamma", "Trzecia", "mazowieckie");
         TBodyMembership zkMandate = grant(alpha, body("national-board"), "MEMBER");
+        grant(newMember("Delta", "Zarzad", "mazowieckie"), body("national-board"), "MEMBER");
         long question = elections.questions(election.id()).getFirst().id();
 
         Candidacy a = elections.submitCandidacy(election.id(), candidacy(question, alpha, ParityGroup.NON_FEMALE),
