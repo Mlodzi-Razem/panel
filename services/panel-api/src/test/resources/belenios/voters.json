@@ -1,0 +1,11 @@
+[
+  {
+    "address": "anna.nowak@example.org",
+    "login": "anna.nowak",
+    "weight": 1
+  },
+  "jan.kowal@example.org,jan.kowal,2",
+  {
+    "login": "ewa.lis"
+  }
+]

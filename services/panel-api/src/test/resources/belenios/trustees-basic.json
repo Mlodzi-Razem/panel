@@ -1,0 +1,35 @@
+[
+  [
+    "Single",
+    {
+      "pok": {
+        "challenge": "11",
+        "response": "22"
+      },
+      "public_key": "pk1",
+      "name": "kkw-1"
+    }
+  ],
+  [
+    "Single",
+    {
+      "pok": {
+        "challenge": "11",
+        "response": "22"
+      },
+      "public_key": "pk2",
+      "name": "kkw-2"
+    }
+  ],
+  [
+    "Single",
+    {
+      "pok": {
+        "challenge": "11",
+        "response": "22"
+      },
+      "public_key": "pk3",
+      "name": "kkw-3"
+    }
+  ]
+]

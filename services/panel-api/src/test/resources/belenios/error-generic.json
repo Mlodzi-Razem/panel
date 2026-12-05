@@ -1,0 +1,8 @@
+{
+  "code": 400,
+  "status": "Bad Request",
+  "error": [
+    "GenericError",
+    "anna.nowak@example.org exists"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "trustees": [
+    {
+      "address": "t1@example.org",
+      "token": "pd-secret-1",
+      "done": true
+    },
+    {
+      "address": "t2@example.org",
+      "token": "pd-secret-2",
+      "done": false
+    }
+  ],
+  "threshold": 2
+}

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "owners": [
+    7
+  ],
+  "questions": {
+    "description": "",
+    "name": "Wybory testowe",
+    "questions": [
+      {
+        "answers": [
+          "A",
+          "B",
+          "C"
+        ],
+        "blank": true,
+        "min": 1,
+        "max": 2,
+        "question": "Kogo wybierasz?"
+      }
+    ],
+    "administrator": "KKW",
+    "credential_authority": "Przewodniczacy KKW"
+  },
+  "languages": [
+    "pl"
+  ],
+  "booth": 2,
+  "authentication": [
+    "Configured",
+    "oidc"
+  ],
+  "group": "Ed25519"
+}

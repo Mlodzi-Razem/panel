@@ -1,0 +1,25 @@
+[
+  "Threshold",
+  {
+    "threshold": 2,
+    "trustees": [
+      {
+        "address": "t1@example.org",
+        "name": "kkw-1",
+        "token": "secret-token-1",
+        "state": 1
+      },
+      {
+        "address": "t2@example.org",
+        "name": "kkw-2",
+        "token": "secret-token-2"
+      },
+      {
+        "address": "t3@example.org",
+        "name": "kkw-3",
+        "token": "secret-token-3",
+        "state": 0
+      }
+    ]
+  }
+]
