@@ -29,6 +29,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 import java.util.List;
 import java.util.Set;
@@ -53,6 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
     }
 )
 @PostgresTest
+@RecordApplicationEvents
 class GoogleUserTokensTest extends DomainTestSupport {
     static final WireMockServer GOOGLE = new WireMockServer(options().dynamicPort());
 
@@ -73,6 +76,9 @@ class GoogleUserTokensTest extends DomainTestSupport {
 
     @Autowired
     GoogleGrants grants;
+
+    @Autowired
+    ApplicationEvents events;
 
     @BeforeEach
     void reset() {
@@ -105,6 +111,7 @@ class GoogleUserTokensTest extends DomainTestSupport {
             String.class)).doesNotContain("refresh-secret");
         assertThat(jdbc.queryForObject("SELECT length(token_nonce) FROM google_oauth_grants", Integer.class)).isEqualTo(12);
         assertThat(auditCount("google-auth :: grant-connected")).isEqualTo(1);
+        assertThat(events.stream(GoogleGrantConnected.class)).containsExactly(new GoogleGrantConnected(member.getId()));
         GOOGLE.verify(postRequestedFor(urlPathEqualTo("/token"))
             .withRequestBody(containing("grant_type=refresh_token"))
             .withRequestBody(containing("client_secret=test-client-secret")));

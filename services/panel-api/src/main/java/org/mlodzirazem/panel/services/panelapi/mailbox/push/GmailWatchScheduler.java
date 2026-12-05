@@ -20,6 +20,7 @@ package org.mlodzirazem.panel.services.panelapi.mailbox.push;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleGrantConnected;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleScopes;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -27,6 +28,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -48,6 +50,11 @@ public class GmailWatchScheduler {
     @EventListener(ApplicationReadyEvent.class)
     public void atStartup() {
         renewAll();
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onGrantConnected(GoogleGrantConnected event) {
+        renew(event.memberId());
     }
 
     @Scheduled(cron = "0 17 3 * * *", zone = "Europe/Warsaw")

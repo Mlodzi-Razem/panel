@@ -23,15 +23,17 @@ public final class GoogleScopes {
     public static final String GMAIL_MODIFY = "https://www.googleapis.com/auth/gmail.modify";
     public static final String CHAT_SPACES_READONLY = "https://www.googleapis.com/auth/chat.spaces.readonly";
     public static final String CHAT_MESSAGES = "https://www.googleapis.com/auth/chat.messages";
-    public static final String CHAT_MEMBERSHIPS_READONLY = "https://www.googleapis.com/auth/chat.memberships.readonly";
-    public static final String CHAT_READSTATE_READONLY = "https://www.googleapis.com/auth/chat.users.readstate.readonly";
+    public static final String CHAT_SPACES_CREATE = "https://www.googleapis.com/auth/chat.spaces.create";
+    public static final String CHAT_MEMBERSHIPS = "https://www.googleapis.com/auth/chat.memberships";
+    public static final String CHAT_READSTATE = "https://www.googleapis.com/auth/chat.users.readstate";
 
     public static final Set<String> PANEL = Set.of(
         GMAIL_MODIFY,
         CHAT_SPACES_READONLY,
+        CHAT_SPACES_CREATE,
         CHAT_MESSAGES,
-        CHAT_MEMBERSHIPS_READONLY,
-        CHAT_READSTATE_READONLY
+        CHAT_MEMBERSHIPS,
+        CHAT_READSTATE
     );
 
     private GoogleScopes() {

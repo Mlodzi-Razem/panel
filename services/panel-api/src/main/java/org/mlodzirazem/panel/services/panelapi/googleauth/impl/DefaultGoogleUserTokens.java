@@ -21,10 +21,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
 import org.mlodzirazem.panel.services.panelapi.audit.AuditPayload;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleGrantConnected;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleGrantView;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleGrants;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GrantStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
@@ -61,11 +63,13 @@ class DefaultGoogleUserTokens implements GoogleUserTokens, GoogleGrants {
     private final AuditLog auditLog;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final Map<Long, Cached> cache = new ConcurrentHashMap<>();
     private final Map<Long, Object> locks = new ConcurrentHashMap<>();
 
     DefaultGoogleUserTokens(boolean enabled, GrantStore store, TokenCipher cipher, GoogleTokenEndpoint endpoint,
-                            AuditLog auditLog, TransactionTemplate transaction, Clock clock) {
+                            AuditLog auditLog, TransactionTemplate transaction, Clock clock,
+                            ApplicationEventPublisher events) {
         this.enabled = enabled;
         this.store = store;
         this.cipher = cipher;
@@ -73,6 +77,7 @@ class DefaultGoogleUserTokens implements GoogleUserTokens, GoogleGrants {
         this.auditLog = auditLog;
         this.transaction = transaction;
         this.clock = clock;
+        this.events = events;
     }
 
     @Override
@@ -218,6 +223,7 @@ class DefaultGoogleUserTokens implements GoogleUserTokens, GoogleGrants {
             transaction.executeWithoutResult(tx -> {
                 store.upsert(memberId, subject, email, granted, sealed, now);
                 auditLog.record(CONNECTED_EVENT, AuditPayload.of("memberId", memberId).withFields(granted));
+                events.publishEvent(new GoogleGrantConnected(memberId));
             });
 
             cache.put(memberId, new Cached(check.accessToken(),

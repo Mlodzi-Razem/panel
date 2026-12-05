@@ -20,6 +20,7 @@ package org.mlodzirazem.panel.services.panelapi.googleauth.impl;
 import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,6 +38,7 @@ class GoogleAuthConfiguration {
         AuditLog auditLog,
         PlatformTransactionManager transactionManager,
         Clock clock,
+        ApplicationEventPublisher events,
         @Value("${panel.identity.google.client-id:}") String clientId
     ) {
         if (properties.enabled() && clientId.isBlank()) {
@@ -48,6 +50,6 @@ class GoogleAuthConfiguration {
 
         return new DefaultGoogleUserTokens(properties.enabled(), store, cipher,
             new GoogleTokenEndpoint(properties, clientId.strip()), auditLog,
-            new TransactionTemplate(transactionManager), clock);
+            new TransactionTemplate(transactionManager), clock, events);
     }
 }

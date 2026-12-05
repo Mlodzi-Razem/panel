@@ -21,9 +21,10 @@ import env from "@/config/env";
 export const GOOGLE_PANEL_SCOPES = [
     'https://www.googleapis.com/auth/gmail.modify',
     'https://www.googleapis.com/auth/chat.spaces.readonly',
+    'https://www.googleapis.com/auth/chat.spaces.create',
     'https://www.googleapis.com/auth/chat.messages',
-    'https://www.googleapis.com/auth/chat.memberships.readonly',
-    'https://www.googleapis.com/auth/chat.users.readstate.readonly',
+    'https://www.googleapis.com/auth/chat.memberships',
+    'https://www.googleapis.com/auth/chat.users.readstate',
 ] as const;
 
 export const GOOGLE_SIGN_IN_SCOPE = ['openid', 'email', 'profile', ...GOOGLE_PANEL_SCOPES].join(' ');
