@@ -43,7 +43,7 @@ panel:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
     imagePullSecret: ghcr-pull
-    host: wybory.dev.panel.mlodzirazem.org
+    host: dev.wybory.mlodzirazem.org
     storageClassName: microk8s-hostpath
     sizeGigabytes: 5
     admin:
