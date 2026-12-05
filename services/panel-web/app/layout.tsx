@@ -20,16 +20,26 @@ import "./globals.scss";
 import React from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
+import ServiceWorkerRegister from "@/components/pwa/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
     title: "Młodzi Razem | Panel",
     description: "",
+    appleWebApp: {
+        capable: true,
+        title: "Panel MR",
+        statusBarStyle: "default",
+    },
+    icons: {
+        apple: "/icons/apple-touch-icon.png",
+    },
 };
 
 export const viewport: Viewport = {
     width: "device-width",
     initialScale: 1,
-    viewportFit: 'cover'
+    viewportFit: 'cover',
+    themeColor: "#720546",
 }
 
 export default async function RootLayout({
@@ -45,6 +55,7 @@ export default async function RootLayout({
                 <NextIntlClientProvider>
                     {children}
                 </NextIntlClientProvider>
+                <ServiceWorkerRegister />
             </body>
         </html>
     );
