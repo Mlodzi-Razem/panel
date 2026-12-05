@@ -17,11 +17,11 @@
 
 import React from "react";
 import { getTranslations } from "next-intl/server";
-import { BindingRow, ConnectForm } from "@/components/community/BindingsAdmin";
+import { BindingRow, ConnectForm, NationalChannels } from "@/components/community/BindingsAdmin";
 import styles from "@/components/community/Kawiarnia.module.scss";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { Card, Notice, Page } from "@/components/page/Page";
-import { listBindings } from "@/panel-api/community/community";
+import { listBindings, listNationalChannels } from "@/panel-api/community/community";
 import { requireMe } from "@/panel-api/members/requireMe";
 
 export default async function KawiarniaSettingsPage() {
@@ -37,12 +37,15 @@ export default async function KawiarniaSettingsPage() {
         </Page>;
     }
 
-    const result = await listBindings();
+    const [result, channels] = await Promise.all([listBindings(), listNationalChannels()]);
     const all = result.ok ? result.data : [];
     const live = all.filter(binding => binding.state !== 'ARCHIVED');
     const archived = all.filter(binding => binding.state === 'ARCHIVED');
 
     return <Page title={t('title')} backHref="/kawiarnia" backLabel={t('back')}>
+        <Card title={t('channelsTitle')}>
+            {channels.ok ? <NationalChannels channels={channels.data}/> : <ApiErrorNotice error={channels.error}/>}
+        </Card>
         <Card title={t('connectTitle')}>
             <ConnectForm/>
         </Card>

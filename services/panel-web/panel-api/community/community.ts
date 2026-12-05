@@ -152,6 +152,15 @@ export type ConnectInput = {
 export const connectBinding = (input: ConnectInput) =>
     apiCall({method: 'POST', path: '/community/bindings', body: input}, bindingSchema);
 
+export const listNationalChannels = () =>
+    apiCall({method: 'GET', path: '/community/channels'}, z.array(bindingSchema));
+
+export const connectNationalChannel = (spaceName: string) =>
+    apiCall({method: 'POST', path: '/community/channels', body: {spaceName}}, bindingSchema);
+
+export const archiveNationalChannel = (id: number) =>
+    apiCall({method: 'DELETE', path: `/community/channels/${id}`}, z.unknown());
+
 export const reconnectBinding = (id: number, spaceName: string) =>
     apiCall({method: 'POST', path: `/community/bindings/${id}/reconnect`, body: {spaceName}}, bindingSchema);
 
