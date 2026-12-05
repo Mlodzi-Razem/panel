@@ -107,8 +107,9 @@ class GoogleUserTokensTest extends DomainTestSupport {
 
         assertThat(tokens.status(member.getId())).isEqualTo(GrantStatus.CONNECTED);
         assertThat(grants.view(member.getId()).scopes()).containsExactly(GMAIL);
-        assertThat(jdbc.queryForObject("SELECT convert_from(refresh_token_enc, 'LATIN1') FROM google_oauth_grants",
-            String.class)).doesNotContain("refresh-secret");
+        assertThat(jdbc.queryForObject(
+            "SELECT position(convert_to('refresh-secret', 'UTF8') IN refresh_token_enc) FROM google_oauth_grants",
+            Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT length(token_nonce) FROM google_oauth_grants", Integer.class)).isEqualTo(12);
         assertThat(auditCount("google-auth :: grant-connected")).isEqualTo(1);
         assertThat(events.stream(GoogleGrantConnected.class)).containsExactly(new GoogleGrantConnected(member.getId()));
