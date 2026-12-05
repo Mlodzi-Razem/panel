@@ -1,0 +1,58 @@
+[
+  [
+    "Pedersen",
+    {
+      "threshold": 2,
+      "certs": [
+        {
+          "message": "{\"verification\":\"v0\",\"encryption\":\"e0\"}",
+          "signature": {
+            "challenge": "11",
+            "response": "22"
+          }
+        },
+        {
+          "message": "{\"verification\":\"v1\",\"encryption\":\"e1\"}",
+          "signature": {
+            "challenge": "11",
+            "response": "22"
+          }
+        }
+      ],
+      "coefexps": [
+        {
+          "message": "c",
+          "signature": {
+            "challenge": "11",
+            "response": "22"
+          }
+        },
+        {
+          "message": "c",
+          "signature": {
+            "challenge": "11",
+            "response": "22"
+          }
+        }
+      ],
+      "verification_keys": [
+        {
+          "pok": {
+            "challenge": "11",
+            "response": "22"
+          },
+          "public_key": "pk0",
+          "name": "kkw-1"
+        },
+        {
+          "pok": {
+            "challenge": "11",
+            "response": "22"
+          },
+          "public_key": "pk1",
+          "name": "kkw-2"
+        }
+      ]
+    }
+  ]
+]

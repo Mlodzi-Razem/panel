@@ -1,0 +1,15 @@
+{
+  "code": 400,
+  "status": "Bad Request",
+  "error": [
+    "ValidationError",
+    [
+      "MissingBilling",
+      {
+        "url": "u",
+        "id": "i",
+        "callback": "c"
+      }
+    ]
+  ]
+}
