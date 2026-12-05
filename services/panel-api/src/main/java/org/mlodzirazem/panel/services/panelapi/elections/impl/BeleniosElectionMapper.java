@@ -56,7 +56,7 @@ final class BeleniosElectionMapper {
 
     static ObjectNode withContent(JsonNode current, String title, List<String> answers, boolean blank, int seats,
                                   String authority) {
-        ObjectNode draft = current.deepCopy();
+        ObjectNode draft = current instanceof ObjectNode object ? object.deepCopy() : JSON.createObjectNode();
         draft.set("questions", template(title, answers, blank, seats, authority));
         draft.putArray("languages").add(LANGUAGE);
         draft.set("authentication", authentication());
