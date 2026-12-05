@@ -71,10 +71,11 @@ public class AccessPreviewService {
 
     @Transactional(readOnly = true)
     public List<AccessPreview.ChatSpace> chatSpaces(long bodyId) {
-        return jdbc.sql("SELECT COALESCE(display_name_cached, 'Chat') AS name, provider "
-                + "FROM chat_channel_bindings WHERE owner_kind = 'BODY' AND owner_ref = :ref AND state = 'ACTIVE' ORDER BY id")
+        return jdbc.sql("SELECT id, COALESCE(display_name_cached, 'Chat') AS name, provider, space_name, purpose "
+                + "FROM chat_channel_bindings WHERE owner_kind IN ('BODY', 'DISTRICT') AND owner_ref = :ref AND state = 'ACTIVE' ORDER BY id")
             .param("ref", Long.toString(bodyId))
-            .query((rs, i) -> new AccessPreview.ChatSpace(rs.getString("name"), rs.getString("provider")))
+            .query((rs, i) -> new AccessPreview.ChatSpace(rs.getLong("id"), rs.getString("name"), rs.getString("provider"),
+                rs.getString("space_name"), "CHANNEL".equals(rs.getString("purpose"))))
             .list();
     }
 }

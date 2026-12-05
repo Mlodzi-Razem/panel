@@ -19,7 +19,12 @@
 
 import React, { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { addLinkedResourceAction, removeLinkedResourceAction } from "@/app/actions/bodyComposition";
+import {
+    addChatChannelAction,
+    addLinkedResourceAction,
+    removeChatChannelAction,
+    removeLinkedResourceAction,
+} from "@/app/actions/bodyComposition";
 import styles from "@/components/bodies/Bodies.module.scss";
 import Button from "@/components/button/Button";
 import ActionForm, { ErrorStatus } from "@/components/form/ActionForm";
@@ -42,6 +47,16 @@ export default function LinkedResourcesPanel({bodyId, resources, canManage}: {
         setError(null);
         startTransition(async () => {
             const outcome = await removeLinkedResourceAction(bodyId, resourceId);
+            if (!outcome.ok) {
+                setError(outcome.error);
+            }
+        });
+    };
+
+    const unlink = (bindingId: number) => {
+        setError(null);
+        startTransition(async () => {
+            const outcome = await removeChatChannelAction(bodyId, bindingId);
             if (!outcome.ok) {
                 setError(outcome.error);
             }
@@ -75,8 +90,23 @@ export default function LinkedResourcesPanel({bodyId, resources, canManage}: {
             {resources.chatSpaces.length === 0
                 ? <p><Muted>{t('chatNone')}</Muted></p>
                 : <ul className={styles.resourceList}>
-                    {resources.chatSpaces.map(space => <li key={space.displayName}>{space.displayName}</li>)}
+                    {resources.chatSpaces.map(space => <li key={space.id ?? space.displayName}>
+                        <span># {space.displayName}</span>
+                        {canManage && space.channel && space.id !== undefined &&
+                            <Button variant="outline"
+                                    disabled={pending}
+                                    ariaLabel={t('unlinkChatFor', {name: space.displayName})}
+                                    onClick={() => unlink(space.id as number)}>{t('unlinkChat')}</Button>}
+                    </li>)}
                 </ul>}
+            {canManage && <ActionForm action={fd => addChatChannelAction(bodyId, fd)}
+                                      submitLabel={t('linkChat')}
+                                      successMessage={t('chatLinked')}
+                                      resetOnSuccess
+                                      ariaLabel={t('linkChat')}>
+                <TextField name="space" label={t('chatSpace')} required maxLength={300}
+                           placeholder="https://chat.google.com/room/…"/>
+            </ActionForm>}
         </div>
         {canManage && <div>
                 <h3>{t('addTitle')}</h3>

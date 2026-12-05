@@ -30,5 +30,8 @@ public interface TChatBindingRepository extends JpaRepository<TChatBinding, Long
     @Query("select b from TChatBinding b where b.ownerKind = :kind and b.ownerRef = :ref and b.purpose = :purpose and b.state <> 'ARCHIVED'")
     Optional<TChatBinding> findLive(@Param("kind") String kind, @Param("ref") String ref, @Param("purpose") String purpose);
 
+    @Query("select b from TChatBinding b where b.purpose = 'CHANNEL' and b.spaceName = :space and b.state <> 'ARCHIVED'")
+    Optional<TChatBinding> findLiveChannel(@Param("space") String space);
+
     List<TChatBinding> findAllByOrderByIdAsc();
 }
