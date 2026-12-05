@@ -62,11 +62,6 @@ spec:
           volumeMounts:
             - mountPath: {{ $declarationsMountPath }}
               name: declarations
-            {{- if $wifEnabled }}
-            - mountPath: {{ $googleTokenDir }}
-              name: google-token
-              readOnly: true
-            {{- end }}
           resources:
             limits:
               memory: 64Mi
@@ -97,6 +92,11 @@ spec:
               readOnly: true
             - mountPath: {{ $declarationsMountPath }}
               name: declarations
+            {{- if $wifEnabled }}
+            - mountPath: {{ $googleTokenDir }}
+              name: google-token
+              readOnly: true
+            {{- end }}
           resources:
             limits:
               memory: {{ tpl (toString .Values.panel.api.replicaResources.maximumMemoryMb) . }}Mi

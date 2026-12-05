@@ -131,6 +131,23 @@ const bindingSchema = z.object({
 
 const spaceSchema = z.string().trim().regex(/^spaces\/[A-Za-z0-9_-]{1,100}$/);
 
+function normalizeOwnerRef(kind: string, value: string): string {
+    const trimmed = value.trim();
+    return kind === 'BODY' || kind === 'DISTRICT' ? trimmed : trimmed.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function normalizeSpaceName(value: string | undefined): string | undefined {
+    if (!value) {
+        return undefined;
+    }
+    const trimmed = value.trim();
+    const match = trimmed.match(/(?:spaces\/|\/room\/|\/space\/|#chat\/space\/)([A-Za-z0-9_-]{1,100})/);
+    if (match) {
+        return `spaces/${match[1]}`;
+    }
+    return /^[A-Za-z0-9_-]{1,100}$/.test(trimmed) ? `spaces/${trimmed}` : trimmed;
+}
+
 function refreshBindings() {
     revalidatePath('/kawiarnia', 'layout');
 }
@@ -140,17 +157,29 @@ export async function connectBindingAction(formData: FormData): Promise<ActionRe
     if (denied) {
         return denied;
     }
+    const ownerKind = text(formData, 'ownerKind') || 'COMMUNITY';
+    const provider = text(formData, 'provider') || 'GOOGLE_CHAT';
+    const ownerRef = normalizeOwnerRef(ownerKind, text(formData, 'ownerRef') || 'KAWIARNIA');
+    const spaceName = normalizeSpaceName(optionalText(formData, 'spaceName'));
     const parsed = bindingSchema.safeParse({
-        ownerKind: text(formData, 'ownerKind'),
-        ownerRef: text(formData, 'ownerRef'),
+        ownerKind,
+        ownerRef,
         purpose: text(formData, 'purpose') || 'GENERAL',
-        provider: text(formData, 'provider'),
-        spaceName: optionalText(formData, 'spaceName'),
+        provider,
+        spaceName,
         membershipGroup: optionalText(formData, 'membershipGroup'),
         driveFolderUrl: optionalText(formData, 'driveFolderUrl'),
     });
     if (!parsed.success) {
         return invalid(...parsed.error.issues.map(i => String(i.path[0])));
+    }
+    const ownerPattern = ownerKind === 'BODY' || ownerKind === 'DISTRICT' ? /^[0-9]{1,18}$/ : /^[A-Z0-9_]{1,40}$/;
+    const wrong = [
+        ...(ownerPattern.test(ownerRef) ? [] : ['ownerRef']),
+        ...(provider === 'GOOGLE_CHAT' && !(spaceName && spaceSchema.safeParse(spaceName).success) ? ['spaceName'] : []),
+    ];
+    if (wrong.length > 0) {
+        return invalid(...wrong);
     }
     const result = await connectBinding(parsed.data);
     if (!result.ok) {
@@ -165,7 +194,7 @@ export async function reconnectBindingAction(id: number, formData: FormData): Pr
     if (denied) {
         return denied;
     }
-    const space = spaceSchema.safeParse(text(formData, 'spaceName'));
+    const space = spaceSchema.safeParse(normalizeSpaceName(text(formData, 'spaceName')) ?? '');
     if (!Number.isInteger(id) || id <= 0 || !space.success) {
         return invalid('spaceName');
     }
