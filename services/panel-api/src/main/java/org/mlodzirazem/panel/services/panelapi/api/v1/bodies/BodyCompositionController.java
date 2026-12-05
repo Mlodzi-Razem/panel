@@ -29,6 +29,8 @@ import org.mlodzirazem.panel.services.panelapi.bodysync.BodySyncService;
 import org.mlodzirazem.panel.services.panelapi.bodysync.LinkedResource;
 import org.mlodzirazem.panel.services.panelapi.bodysync.SyncReport;
 import org.mlodzirazem.panel.services.panelapi.bodysync.SyncStatus;
+import org.mlodzirazem.panel.services.panelapi.community.BindingView;
+import org.mlodzirazem.panel.services.panelapi.community.ChatBindingService;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.springframework.http.HttpStatus;
@@ -55,6 +57,10 @@ public class BodyCompositionController {
     private final AccessPreviewService previews;
     private final BodyLinkedResources resources;
     private final BodySyncService sync;
+    private final ChatBindingService chatBindings;
+
+    public record ChatChannelRequest(@Nullable String spaceName) {
+    }
 
     public record LinkedResourceRequest(@Nullable String kind, @Nullable String address, @Nullable String label) {
     }
@@ -109,6 +115,26 @@ public class BodyCompositionController {
         resources.remove(id, resourceId);
         sync.markPending(id);
         sync.sync(id);
+    }
+
+    @PostMapping("/chat-channels")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BindingView addChatChannel(@PathVariable("id") long id, @RequestBody ChatChannelRequest request) {
+        Caller caller = callers.require();
+        bodies.get(id);
+        requireResourceAdmin(caller);
+
+        return chatBindings.connectChannel(caller.id(), id, request.spaceName());
+    }
+
+    @DeleteMapping("/chat-channels/{bindingId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeChatChannel(@PathVariable("id") long id, @PathVariable("bindingId") long bindingId) {
+        Caller caller = callers.require();
+        bodies.get(id);
+        requireResourceAdmin(caller);
+
+        chatBindings.archiveChannel(caller.id(), id, bindingId);
     }
 
     @GetMapping("/sync")

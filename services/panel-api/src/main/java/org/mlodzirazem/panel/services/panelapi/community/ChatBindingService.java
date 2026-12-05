@@ -25,6 +25,9 @@ import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.core.error.InvalidInputException;
 import org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleScopes;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.community.TChatBinding;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.community.TChatBindingRepository;
 import org.springframework.stereotype.Service;
@@ -49,6 +52,7 @@ public class ChatBindingService {
     public static final String OWNER_COMMUNITY = "COMMUNITY";
     private static final Set<String> OWNER_KINDS = Set.of(OWNER_COMMUNITY, "BODY", "DISTRICT", "GROUP");
     private static final Set<String> PURPOSES = Set.of("GENERAL", "ANNOUNCEMENTS");
+    public static final String CHANNEL = "CHANNEL";
     private static final Pattern SPACE = Pattern.compile("^spaces/[A-Za-z0-9_-]{1,100}$");
     private static final Pattern CODE = Pattern.compile("^[A-Z0-9_]{1,40}$");
     private static final Pattern ID = Pattern.compile("^[0-9]{1,18}$");
@@ -61,10 +65,11 @@ public class ChatBindingService {
     private final CommunityProperties properties;
     private final AuditLog auditLog;
     private final Clock clock;
+    private final GoogleUserTokens userTokens;
 
     @Transactional(readOnly = true)
     public List<BindingView> list() {
-        return bindings.findAllByOrderByIdAsc().stream().map(this::view).toList();
+        return bindings.findAllByOrderByIdAsc().stream().filter(b -> !b.getPurpose().equals(CHANNEL)).map(this::view).toList();
     }
 
     public BindingView connect(CommunityActor actor, NewBinding request) {
@@ -105,6 +110,45 @@ public class ChatBindingService {
             .withFields(List.of("ownerKind", "ownerRef", "provider", provider.equals(GOOGLE_CHAT) ? "spaceName" : "provider")));
 
         return view(binding);
+    }
+
+    public BindingView connectChannel(long actorMemberId, long bodyId, @Nullable String spaceName) {
+        ChatSpaceInfo info = verifyAs(actorMemberId, spaceName);
+
+        if (bindings.findLiveChannel(info.name()).isPresent()) {
+            throw new ConflictException("CHANNEL_ALREADY_LINKED", "This space is already linked to an organ");
+        }
+
+        TChatBinding binding = new TChatBinding();
+        binding.setOwnerKind("BODY");
+        binding.setOwnerRef(Long.toString(bodyId));
+        binding.setPurpose(CHANNEL);
+        binding.setProvider(GOOGLE_CHAT);
+        binding.setSpaceName(info.name());
+        binding.setDisplayNameCached(info.displayName());
+        binding.setLastSeenAt(now());
+        binding.setCreatedAt(now());
+        binding.setCreatedById(actorMemberId);
+        bindings.saveAndFlush(binding);
+        auditLog.record("community :: channel-connect", AuditPayload.of("bindingId", binding.getId())
+            .withFields(List.of("ownerRef", "spaceName")));
+
+        return view(binding);
+    }
+
+    public void archiveChannel(long actorMemberId, long bodyId, long id) {
+        TChatBinding binding = require(id);
+
+        if (!binding.getPurpose().equals(CHANNEL) || !binding.getOwnerKind().equals("BODY")
+            || !binding.getOwnerRef().equals(Long.toString(bodyId))) {
+            throw new NotFoundException("Binding", id);
+        }
+
+        binding.setState(ARCHIVED);
+        binding.setUpdatedAt(now());
+        binding.setUpdatedById(actorMemberId);
+        bindings.saveAndFlush(binding);
+        auditLog.record("community :: channel-archive", AuditPayload.of("bindingId", id));
     }
 
     public BindingView reconnect(CommunityActor actor, long id, @Nullable String spaceName) {
@@ -234,6 +278,18 @@ public class ChatBindingService {
     }
 
     private ChatSpaceInfo verify(@Nullable String spaceName) {
+        return verifyWith(spaceName, null);
+    }
+
+    private ChatSpaceInfo verifyAs(long memberId, @Nullable String spaceName) {
+        String bearer = userTokens.access(memberId, Set.of(GoogleScopes.CHAT_SPACES_READONLY))
+            .map(GoogleAccess::accessToken)
+            .orElse(null);
+
+        return verifyWith(spaceName, bearer);
+    }
+
+    private ChatSpaceInfo verifyWith(@Nullable String spaceName, @Nullable String bearer) {
         String name = spaceName == null ? "" : spaceName.strip();
 
         if (!SPACE.matcher(name).matches()) {
@@ -241,7 +297,7 @@ public class ChatBindingService {
         }
 
         try {
-            return chat.space(name);
+            return bearer == null ? chat.space(name) : chat.spaceAs(bearer, name);
         } catch (CommunityBackendException e) {
             if (e.isGone()) {
                 throw new InvalidInputException("SPACE_NOT_FOUND", "The space does not exist or the Panel has no access to it");

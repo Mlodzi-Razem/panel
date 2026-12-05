@@ -26,6 +26,10 @@ public interface ChatSpaceClient {
 
     ChatSpaceInfo space(String spaceName);
 
+    default ChatSpaceInfo spaceAs(String bearer, String spaceName) {
+        return space(spaceName);
+    }
+
     List<ChatThread> listThreads(String spaceName, int limit);
 
     ChatMessagesPage listAllMessages(String spaceName, @Nullable String pageToken);

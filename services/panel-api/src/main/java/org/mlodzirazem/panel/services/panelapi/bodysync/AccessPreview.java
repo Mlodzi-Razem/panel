@@ -29,7 +29,7 @@ public record AccessPreview(
     List<PermissionLine> permissions,
     String syncMode
 ) {
-    public record ChatSpace(String displayName, String provider) {
+    public record ChatSpace(long id, String displayName, String provider, @Nullable String spaceName, boolean channel) {
     }
 
     public record PermissionLine(String permission, String scope) {

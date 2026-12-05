@@ -30,8 +30,11 @@ export const linkedResourceSchema = z.object({
 });
 
 export const chatSpaceSchema = z.object({
+    id: z.number().optional(),
     displayName: z.string(),
     provider: z.string(),
+    spaceName: z.string().nullish(),
+    channel: z.boolean().optional(),
 });
 
 export const accessPreviewSchema = z.object({

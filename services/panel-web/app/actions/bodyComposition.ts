@@ -27,9 +27,11 @@ import {
     text,
 } from "@/app/actions/common";
 import {
+    addChatChannel,
     addLinkedResource,
     getAccessPreview,
     getSyncReport,
+    removeChatChannel,
     removeLinkedResource,
     runSync,
 } from "@/panel-api/members/bodyComposition";
@@ -122,4 +124,46 @@ export async function runSyncAction(bodyId: number): Promise<ActionResult<SyncRe
     }
     refresh(bodyId);
     return {ok: true, data: result.data};
+}
+
+function spaceNameOf(value: string): string | null {
+    const trimmed = value.trim();
+    const match = trimmed.match(/(?:spaces\/|\/room\/|\/space\/|#chat\/space\/)([A-Za-z0-9_-]{1,100})/);
+    if (match) {
+        return `spaces/${match[1]}`;
+    }
+    return /^[A-Za-z0-9_-]{1,100}$/.test(trimmed) ? `spaces/${trimmed}` : null;
+}
+
+export async function addChatChannelAction(bodyId: number, formData: FormData): Promise<ActionResult> {
+    const denied = await denyUnlessSignedIn();
+    if (denied) {
+        return denied;
+    }
+    const spaceName = spaceNameOf(text(formData, 'space'));
+    if (!idSchema.safeParse(bodyId).success || !spaceName) {
+        return invalid('space');
+    }
+    const result = await addChatChannel(bodyId, spaceName);
+    if (!result.ok) {
+        return fail(result.error);
+    }
+    refresh(bodyId);
+    return {ok: true};
+}
+
+export async function removeChatChannelAction(bodyId: number, bindingId: number): Promise<ActionResult> {
+    const denied = await denyUnlessSignedIn();
+    if (denied) {
+        return denied;
+    }
+    if (!idSchema.safeParse(bodyId).success || !idSchema.safeParse(bindingId).success) {
+        return invalid('id');
+    }
+    const result = await removeChatChannel(bodyId, bindingId);
+    if (!result.ok) {
+        return fail(result.error);
+    }
+    refresh(bodyId);
+    return {ok: true};
 }

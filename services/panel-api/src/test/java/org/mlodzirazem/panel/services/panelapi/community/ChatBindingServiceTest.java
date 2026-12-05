@@ -132,6 +132,23 @@ class ChatBindingServiceTest extends DomainTestSupport {
     }
 
     @Test
+    void anOrganHoldsSeveralChannelsAndASpaceBelongsToOneOrganOnly() {
+        BindingView first = bindings.connectChannel(admin.memberId(), 7L, "spaces/DEMOONE");
+        BindingView second = bindings.connectChannel(admin.memberId(), 7L, "spaces/DEMOTWO");
+
+        assertThat(first.id()).isNotEqualTo(second.id());
+        assertThat(bindings.list()).noneMatch(b -> b.id() == first.id() || b.id() == second.id());
+        assertThatThrownBy(() -> bindings.connectChannel(admin.memberId(), 8L, "spaces/DEMOONE"))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("CHANNEL_ALREADY_LINKED"));
+        assertThatThrownBy(() -> bindings.archiveChannel(admin.memberId(), 8L, first.id()))
+            .isInstanceOf(DomainException.class);
+
+        bindings.archiveChannel(admin.memberId(), 7L, first.id());
+
+        assertThat(bindings.connectChannel(admin.memberId(), 8L, "spaces/DEMOONE").spaceName()).isEqualTo("spaces/DEMOONE");
+    }
+
+    @Test
     void aDeletedSpaceMarksTheBindingMissingAndThePageStillRendersFromTheArchive() {
         BindingView view = bindings.connect(admin, KAWIARNIA);
         int live = community.feed(CommunityTab.ALL, member).threads().size();

@@ -83,10 +83,19 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
 
     @Override
     public ChatSpaceInfo space(String spaceName) {
+        return spaceWith(() -> tokens.bearer(scope()), spaceName);
+    }
+
+    @Override
+    public ChatSpaceInfo spaceAs(String bearer, String spaceName) {
+        return spaceWith(() -> bearer, spaceName);
+    }
+
+    private ChatSpaceInfo spaceWith(Supplier<String> bearer, String spaceName) {
         JsonNode body = call(() -> rest.get()
             .uri(b -> b.scheme("https").host("chat.googleapis.com").path("/v1/spaces/{space}")
                 .build(CommunityProperties.spaceId(spaceName)))
-            .header("Authorization", "Bearer " + tokens.bearer(scope()))
+            .header("Authorization", "Bearer " + bearer.get())
             .retrieve().body(String.class));
 
         return new ChatSpaceInfo(body.path("name").asString(spaceName), body.path("displayName").asString(null));

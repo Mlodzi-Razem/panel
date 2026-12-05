@@ -46,6 +46,14 @@ export function addLinkedResource(
     return apiCall({method: 'POST', path: `/bodies/${bodyId}/linked-resources`, body}, linkedResourceSchema);
 }
 
+export function addChatChannel(bodyId: number, spaceName: string): Promise<ApiResult<unknown>> {
+    return apiCall({method: 'POST', path: `/bodies/${bodyId}/chat-channels`, body: {spaceName}}, z.unknown());
+}
+
+export function removeChatChannel(bodyId: number, bindingId: number): Promise<ApiResult<unknown>> {
+    return apiCall({method: 'DELETE', path: `/bodies/${bodyId}/chat-channels/${bindingId}`}, z.unknown());
+}
+
 export function removeLinkedResource(bodyId: number, resourceId: number): Promise<ApiResult<unknown>> {
     return apiCall({method: 'DELETE', path: `/bodies/${bodyId}/linked-resources/${resourceId}`}, z.unknown());
 }
