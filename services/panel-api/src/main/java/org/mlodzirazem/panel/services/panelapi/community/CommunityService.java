@@ -63,6 +63,10 @@ public class CommunityService {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final GoogleUserTokens userTokens;
 
+    public static final List<String> REACTIONS = List.of("👍", "❤️", "😂", "🎉", "👀", "🙏");
+    private static final java.util.regex.Pattern MESSAGE_NAME =
+        java.util.regex.Pattern.compile("^spaces/[A-Za-z0-9_-]{1,100}/messages/[A-Za-z0-9_.-]{1,200}$");
+
     private static final java.util.regex.Pattern MENTION = java.util.regex.Pattern.compile("(?<![\\w.@])@([a-z0-9][a-z0-9._-]{1,63})");
 
     public CommunityFeed feed(CommunityTab tab, CommunityActor actor) {
@@ -118,7 +122,39 @@ public class CommunityService {
         return new CommunityFeed(status, chat.mode(),
             new CommunityFeed.Info(binding.getId(), binding.getProvider(), binding.getDisplayNameCached(), binding.getState(),
                 binding.getDriveFolderUrl()),
-            writable, writable && !google, spaceUrl, shown, sidebar(all));
+            writable, writable, spaceUrl, shown, sidebar(all));
+    }
+
+    public void react(CommunityActor actor, @Nullable String messageId, @Nullable String emoji) {
+        TChatBinding binding = writable();
+
+        if (!binding.getProvider().equals(ChatBindingService.GOOGLE_CHAT)) {
+            throw new ConflictException("REACTIONS_IN_CHAT_ONLY", "Reactions are available for Google Chat spaces");
+        }
+        if (messageId == null || !messageId.startsWith(binding.getSpaceName() + "/messages/")
+            || !MESSAGE_NAME.matcher(messageId).matches()) {
+            throw new InvalidInputException("INVALID_VALUE", "Unknown message");
+        }
+        if (emoji == null || !REACTIONS.contains(emoji)) {
+            throw new InvalidInputException("INVALID_VALUE", "Unsupported reaction");
+        }
+
+        GoogleAccess access = requireUserAccess(actor);
+
+        try {
+            chat.reactAs(access.accessToken(), messageId, emoji);
+            archive.syncThreads(binding, chat.listThreadsAs(access.accessToken(), binding.getSpaceName(), FEED_LIMIT));
+        } catch (CommunityBackendException e) {
+            throw new ConflictException(e.isGone() ? "COMMUNITY_NO_ACCESS" : "COMMUNITY_UNAVAILABLE",
+                "The space did not accept the reaction (" + e.code() + ")");
+        }
+
+        auditLog.record("community :: react", AuditPayload.of("memberId", actor.memberId()).withFields(List.of("emoji")));
+    }
+
+    private GoogleAccess requireUserAccess(CommunityActor actor) {
+        return userAccess(actor).orElseThrow(() -> new ConflictException("GOOGLE_GRANT_REQUIRED",
+            "Connect your Google account to write in Kawiarnia"));
     }
 
     private Optional<GoogleAccess> userAccess(CommunityActor actor) {
@@ -188,11 +224,6 @@ public class CommunityService {
 
     public void reply(CommunityActor actor, String threadId, @Nullable String text) {
         TChatBinding binding = writable();
-
-        if (!binding.getProvider().equals(ChatBindingService.PANEL_NATIVE)) {
-            throw new ConflictException("REPLY_IN_CHAT", "Replies to Google Chat threads are written in Chat");
-        }
-
         String body = text == null ? "" : text.strip();
 
         if (body.isEmpty() || body.length() > PostFormat.MAX_BODY) {
@@ -202,7 +233,19 @@ public class CommunityService {
             throw new InvalidInputException("THREAD_NOT_FOUND", "The thread is not in this community");
         }
 
-        archive.appendNative(binding, threadId, body + "\n\n— " + actor.label(), actor.memberId());
+        if (binding.getProvider().equals(ChatBindingService.PANEL_NATIVE)) {
+            archive.appendNative(binding, threadId, body + "\n\n— " + actor.label(), actor.memberId());
+        } else {
+            GoogleAccess access = requireUserAccess(actor);
+
+            try {
+                chat.replyAs(access.accessToken(), binding.getSpaceName(), threadId, body);
+                archive.syncThreads(binding, chat.listThreadsAs(access.accessToken(), binding.getSpaceName(), FEED_LIMIT));
+            } catch (CommunityBackendException e) {
+                throw new ConflictException(e.isGone() ? "COMMUNITY_NO_ACCESS" : "COMMUNITY_UNAVAILABLE",
+                    "The space did not accept the reply (" + e.code() + ")");
+            }
+        }
 
         java.util.Set<String> handles = new java.util.LinkedHashSet<>();
         java.util.regex.Matcher mention = MENTION.matcher(body.toLowerCase(java.util.Locale.ROOT));
@@ -328,7 +371,7 @@ public class CommunityService {
         boolean canMark = post.kind() == PostKind.QUESTION && canMark(actor, author);
         String url = binding.getSpaceName() == null ? "" : chat.threadUrl(binding.getSpaceName(), t.id());
 
-        return new CommunityThread(t.id(), post.kind(), post.topic(), post.body(), post.options(),
+        return new CommunityThread(t.id(), t.startMessageId(), post.kind(), post.topic(), post.body(), post.options(),
             authorLabel(t.text(), t.senderName()), t.createdAt(), t.lastActivityAt(), t.replyCount(), t.reactionCount(),
             best, canMark, replies, url);
     }

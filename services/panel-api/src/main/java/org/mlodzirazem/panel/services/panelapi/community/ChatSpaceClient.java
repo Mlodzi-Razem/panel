@@ -40,6 +40,14 @@ public interface ChatSpaceClient {
         return createThread(spaceName, text);
     }
 
+    default void replyAs(String bearer, String spaceName, String threadName, String text) {
+        throw new CommunityBackendException("CHAT_REPLY_UNSUPPORTED");
+    }
+
+    default void reactAs(String bearer, String messageName, String emoji) {
+        throw new CommunityBackendException("CHAT_REACTION_UNSUPPORTED");
+    }
+
     String threadUrl(String spaceName, String threadName);
 
     String spaceUrl(String spaceName);

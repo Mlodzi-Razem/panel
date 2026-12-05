@@ -19,13 +19,18 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { ArrowSquareOutIcon, CheckCircleIcon } from "@phosphor-icons/react/ssr";
 import { ClearBestAnswer, MarkBestAnswer } from "@/components/community/BestAnswerControls";
+import ReactionBar from "@/components/community/ReactionBar";
 import ReplyForm from "@/components/community/ReplyForm";
 import { FormattedDate } from "@/components/members/format";
 import { Badge, Card } from "@/components/page/Page";
 import { CommunityThread } from "@/panel-api/community/community";
 import styles from "./Kawiarnia.module.scss";
 
-export default function ThreadCard({thread, nativeReplies}: { thread: CommunityThread; nativeReplies: boolean }) {
+export default function ThreadCard({thread, nativeReplies, reactions}: {
+    thread: CommunityThread;
+    nativeReplies: boolean;
+    reactions: boolean
+}) {
     const t = useTranslations('kawiarnia');
     const headingId = `thread-${thread.id.replace(/[^A-Za-z0-9_-]/g, '-')}`;
     return <Card>
@@ -48,6 +53,7 @@ export default function ThreadCard({thread, nativeReplies}: { thread: CommunityT
                     <span className={styles.srOnly}> {t('opensInNewTab')}</span>
                 </a>}
             </div>
+            {reactions && <ReactionBar messageId={thread.messageId}/>}
             {thread.bestAnswer && <div className={styles.best}>
                 <strong><CheckCircleIcon aria-hidden weight="fill"/>{t('bestAnswer')}</strong>
                 <span className={styles.text}>{thread.bestAnswer.text}</span>
@@ -62,6 +68,7 @@ export default function ThreadCard({thread, nativeReplies}: { thread: CommunityT
                         <small className={styles.threadMeta}>
                             {r.authorLabel} · <FormattedDate value={r.createdAt}/> · {t('reactions', {count: r.reactionCount})}
                         </small>
+                        {reactions && <ReactionBar messageId={r.id}/>}
                         {thread.canMarkBestAnswer && thread.bestAnswer?.replyId !== r.id &&
                             <MarkBestAnswer threadId={thread.id} replyId={r.id}/>}
                     </li>)}

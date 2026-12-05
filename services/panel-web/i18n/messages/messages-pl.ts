@@ -246,6 +246,8 @@ const plMessages: typeof enMessages = {
             GRANT_REQUIRED: "Brak zapisanych wątków.",
             NO_ACCESS: "Brak zapisanych wątków.",
         },
+        react: "Zareaguj",
+        reactFailed: "Nie udało się dodać reakcji.",
         connectGoogle: "Połącz konto Google",
         demoData: "Dane demonstracyjne, nie prawdziwe rozmowy.",
         composerTitle: "Rozpocznij wątek",

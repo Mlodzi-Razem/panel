@@ -30,6 +30,7 @@ import {
     importBindingHistory,
     markBestAnswer,
     reconnectBinding,
+    reactToMessage,
     replyInThread,
     switchBindingToNative,
 } from "@/panel-api/community/community";
@@ -79,6 +80,22 @@ export async function markBestAnswerAction(threadId: string, replyId: string): P
         return invalid('threadId');
     }
     const result = await markBestAnswer(threadId, replyId);
+    if (!result.ok) {
+        return fail(result.error);
+    }
+    revalidatePath('/kawiarnia');
+    return {ok: true};
+}
+
+export async function reactAction(messageId: string, emoji: string): Promise<ActionResult> {
+    const denied = await denyUnlessSignedIn();
+    if (denied) {
+        return denied;
+    }
+    if (!/^spaces\/[A-Za-z0-9_-]{1,100}\/messages\/[A-Za-z0-9_.-]{1,200}$/.test(messageId)) {
+        return invalid('messageId');
+    }
+    const result = await reactToMessage(messageId, emoji);
     if (!result.ok) {
         return fail(result.error);
     }

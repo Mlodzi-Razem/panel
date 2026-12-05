@@ -108,6 +108,15 @@ public class CommunityController {
         community.reply(actor(callers.require()), request.threadId(), request.text());
     }
 
+    @PostMapping("/reactions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void react(@RequestBody ReactionRequest request) {
+        community.react(actor(callers.require()), request.messageId(), request.emoji());
+    }
+
+    public record ReactionRequest(@Nullable String messageId, @Nullable String emoji) {
+    }
+
     @GetMapping("/bindings")
     public List<BindingView> bindings() {
         callers.requireBodiesManager();

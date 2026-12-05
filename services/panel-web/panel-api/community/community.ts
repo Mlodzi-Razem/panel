@@ -35,6 +35,7 @@ const replySchema = z.object({
 
 export const threadSchema = z.object({
     id: z.string(),
+    messageId: z.string(),
     kind: z.enum(POST_KINDS),
     topic: z.string().nullish(),
     text: z.string(),
@@ -113,6 +114,9 @@ export const clearBestAnswer = (threadId: string) =>
 
 export const replyInThread = (threadId: string, text: string) =>
     apiCall({method: 'POST', path: '/community/replies', body: {threadId, text}}, z.unknown());
+
+export const reactToMessage = (messageId: string, emoji: string) =>
+    apiCall({method: 'POST', path: '/community/reactions', body: {messageId, emoji}}, z.unknown());
 
 export const listBindings = () => apiCall({method: 'GET', path: '/community/bindings'}, z.array(bindingSchema));
 
