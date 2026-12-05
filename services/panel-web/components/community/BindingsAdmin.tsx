@@ -40,7 +40,7 @@ export function ConnectForm() {
                        resetOnSuccess ariaLabel={t('connectTitle')}>
         <SelectField name="ownerKind" label={t('ownerKind')} required defaultValue="COMMUNITY"
                      options={['COMMUNITY', 'BODY', 'DISTRICT', 'GROUP'].map(v => ({value: v, label: t(`ownerKinds.${v}`)}))}/>
-        <TextField name="ownerRef" label={t('ownerRef')} hint={t('ownerRefHint')} required defaultValue="KAWIARNIA" maxLength={40}/>
+        <TextField name="ownerRef" label={t('ownerRef')} required defaultValue="KAWIARNIA" maxLength={40}/>
         <SelectField name="purpose" label={t('purpose')} required defaultValue="GENERAL"
                      options={['GENERAL', 'ANNOUNCEMENTS'].map(v => ({value: v, label: t(`purposes.${v}`)}))}/>
         <SelectField name="provider" label={t('provider')} required defaultValue="GOOGLE_CHAT"
