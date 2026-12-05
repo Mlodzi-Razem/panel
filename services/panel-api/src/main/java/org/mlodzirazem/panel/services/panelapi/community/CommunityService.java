@@ -64,7 +64,7 @@ public class CommunityService {
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final GoogleUserTokens userTokens;
-    private final Map<Long, Long> lastSync = new ConcurrentHashMap<>();
+    private final Map<String, Long> lastSync = new ConcurrentHashMap<>();
 
     public static final List<String> REACTIONS = List.of("👍", "❤️", "😂", "🎉", "👀", "🙏");
     private static final java.util.regex.Pattern MESSAGE_NAME =
@@ -92,12 +92,12 @@ public class CommunityService {
                 Optional<GoogleAccess> access = userAccess(actor);
 
                 if (chat.mode() != ChatMode.GOOGLE) {
-                    if (claimSync(binding.getId())) {
+                    if (claimSync(syncKey(binding))) {
                         try {
                             archive.syncThreads(binding, chat.listThreads(binding.getSpaceName(), FEED_LIMIT));
                             bindings.markSeen(binding);
                         } catch (CommunityBackendException e) {
-                            releaseSync(binding.getId());
+                            releaseSync(syncKey(binding));
 
                             if (e.isGone()) {
                                 bindings.markMissing(binding, e.code());
@@ -109,12 +109,12 @@ public class CommunityService {
                     }
                 } else if (access.isEmpty()) {
                     status = "GRANT_REQUIRED";
-                } else if (claimSync(binding.getId())) {
+                } else if (claimSync(syncKey(binding))) {
                     try {
                         archive.sync(binding, chat.windowAs(access.get().accessToken(), binding.getSpaceName(), FEED_LIMIT));
                         bindings.markSeen(binding);
                     } catch (CommunityBackendException e) {
-                        releaseSync(binding.getId());
+                        releaseSync(syncKey(binding));
                         status = e.isGone() ? "NO_ACCESS" : "UNAVAILABLE";
                     }
                 }
@@ -132,11 +132,15 @@ public class CommunityService {
             writable, writable, spaceUrl, shown, sidebar(all));
     }
 
-    private boolean claimSync(long bindingId) {
+    private static String syncKey(TChatBinding binding) {
+        return binding.getId() + ":" + binding.getSpaceName();
+    }
+
+    private boolean claimSync(String key) {
         long now = clock.millis();
         boolean[] claimed = {false};
 
-        lastSync.compute(bindingId, (id, previous) -> {
+        lastSync.compute(key, (id, previous) -> {
             if (previous == null || now < previous || now - previous >= SYNC_INTERVAL_MS) {
                 claimed[0] = true;
 
@@ -149,8 +153,8 @@ public class CommunityService {
         return claimed[0];
     }
 
-    private void releaseSync(long bindingId) {
-        lastSync.remove(bindingId);
+    private void releaseSync(String key) {
+        lastSync.remove(key);
     }
 
     public void react(CommunityActor actor, @Nullable String messageId, @Nullable String emoji) {
