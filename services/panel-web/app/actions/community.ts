@@ -22,6 +22,8 @@ import * as z from "zod";
 import { denyUnlessSignedIn, fail, invalid, optionalText, text } from "@/app/actions/common";
 import {
     archiveBinding,
+    archiveNationalChannel,
+    connectNationalChannel,
     updateBinding,
     clearBestAnswer,
     COMPOSABLE_KINDS,
@@ -255,4 +257,25 @@ export async function switchBindingToNativeAction(id: number): Promise<ActionRes
 }
 export async function importHistoryAction(id: number): Promise<ActionResult> {
     return bindingOperation(id, importBindingHistory);
+}
+
+export async function connectNationalChannelAction(formData: FormData): Promise<ActionResult> {
+    const denied = await denyUnlessSignedIn();
+    if (denied) {
+        return denied;
+    }
+    const spaceName = normalizeSpaceName(optionalText(formData, 'spaceName'));
+    if (!spaceName || !/^spaces\/[A-Za-z0-9_-]{1,100}$/.test(spaceName)) {
+        return invalid('spaceName');
+    }
+    const result = await connectNationalChannel(spaceName);
+    if (!result.ok) {
+        return fail(result.error);
+    }
+    refreshBindings();
+    return {ok: true};
+}
+
+export async function archiveNationalChannelAction(id: number): Promise<ActionResult> {
+    return bindingOperation(id, archiveNationalChannel);
 }

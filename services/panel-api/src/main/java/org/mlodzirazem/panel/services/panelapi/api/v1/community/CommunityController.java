@@ -158,6 +158,25 @@ public class CommunityController {
         return new ImportResponse(bindings.importHistory(actor(callers.requireBodiesManager()), id));
     }
 
+    @GetMapping("/channels")
+    public List<BindingView> channels() {
+        callers.requireBodiesManager();
+
+        return bindings.nationalChannels();
+    }
+
+    @PostMapping("/channels")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BindingView connectChannel(@RequestBody ReconnectRequest request) {
+        return bindings.connectNationalChannel(callers.requireBodiesManager().id(), request.spaceName());
+    }
+
+    @DeleteMapping("/channels/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void archiveChannel(@PathVariable("id") long id) {
+        bindings.archiveNationalChannel(callers.requireBodiesManager().id(), id);
+    }
+
     @PostMapping("/best-answer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void mark(@RequestBody BestAnswerRequest request) {

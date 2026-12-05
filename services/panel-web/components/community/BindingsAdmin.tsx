@@ -21,7 +21,9 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import {
     archiveBindingAction,
+    archiveNationalChannelAction,
     connectBindingAction,
+    connectNationalChannelAction,
     importHistoryAction,
     reconnectBindingAction,
     switchBindingToNativeAction,
@@ -102,4 +104,27 @@ export function BindingRow({binding, importEnabled}: { binding: ChatBinding; imp
                           confirmMessage={t('archiveConfirm')}/>
         </div>}
     </li>;
+}
+
+export function NationalChannels({channels}: { channels: ChatBinding[] }) {
+    const t = useTranslations('kawiarnia.admin');
+    return <>
+        {channels.length > 0 && <ul className={styles.bindingList}>
+            {channels.map(channel => <li key={channel.id} className={styles.bindingRow}>
+                <div className={styles.threadMeta}>
+                    <strong># {channel.displayName ?? channel.spaceName}</strong>
+                    <Badge tone={channel.state === 'ACTIVE' ? 'success' : 'danger'}>{t(`states.${channel.state}`)}</Badge>
+                </div>
+                <div className={styles.bindingActions}>
+                    <ActionButton action={() => archiveNationalChannelAction(channel.id)} label={t('unlinkChannel')}
+                                  confirmMessage={t('unlinkChannelConfirm')}/>
+                </div>
+            </li>)}
+        </ul>}
+        <ActionForm action={connectNationalChannelAction} submitLabel={t('linkChannel')} successMessage={t('channelLinked')}
+                    resetOnSuccess ariaLabel={t('channelsTitle')}>
+            <TextField name="spaceName" label={t('spaceName')} required placeholder="https://chat.google.com/room/AAAA…"
+                       maxLength={300}/>
+        </ActionForm>
+    </>;
 }

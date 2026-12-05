@@ -149,6 +149,22 @@ class ChatBindingServiceTest extends DomainTestSupport {
     }
 
     @Test
+    void nationalChannelsSitBesideTheKawiarniaWithoutReplacingIt() {
+        BindingView cafe = bindings.connect(admin, KAWIARNIA);
+        BindingView national = bindings.connectNationalChannel(admin.memberId(), "spaces/DEMOTWO");
+
+        assertThat(bindings.nationalChannels()).extracting(BindingView::id).containsExactly(national.id());
+        assertThat(bindings.list()).extracting(BindingView::id).containsExactly(cafe.id());
+        assertThat(community.feed(CommunityTab.ALL, member).status()).isEqualTo("OK");
+
+        bindings.archiveNationalChannel(admin.memberId(), national.id());
+
+        assertThat(bindings.nationalChannels()).isEmpty();
+        assertThatThrownBy(() -> bindings.archiveNationalChannel(admin.memberId(), cafe.id()))
+            .isInstanceOf(DomainException.class);
+    }
+
+    @Test
     void aDeletedSpaceMarksTheBindingMissingAndThePageStillRendersFromTheArchive() {
         BindingView view = bindings.connect(admin, KAWIARNIA);
         int live = community.feed(CommunityTab.ALL, member).threads().size();

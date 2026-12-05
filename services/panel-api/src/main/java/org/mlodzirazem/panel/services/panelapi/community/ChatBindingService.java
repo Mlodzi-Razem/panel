@@ -113,6 +113,27 @@ public class ChatBindingService {
     }
 
     public BindingView connectChannel(long actorMemberId, long bodyId, @Nullable String spaceName) {
+        return connectChannel(actorMemberId, "BODY", Long.toString(bodyId), spaceName);
+    }
+
+    public BindingView connectNationalChannel(long actorMemberId, @Nullable String spaceName) {
+        return connectChannel(actorMemberId, OWNER_COMMUNITY, properties.community(), spaceName);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BindingView> nationalChannels() {
+        return bindings.findAllByOrderByIdAsc().stream()
+            .filter(b -> b.getPurpose().equals(CHANNEL) && b.getOwnerKind().equals(OWNER_COMMUNITY)
+                && b.getOwnerRef().equals(properties.community()) && !b.getState().equals(ARCHIVED))
+            .map(this::view)
+            .toList();
+    }
+
+    public void archiveNationalChannel(long actorMemberId, long id) {
+        archiveChannel(actorMemberId, OWNER_COMMUNITY, properties.community(), id);
+    }
+
+    private BindingView connectChannel(long actorMemberId, String ownerKind, String ownerRef, @Nullable String spaceName) {
         ChatSpaceInfo info = verifyAs(actorMemberId, spaceName);
 
         if (bindings.findLiveChannel(info.name()).isPresent()) {
@@ -120,8 +141,8 @@ public class ChatBindingService {
         }
 
         TChatBinding binding = new TChatBinding();
-        binding.setOwnerKind("BODY");
-        binding.setOwnerRef(Long.toString(bodyId));
+        binding.setOwnerKind(ownerKind);
+        binding.setOwnerRef(ownerRef);
         binding.setPurpose(CHANNEL);
         binding.setProvider(GOOGLE_CHAT);
         binding.setSpaceName(info.name());
@@ -137,10 +158,14 @@ public class ChatBindingService {
     }
 
     public void archiveChannel(long actorMemberId, long bodyId, long id) {
+        archiveChannel(actorMemberId, "BODY", Long.toString(bodyId), id);
+    }
+
+    private void archiveChannel(long actorMemberId, String ownerKind, String ownerRef, long id) {
         TChatBinding binding = require(id);
 
-        if (!binding.getPurpose().equals(CHANNEL) || !binding.getOwnerKind().equals("BODY")
-            || !binding.getOwnerRef().equals(Long.toString(bodyId))) {
+        if (!binding.getPurpose().equals(CHANNEL) || !binding.getOwnerKind().equals(ownerKind)
+            || !binding.getOwnerRef().equals(ownerRef)) {
             throw new NotFoundException("Binding", id);
         }
 
