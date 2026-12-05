@@ -38,16 +38,19 @@ export function ConnectForm() {
     const t = useTranslations('kawiarnia.admin');
     return <ActionForm action={connectBindingAction} submitLabel={t('connect')} successMessage={t('connected')}
                        resetOnSuccess ariaLabel={t('connectTitle')}>
-        <SelectField name="ownerKind" label={t('ownerKind')} required defaultValue="COMMUNITY"
-                     options={['COMMUNITY', 'BODY', 'DISTRICT', 'GROUP'].map(v => ({value: v, label: t(`ownerKinds.${v}`)}))}/>
-        <TextField name="ownerRef" label={t('ownerRef')} required defaultValue="KAWIARNIA" maxLength={40}/>
-        <SelectField name="purpose" label={t('purpose')} required defaultValue="GENERAL"
-                     options={['GENERAL', 'ANNOUNCEMENTS'].map(v => ({value: v, label: t(`purposes.${v}`)}))}/>
-        <SelectField name="provider" label={t('provider')} required defaultValue="GOOGLE_CHAT"
-                     options={['GOOGLE_CHAT', 'PANEL_NATIVE'].map(v => ({value: v, label: t(`providers.${v}`)}))}/>
-        <TextField name="spaceName" label={t('spaceName')} placeholder="spaces/AAAA…" maxLength={120}/>
-        <TextField name="membershipGroup" label={t('membershipGroup')} type="email" maxLength={200}/>
+        <TextField name="spaceName" label={t('spaceName')} placeholder="https://chat.google.com/room/AAAA…" maxLength={300}/>
         <TextField name="driveFolderUrl" label={t('driveFolder')} type="url" maxLength={500} placeholder="https://"/>
+        <details>
+            <summary>{t('advanced')}</summary>
+            <SelectField name="ownerKind" label={t('ownerKind')} required defaultValue="COMMUNITY"
+                         options={['COMMUNITY', 'BODY', 'DISTRICT', 'GROUP'].map(v => ({value: v, label: t(`ownerKinds.${v}`)}))}/>
+            <TextField name="ownerRef" label={t('ownerRef')} required defaultValue="KAWIARNIA" maxLength={40}/>
+            <SelectField name="purpose" label={t('purpose')} required defaultValue="GENERAL"
+                         options={['GENERAL', 'ANNOUNCEMENTS'].map(v => ({value: v, label: t(`purposes.${v}`)}))}/>
+            <SelectField name="provider" label={t('provider')} required defaultValue="GOOGLE_CHAT"
+                         options={['GOOGLE_CHAT', 'PANEL_NATIVE'].map(v => ({value: v, label: t(`providers.${v}`)}))}/>
+            <TextField name="membershipGroup" label={t('membershipGroup')} type="email" maxLength={200}/>
+        </details>
     </ActionForm>;
 }
 
@@ -75,7 +78,7 @@ export function BindingRow({binding, importEnabled}: { binding: ChatBinding; imp
                 <ActionForm action={reconnectBindingAction.bind(null, binding.id)} submitLabel={t('reconnect')}
                             successMessage={t('reconnected')} ariaLabel={t('reconnect')}>
                     <TextField name="spaceName" label={t('spaceName')} required
-                               placeholder="spaces/AAAA…" maxLength={120}/>
+                               placeholder="https://chat.google.com/room/AAAA…" maxLength={300}/>
                 </ActionForm>
             </details>
             {binding.provider === 'GOOGLE_CHAT' &&
