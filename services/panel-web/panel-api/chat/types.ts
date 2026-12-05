@@ -1,0 +1,108 @@
+/*
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import * as z from "zod";
+
+export const SPACE_TYPES = ['SPACE', 'GROUP_CHAT', 'DIRECT_MESSAGE'] as const;
+
+export const spaceSchema = z.object({
+    name: z.string(),
+    displayName: z.string().nullish().transform(value => value ?? ''),
+    type: z.enum(SPACE_TYPES).catch('SPACE'),
+    lastActiveTime: z.string().nullish(),
+    unread: z.boolean().default(false),
+});
+
+export const spacePageSchema = z.object({
+    spaces: z.array(spaceSchema).default([]),
+    nextPageToken: z.string().nullish(),
+});
+
+export const senderSchema = z.object({
+    name: z.string().default(''),
+    displayName: z.string().nullish().transform(value => value ?? ''),
+    type: z.string().default('HUMAN'),
+});
+
+export const attachmentSchema = z.object({
+    name: z.string(),
+    contentName: z.string().nullish().transform(value => value ?? ''),
+    contentType: z.string().nullish().transform(value => value ?? 'application/octet-stream'),
+});
+
+export const reactionSchema = z.object({
+    emoji: z.string(),
+    count: z.number().default(0),
+});
+
+export const quotedSchema = z.object({
+    name: z.string(),
+    sender: z.string().nullish().transform(value => value ?? ''),
+    text: z.string().nullish().transform(value => value ?? ''),
+});
+
+export const messageSchema = z.object({
+    name: z.string(),
+    sender: senderSchema,
+    text: z.string().nullish().transform(value => value ?? ''),
+    formattedText: z.string().nullish().transform(value => value ?? ''),
+    createTime: z.string().nullish(),
+    lastUpdateTime: z.string().nullish(),
+    thread: z.string().nullish().transform(value => value ?? ''),
+    threadReply: z.boolean().default(false),
+    mine: z.boolean().default(false),
+    quotedMessage: quotedSchema.nullish(),
+    attachments: z.array(attachmentSchema).default([]),
+    reactions: z.array(reactionSchema).default([]),
+});
+
+export const messagePageSchema = z.object({
+    messages: z.array(messageSchema).default([]),
+    nextPageToken: z.string().nullish(),
+});
+
+export const directResultSchema = z.object({space: z.string()});
+
+export const postBodySchema = z.object({
+    text: z.string().min(1).max(32000),
+    thread: z.string().max(300).regex(/^spaces\/[A-Za-z0-9_-]{1,128}\/threads\/[A-Za-z0-9_.-]{1,256}$/).optional(),
+});
+
+export const editBodySchema = z.object({
+    text: z.string().min(1).max(32000),
+});
+
+export const reactionBodySchema = z.object({
+    emoji: z.string().min(1).max(64),
+});
+
+export const directBodySchema = z.object({
+    email: z.string().min(3).max(320),
+});
+
+export type ChatSpace = z.infer<typeof spaceSchema>;
+export type ChatSpacePage = z.infer<typeof spacePageSchema>;
+export type ChatSender = z.infer<typeof senderSchema>;
+export type ChatAttachment = z.infer<typeof attachmentSchema>;
+export type ChatReaction = z.infer<typeof reactionSchema>;
+export type ChatMessage = z.infer<typeof messageSchema>;
+export type ChatMessagePage = z.infer<typeof messagePageSchema>;
+export type ChatSpaceType = typeof SPACE_TYPES[number];
+export type PostBody = z.infer<typeof postBodySchema>;
+export type EditBody = z.infer<typeof editBodySchema>;
+export type ReactionBody = z.infer<typeof reactionBodySchema>;
+export type DirectBody = z.infer<typeof directBodySchema>;

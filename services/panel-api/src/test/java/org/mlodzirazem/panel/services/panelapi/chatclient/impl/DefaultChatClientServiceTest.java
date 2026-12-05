@@ -1,0 +1,284 @@
+/*
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package org.mlodzirazem.panel.services.panelapi.chatclient.impl;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.MappingBuilder;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
+import org.mlodzirazem.panel.services.panelapi.audit.AuditPayload;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientException;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.AttachmentContent;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessagePage;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessageView;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostRequest;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceType;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+import java.util.Optional;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.patch;
+import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.eq;
+
+class DefaultChatClientServiceTest {
+    private static final WireMockServer CHAT = new WireMockServer(options().dynamicPort());
+
+    private final GoogleUserTokens tokens = Mockito.mock(GoogleUserTokens.class);
+    private final AuditLog audit = Mockito.mock(AuditLog.class);
+    private DefaultChatClientService service;
+
+    @BeforeAll
+    static void start() {
+        CHAT.start();
+    }
+
+    @AfterAll
+    static void stop() {
+        CHAT.stop();
+    }
+
+    @BeforeEach
+    void setUp() {
+        CHAT.resetAll();
+        Mockito.when(tokens.access(eq(7L), anySet())).thenReturn(Optional.of(new GoogleAccess("tok", "me@mlodzirazem.org")));
+        Mockito.when(tokens.access(eq(8L), anySet())).thenReturn(Optional.empty());
+        service = new DefaultChatClientService(tokens, new ChatApiClient("http://localhost:" + CHAT.port()), audit, 30);
+    }
+
+    private static void json(MappingBuilder mapping, String body) {
+        CHAT.stubFor(mapping.willReturn(aResponse().withHeader("Content-Type", "application/json").withBody(body)));
+    }
+
+    @Test
+    void spacesCarryUnreadStateAndDirectNamesFromMembers() {
+        json(get(urlPathEqualTo("/v1/spaces")), """
+            {"spaces":[
+            {"name":"spaces/AAA","spaceType":"SPACE","displayName":"Zarząd","lastActiveTime":"2026-12-05T10:00:00Z"},
+            {"name":"spaces/BBB","spaceType":"DIRECT_MESSAGE","lastActiveTime":"2026-12-05T11:00:00Z"}],
+            "nextPageToken":"next"}
+            """);
+        json(get(urlPathEqualTo("/v1/users/me/spaces/AAA/spaceReadState")), "{\"lastReadTime\":\"2026-12-05T09:00:00Z\"}");
+        json(get(urlPathEqualTo("/v1/users/me/spaces/BBB/spaceReadState")), "{\"lastReadTime\":\"2026-12-05T12:00:00Z\"}");
+        json(get(urlPathEqualTo("/v1/spaces/BBB/members")), """
+            {"memberships":[{"member":{"name":"users/1","displayName":"Ja","email":"me@mlodzirazem.org"}},
+            {"member":{"name":"users/2","displayName":"Jan Kowalski","email":"jan@mlodzirazem.org"}}]}
+            """);
+
+        SpacePage page = service.spaces(7, null);
+
+        assertThat(page.nextPageToken()).isEqualTo("next");
+        assertThat(page.spaces()).extracting("name").containsExactly("spaces/BBB", "spaces/AAA");
+        assertThat(page.spaces().get(0).displayName()).isEqualTo("Jan Kowalski");
+        assertThat(page.spaces().get(0).type()).isEqualTo(SpaceType.DIRECT_MESSAGE);
+        assertThat(page.spaces().get(0).unread()).isFalse();
+        assertThat(page.spaces().get(1).unread()).isTrue();
+        CHAT.verify(getRequestedFor(urlPathEqualTo("/v1/spaces")).withHeader("Authorization", equalTo("Bearer tok")));
+    }
+
+    @Test
+    void messagesAreParsedWithThreadsReactionsAttachmentsAndOwnership() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages")), """
+            {"messages":[
+            {"name":"spaces/AAA/messages/m1.m1","sender":{"name":"users/1","displayName":"Ja","type":"HUMAN","email":"me@mlodzirazem.org"},
+            "text":"Cześć","formattedText":"*Cześć*","createTime":"2026-12-05T10:00:00Z","thread":{"name":"spaces/AAA/threads/t1"},
+            "threadReply":true,
+            "quotedMessageMetadata":{"name":"spaces/AAA/messages/m0.m0","quotedMessageSnapshot":{"sender":"Jan","text":"Pierwsza"}},
+            "attachment":[{"name":"spaces/AAA/messages/m1.m1/attachments/a1","contentName":"plan.pdf","contentType":"application/pdf"}],
+            "emojiReactionSummaries":[{"emoji":{"unicode":"👍"},"reactionCount":2}]},
+            {"name":"spaces/AAA/messages/m2.m2","sender":{"name":"users/2","displayName":"Jan","type":"HUMAN","email":"jan@mlodzirazem.org"},"text":"Hej"}]}
+            """);
+
+        MessagePage page = service.messages(7, "spaces~AAA", null, "spaces~AAA~threads~t1");
+
+        CHAT.verify(getRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages"))
+            .withQueryParam("orderBy", equalTo("createTime DESC"))
+            .withQueryParam("filter", equalTo("thread.name = \"spaces/AAA/threads/t1\"")));
+        MessageView first = page.messages().get(0);
+        assertThat(first.mine()).isTrue();
+        assertThat(first.threadReply()).isTrue();
+        assertThat(first.formattedText()).isEqualTo("*Cześć*");
+        assertThat(first.quotedMessage().text()).isEqualTo("Pierwsza");
+        assertThat(first.attachments().get(0).contentName()).isEqualTo("plan.pdf");
+        assertThat(first.reactions().get(0).count()).isEqualTo(2);
+        assertThat(page.messages().get(1).mine()).isFalse();
+        assertThat(page.messages().get(1).formattedText()).isEqualTo("Hej");
+    }
+
+    @Test
+    void postRepliesInTheThreadAndAuditsWithoutContent() {
+        json(post(urlPathEqualTo("/v1/spaces/AAA/messages")), "{\"name\":\"spaces/AAA/messages/m9.m9\",\"text\":\"Tajne\"}");
+
+        MessageView sent = service.post(7, "spaces~AAA", new PostRequest("Tajne", "spaces/AAA/threads/t1"));
+
+        assertThat(sent.mine()).isTrue();
+        CHAT.verify(postRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages"))
+            .withQueryParam("messageReplyOption", equalTo("REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD"))
+            .withRequestBody(equalToJson("{\"text\":\"Tajne\",\"thread\":{\"name\":\"spaces/AAA/threads/t1\"}}")));
+        ArgumentCaptor<AuditPayload> payload = ArgumentCaptor.forClass(AuditPayload.class);
+        Mockito.verify(audit).record(eq("CHAT_MESSAGE_SENT"), payload.capture());
+        assertThat(payload.getValue().ids()).containsEntry("memberId", 7L);
+        assertThat(payload.getValue().toString()).doesNotContain("Tajne");
+    }
+
+    @Test
+    void threadFromAnotherSpaceAndEmptyTextAreRejected() {
+        assertThatThrownBy(() -> service.post(7, "spaces~AAA", new PostRequest("x", "spaces/BBB/threads/t1")))
+            .isInstanceOf(ChatClientException.class);
+        assertThatThrownBy(() -> service.post(7, "spaces~AAA", new PostRequest("   ", null)))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getCode()).isEqualTo("EMPTY_TEXT"));
+        assertThat(CHAT.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void editUsesTheTextMaskAndDeleteCallsDelete() {
+        json(patch(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")), "{\"name\":\"spaces/AAA/messages/m1.m1\",\"text\":\"Nowe\"}");
+        json(delete(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")), "{}");
+
+        assertThat(service.edit(7, "spaces~AAA~messages~m1.m1", "Nowe").text()).isEqualTo("Nowe");
+        service.delete(7, "spaces~AAA~messages~m1.m1");
+
+        CHAT.verify(patchRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")).withQueryParam("updateMask", equalTo("text")));
+        CHAT.verify(deleteRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")));
+    }
+
+    @Test
+    void ownReactionIsFoundByEmailAndDeleted() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions")), """
+            {"reactions":[
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r1","user":{"name":"users/2","email":"jan@mlodzirazem.org"}},
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r2","user":{"name":"users/1","email":"me@mlodzirazem.org"}}]}
+            """);
+        json(delete(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r2")), "{}");
+
+        service.removeReaction(7, "spaces~AAA~messages~m1.m1", "👍");
+
+        CHAT.verify(getRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions"))
+            .withQueryParam("filter", equalTo("emoji.unicode = \"👍\"")));
+        CHAT.verify(deleteRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r2")));
+        CHAT.verify(0, deleteRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r1")));
+    }
+
+    @Test
+    void emojiWithQuotesIsRejected() {
+        assertThatThrownBy(() -> service.addReaction(7, "spaces~AAA~messages~m1.m1", "\"x"))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_EMOJI"));
+    }
+
+    @Test
+    void markReadPatchesTheReadState() {
+        json(patch(urlPathEqualTo("/v1/users/me/spaces/AAA/spaceReadState")), "{}");
+
+        service.markRead(7, "spaces~AAA");
+
+        CHAT.verify(patchRequestedFor(urlPathEqualTo("/v1/users/me/spaces/AAA/spaceReadState"))
+            .withQueryParam("updateMask", equalTo("lastReadTime")));
+    }
+
+    @Test
+    void directFindsAnExistingConversation() {
+        json(get(urlPathEqualTo("/v1/spaces:findDirectMessage")), "{\"name\":\"spaces/DDD\"}");
+
+        assertThat(service.direct(7, "jan@mlodzirazem.org").space()).isEqualTo("spaces/DDD");
+        CHAT.verify(0, postRequestedFor(urlPathEqualTo("/v1/spaces:setup")));
+    }
+
+    @Test
+    void directCreatesTheConversationWhenNoneExists() {
+        CHAT.stubFor(get(urlPathEqualTo("/v1/spaces:findDirectMessage")).willReturn(aResponse().withStatus(404)));
+        json(post(urlPathEqualTo("/v1/spaces:setup")), "{\"name\":\"spaces/NEW\"}");
+
+        assertThat(service.direct(7, "jan@mlodzirazem.org").space()).isEqualTo("spaces/NEW");
+        CHAT.verify(postRequestedFor(urlPathEqualTo("/v1/spaces:setup")).withRequestBody(equalToJson(
+            "{\"space\":{\"spaceType\":\"DIRECT_MESSAGE\"},\"memberships\":[{\"member\":{\"name\":\"users/jan@mlodzirazem.org\",\"type\":\"HUMAN\"}}]}")));
+    }
+
+    @Test
+    void directRejectsMalformedAddresses() {
+        assertThatThrownBy(() -> service.direct(7, "not an address"))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_EMAIL"));
+    }
+
+    @Test
+    void attachmentIsDownloadedThroughTheMediaApi() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")), """
+            {"name":"spaces/AAA/messages/m1.m1","attachment":[{"name":"spaces/AAA/messages/m1.m1/attachments/a1",
+            "contentName":"plan.pdf","contentType":"application/pdf","source":"UPLOADED_CONTENT",
+            "attachmentDataRef":{"resourceName":"RES123"}}]}
+            """);
+        CHAT.stubFor(get(urlPathEqualTo("/v1/media/RES123")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/pdf").withBody("PDF")));
+
+        AttachmentContent content = service.attachment(7, "spaces~AAA~messages~m1.m1~attachments~a1");
+
+        assertThat(content.filename()).isEqualTo("plan.pdf");
+        assertThat(new String(content.data())).isEqualTo("PDF");
+        CHAT.verify(getRequestedFor(urlPathEqualTo("/v1/media/RES123")).withQueryParam("alt", equalTo("media")));
+    }
+
+    @Test
+    void driveAttachmentsAreNotDownloadable() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")), """
+            {"attachment":[{"name":"spaces/AAA/messages/m1.m1/attachments/a1","source":"DRIVE_FILE","driveDataRef":{"driveFileId":"x"}}]}
+            """);
+
+        assertThatThrownBy(() -> service.attachment(7, "spaces~AAA~messages~m1.m1~attachments~a1"))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getCode()).isEqualTo("CHAT_ATTACHMENT_UNSUPPORTED"));
+    }
+
+    @Test
+    void withoutAGrantNothingIsCalled() {
+        assertThatThrownBy(() -> service.spaces(8, null))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getKind()).isEqualTo(ChatClientException.Kind.GRANT_REQUIRED));
+        assertThat(CHAT.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void scopeProblemsAreReportedAsAMissingGrantAndOtherForbiddenAsForbidden() {
+        CHAT.stubFor(get(urlPathEqualTo("/v1/spaces/AAA/messages")).willReturn(aResponse().withStatus(403)
+            .withBody("{\"error\":{\"status\":\"PERMISSION_DENIED\",\"details\":[{\"reason\":\"ACCESS_TOKEN_SCOPE_INSUFFICIENT\"}]}}")));
+        CHAT.stubFor(get(urlPathEqualTo("/v1/spaces/BBB/messages")).willReturn(aResponse().withStatus(403)
+            .withBody("{\"error\":{\"status\":\"PERMISSION_DENIED\"}}")));
+
+        assertThatThrownBy(() -> service.messages(7, "spaces~AAA", null, null))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getKind()).isEqualTo(ChatClientException.Kind.GRANT_REQUIRED));
+        assertThatThrownBy(() -> service.messages(7, "spaces~BBB", null, null))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getKind()).isEqualTo(ChatClientException.Kind.FORBIDDEN));
+    }
+}

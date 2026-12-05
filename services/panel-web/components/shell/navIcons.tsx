@@ -18,6 +18,7 @@
 import React from "react";
 import {
     BuildingsIcon,
+    ChatCircleDotsIcon,
     CoffeeIcon,
     EnvelopeSimpleIcon,
     GearSixIcon,
@@ -35,6 +36,7 @@ import type { NavIcon } from "@/components/shell/nav";
 export const NAV_ICONS: Record<NavIcon, React.ReactNode> = {
     start: <HouseIcon aria-hidden/>,
     community: <CoffeeIcon aria-hidden/>,
+    chat: <ChatCircleDotsIcon aria-hidden/>,
     dashboard: <SquaresFourIcon aria-hidden/>,
     profile: <IdentificationCardIcon aria-hidden/>,
     members: <UsersThreeIcon aria-hidden/>,

@@ -1,0 +1,445 @@
+/*
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package org.mlodzirazem.panel.services.panelapi.chatclient.impl;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
+import org.mlodzirazem.panel.services.panelapi.audit.AuditPayload;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientException;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.AttachmentContent;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.DirectResult;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessagePage;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessageView;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostRequest;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceSummary;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceType;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientService;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleScopes;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
+import tools.jackson.databind.JsonNode;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.regex.Pattern;
+
+class DefaultChatClientService implements ChatClientService {
+    static final int CHAT_CONCURRENCY = 6;
+    static final int PAGE_SIZE = 50;
+    static final int MAX_TEXT_BYTES = 32000;
+    private static final String SPACE_PATTERN = "spaces/[A-Za-z0-9_-]{1,128}";
+    private static final Pattern SPACE = Pattern.compile(SPACE_PATTERN);
+    private static final Pattern MESSAGE = Pattern.compile(SPACE_PATTERN + "/messages/[A-Za-z0-9_.-]{1,256}");
+    private static final Pattern THREAD = Pattern.compile(SPACE_PATTERN + "/threads/[A-Za-z0-9_.-]{1,256}");
+    private static final Pattern ATTACHMENT = Pattern.compile(
+        SPACE_PATTERN + "/messages/[A-Za-z0-9_.-]{1,256}/attachments/[A-Za-z0-9_.=+-]{1,512}");
+    private static final Pattern MEDIA = Pattern.compile("[A-Za-z0-9_.=+/-]{1,2048}");
+    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9.-]{1,255}");
+    private static final Pattern PAGE_TOKEN = Pattern.compile("[A-Za-z0-9_=+/.-]{1,1024}");
+
+    private static final Set<String> SPACES_SCOPES = Set.of(GoogleScopes.CHAT_SPACES_READONLY,
+        GoogleScopes.CHAT_READSTATE, GoogleScopes.CHAT_MEMBERSHIPS);
+    private static final Set<String> MESSAGES_SCOPES = Set.of(GoogleScopes.CHAT_MESSAGES);
+    private static final Set<String> READ_SCOPES = Set.of(GoogleScopes.CHAT_READSTATE);
+    private static final Set<String> FIND_SCOPES = Set.of(GoogleScopes.CHAT_SPACES_READONLY);
+    private static final Set<String> SETUP_SCOPES = Set.of(GoogleScopes.CHAT_SPACES_READONLY,
+        GoogleScopes.CHAT_SPACES_CREATE);
+
+    private record Key(long memberId, String value) {
+    }
+
+    private final GoogleUserTokens tokens;
+    private final ChatApiClient client;
+    private final AuditLog auditLog;
+    private final Cache<Key, String> names;
+    private final Cache<Long, String> selves;
+
+    DefaultChatClientService(GoogleUserTokens tokens, ChatApiClient client, AuditLog auditLog, int cacheSeconds) {
+        this.tokens = tokens;
+        this.client = client;
+        this.auditLog = auditLog;
+        this.names = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
+        this.selves = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofMinutes(30)).build();
+    }
+
+    @Override
+    public SpacePage spaces(long memberId, @Nullable String pageToken) {
+        checkToken(pageToken);
+        GoogleAccess access = access(memberId, SPACES_SCOPES);
+        JsonNode page = client.spaces(access, pageToken, PAGE_SIZE);
+        List<JsonNode> wanted = new ArrayList<>();
+
+        for (JsonNode space : page.path("spaces")) {
+            if (SPACE.matcher(space.path("name").asString("")).matches()) {
+                wanted.add(space);
+            }
+        }
+
+        List<SpaceSummary> spaces = new ArrayList<>(parallel(wanted, space -> summary(memberId, access, space)));
+        spaces.sort(Comparator.comparing((SpaceSummary s) -> s.lastActiveTime() == null ? "" : s.lastActiveTime()).reversed());
+
+        return new SpacePage(List.copyOf(spaces), ChatMessageParser.optional(page.path("nextPageToken").asString("")));
+    }
+
+    @Override
+    public MessagePage messages(long memberId, String space, @Nullable String pageToken, @Nullable String thread) {
+        String spaceName = resource(space, SPACE);
+        String threadName = thread == null || thread.isBlank() ? null : resource(thread, THREAD);
+        checkToken(pageToken);
+        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
+        JsonNode page = client.messages(access, spaceName, pageToken, threadName, PAGE_SIZE);
+        List<MessageView> out = new ArrayList<>();
+
+        for (JsonNode node : page.path("messages")) {
+            out.add(view(memberId, access, node));
+        }
+
+        return new MessagePage(List.copyOf(out), ChatMessageParser.optional(page.path("nextPageToken").asString("")));
+    }
+
+    @Override
+    public MessageView post(long memberId, String space, PostRequest request) {
+        String spaceName = resource(space, SPACE);
+        String text = text(request.text());
+        String thread = request.thread() == null || request.thread().isBlank() ? null : resource(request.thread(), THREAD);
+
+        if (thread != null && !thread.startsWith(spaceName + "/")) {
+            throw ChatClientException.invalid("INVALID_ID", "The identifier is not valid");
+        }
+
+        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
+        JsonNode created = client.post(access, spaceName, text, thread);
+        auditLog.record("CHAT_MESSAGE_SENT", AuditPayload.of("memberId", memberId));
+
+        return ChatMessageParser.message(created, true);
+    }
+
+    @Override
+    public MessageView edit(long memberId, String message, String text) {
+        String name = resource(message, MESSAGE);
+        String body = text(text);
+        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
+
+        return ChatMessageParser.message(client.edit(access, name, body), true);
+    }
+
+    @Override
+    public void delete(long memberId, String message) {
+        String name = resource(message, MESSAGE);
+        client.delete(access(memberId, MESSAGES_SCOPES), name);
+    }
+
+    @Override
+    public void addReaction(long memberId, String message, String emoji) {
+        String name = resource(message, MESSAGE);
+        String unicode = emoji(emoji);
+        JsonNode created = client.addReaction(access(memberId, MESSAGES_SCOPES), name, unicode);
+        String user = created.path("user").path("name").asString("");
+
+        if (!user.isEmpty()) {
+            selves.put(memberId, user);
+        }
+    }
+
+    @Override
+    public void removeReaction(long memberId, String message, String emoji) {
+        String name = resource(message, MESSAGE);
+        String unicode = emoji(emoji);
+        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
+        String self = selves.getIfPresent(memberId);
+
+        for (JsonNode reaction : client.reactions(access, name, unicode).path("reactions")) {
+            JsonNode user = reaction.path("user");
+            String reactionName = reaction.path("name").asString("");
+            boolean mine = access.email().equalsIgnoreCase(user.path("email").asString(""))
+                || (self != null && self.equals(user.path("name").asString("")));
+
+            if (mine && reactionName.startsWith(name + "/reactions/")
+                && MEDIA.matcher(reactionName).matches()) {
+                client.deleteReaction(access, reactionName);
+
+                return;
+            }
+        }
+
+        throw ChatClientException.notFound();
+    }
+
+    @Override
+    public void markRead(long memberId, String space) {
+        String name = resource(space, SPACE);
+        client.markRead(access(memberId, READ_SCOPES), name, Instant.now().toString());
+    }
+
+    @Override
+    public DirectResult direct(long memberId, String email) {
+        if (email == null || !EMAIL.matcher(email.strip()).matches()) {
+            throw ChatClientException.invalid("INVALID_EMAIL", "The address is not valid");
+        }
+
+        String address = email.strip();
+        GoogleAccess access = access(memberId, SETUP_SCOPES);
+        JsonNode space;
+
+        try {
+            space = client.findDirect(access, address);
+        } catch (ChatClientException e) {
+            if (e.getKind() != ChatClientException.Kind.NOT_FOUND) {
+                throw e;
+            }
+
+            space = client.setupDirect(access, address);
+        }
+
+        String name = space.path("name").asString("");
+
+        if (!SPACE.matcher(name).matches()) {
+            throw ChatClientException.upstream();
+        }
+
+        return new DirectResult(name);
+    }
+
+    @Override
+    public AttachmentContent attachment(long memberId, String attachment) {
+        String name = resource(attachment, ATTACHMENT);
+        String messageName = name.substring(0, name.indexOf("/attachments/"));
+        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
+
+        for (JsonNode item : client.message(access, messageName).path("attachment")) {
+            if (!name.equals(item.path("name").asString(""))) {
+                continue;
+            }
+
+            String resourceName = item.path("attachmentDataRef").path("resourceName").asString("");
+
+            if (!"UPLOADED_CONTENT".equals(item.path("source").asString("UPLOADED_CONTENT")) || resourceName.isEmpty()
+                || resourceName.contains("..") || !MEDIA.matcher(resourceName).matches()) {
+                throw ChatClientException.invalid("CHAT_ATTACHMENT_UNSUPPORTED", "The attachment cannot be downloaded");
+            }
+
+            byte[] data = client.download(access, resourceName);
+            String filename = item.path("contentName").asString("attachment");
+            String type = item.path("contentType").asString("application/octet-stream");
+
+            return new AttachmentContent(filename.isEmpty() ? "attachment" : filename, type, data);
+        }
+
+        throw ChatClientException.notFound();
+    }
+
+    private SpaceSummary summary(long memberId, GoogleAccess access, JsonNode space) {
+        String name = space.path("name").asString();
+        SpaceType type = ChatMessageParser.spaceType(space);
+        String lastActive = space.path("lastActiveTime").asString("");
+        String displayName = space.path("displayName").asString("");
+
+        if (displayName.isEmpty() && type != SpaceType.SPACE) {
+            displayName = peers(memberId, access, name);
+        }
+
+        return new SpaceSummary(name, displayName, type, ChatMessageParser.optional(lastActive),
+            unread(access, name, lastActive));
+    }
+
+    private boolean unread(GoogleAccess access, String space, String lastActive) {
+        if (lastActive.isEmpty()) {
+            return false;
+        }
+
+        JsonNode state;
+
+        try {
+            state = client.readState(access, space);
+        } catch (ChatClientException e) {
+            if (e.getKind() == ChatClientException.Kind.NOT_FOUND) {
+                return false;
+            }
+
+            throw e;
+        }
+
+        String lastRead = state.path("lastReadTime").asString("");
+
+        if (lastRead.isEmpty()) {
+            return false;
+        }
+
+        try {
+            return Instant.parse(lastActive).isAfter(Instant.parse(lastRead));
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
+    private String peers(long memberId, GoogleAccess access, String space) {
+        Key key = new Key(memberId, space);
+        String cached = names.getIfPresent(key);
+
+        if (cached != null) {
+            return cached;
+        }
+
+        Set<String> display = new LinkedHashSet<>();
+
+        for (JsonNode membership : client.members(access, space).path("memberships")) {
+            JsonNode member = membership.path("member");
+            String email = member.path("email").asString("");
+
+            if (!email.isEmpty() && email.equalsIgnoreCase(access.email())) {
+                String self = member.path("name").asString("");
+
+                if (!self.isEmpty()) {
+                    selves.put(memberId, self);
+                }
+
+                continue;
+            }
+
+            String name = member.path("displayName").asString("");
+
+            if (!name.isEmpty() && display.size() < 5) {
+                display.add(name);
+            }
+        }
+
+        String joined = String.join(", ", display);
+        names.put(key, joined);
+
+        return joined;
+    }
+
+    private MessageView view(long memberId, GoogleAccess access, JsonNode node) {
+        String email = ChatMessageParser.senderEmail(node);
+        String sender = ChatMessageParser.senderName(node);
+        String self = selves.getIfPresent(memberId);
+        boolean mine = access.email().equalsIgnoreCase(email) && !email.isEmpty();
+
+        if (mine && !sender.isEmpty()) {
+            selves.put(memberId, sender);
+        } else if (self != null && self.equals(sender)) {
+            mine = true;
+        }
+
+        return ChatMessageParser.message(node, mine);
+    }
+
+    private GoogleAccess access(long memberId, Set<String> scopes) {
+        return tokens.access(memberId, scopes).orElseThrow(ChatClientException::grantRequired);
+    }
+
+    private static String resource(String ref, Pattern pattern) {
+        String name = ref.replace('~', '/');
+
+        if (!pattern.matcher(name).matches()) {
+            throw ChatClientException.invalid("INVALID_ID", "The identifier is not valid");
+        }
+
+        return name;
+    }
+
+    private static void checkToken(@Nullable String pageToken) {
+        if (pageToken != null && !pageToken.isEmpty() && !PAGE_TOKEN.matcher(pageToken).matches()) {
+            throw ChatClientException.invalid("INVALID_PAGE_TOKEN", "The page token is not valid");
+        }
+    }
+
+    private static String text(@Nullable String value) {
+        if (value == null || value.isBlank()) {
+            throw ChatClientException.invalid("EMPTY_TEXT", "The message is empty");
+        }
+
+        if (value.getBytes(StandardCharsets.UTF_8).length > MAX_TEXT_BYTES) {
+            throw ChatClientException.invalid("TEXT_TOO_LONG", "The message is too long");
+        }
+
+        return value;
+    }
+
+    private static String emoji(@Nullable String value) {
+        if (value == null || value.isBlank() || value.length() > 64) {
+            throw ChatClientException.invalid("INVALID_EMOJI", "The emoji is not valid");
+        }
+
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+
+            if (c == '"' || c == '\\' || Character.isISOControl(c)) {
+                throw ChatClientException.invalid("INVALID_EMOJI", "The emoji is not valid");
+            }
+        }
+
+        return value;
+    }
+
+    private static <I, O> List<O> parallel(List<I> items, java.util.function.Function<I, O> task) {
+        if (items.size() <= 1) {
+            return items.stream().map(task).toList();
+        }
+
+        Semaphore permits = new Semaphore(CHAT_CONCURRENCY);
+
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<O>> futures = new ArrayList<>();
+
+            for (I item : items) {
+                futures.add(executor.submit(() -> {
+                    permits.acquire();
+
+                    try {
+                        return task.apply(item);
+                    } finally {
+                        permits.release();
+                    }
+                }));
+            }
+
+            List<O> out = new ArrayList<>();
+
+            for (Future<O> future : futures) {
+                out.add(future.get());
+            }
+
+            return out;
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof ChatClientException c) {
+                throw c;
+            }
+
+            throw ChatClientException.upstream();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw ChatClientException.upstream();
+        }
+    }
+}
