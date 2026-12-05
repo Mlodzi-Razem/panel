@@ -20,6 +20,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ArrowSquareOutIcon, CoffeeIcon, FolderOpenIcon, GearIcon } from "@phosphor-icons/react/ssr";
 import Composer from "@/components/community/Composer";
+import ConnectGoogleButton from "@/components/community/ConnectGoogleButton";
 import ThreadCard from "@/components/community/ThreadCard";
 import styles from "@/components/community/Kawiarnia.module.scss";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
@@ -77,6 +78,7 @@ export default async function KawiarniaPage({searchParams}: { searchParams: Sear
             {degraded && <strong>{t(`banner.${feed.status}`)}</strong>}
             {demo && <p>{t('demoData')}</p>}
             {feed.status === 'MISSING' && me.canManageBodies && <p><Link href="/kawiarnia/ustawienia">{t('banner.fix')}</Link></p>}
+            {feed.status === 'GRANT_REQUIRED' && <p><ConnectGoogleButton/></p>}
         </Notice>}
         <div className={styles.columns}>
             <div className={styles.column}>

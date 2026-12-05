@@ -89,6 +89,15 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
 
     @Override
     public List<ChatThread> listThreads(String spaceName, int limit) {
+        return listThreadsWith(() -> tokens.bearer(scope()), spaceName, limit);
+    }
+
+    @Override
+    public List<ChatThread> listThreadsAs(String bearer, String spaceName, int limit) {
+        return listThreadsWith(() -> bearer, spaceName, limit);
+    }
+
+    private List<ChatThread> listThreadsWith(Supplier<String> bearer, String spaceName, int limit) {
         String since = clock.instant().minus(Duration.ofDays(WINDOW_DAYS)).toString();
         List<JsonNode> messages = new ArrayList<>();
         String pageToken = null;
@@ -108,7 +117,7 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
 
                     return uri.build(CommunityProperties.spaceId(spaceName));
                 })
-                .header("Authorization", "Bearer " + tokens.bearer(scope()))
+                .header("Authorization", "Bearer " + bearer.get())
                 .retrieve().body(String.class));
 
             body.path("messages").forEach(messages::add);
@@ -151,6 +160,15 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
 
     @Override
     public ChatThread createThread(String spaceName, String text) {
+        return createThreadWith(() -> tokens.bearer(scope()), spaceName, text);
+    }
+
+    @Override
+    public ChatThread createThreadAs(String bearer, String spaceName, String text) {
+        return createThreadWith(() -> bearer, spaceName, text);
+    }
+
+    private ChatThread createThreadWith(Supplier<String> bearer, String spaceName, String text) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("text", text);
         request.put("thread", Map.of("threadKey", "panel-" + UUID.randomUUID()));
@@ -159,7 +177,7 @@ final class GoogleChatSpaceClient implements ChatSpaceClient {
             .uri(b -> b.scheme("https").host("chat.googleapis.com").path("/v1/spaces/{space}/messages")
                 .queryParam("messageReplyOption", "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD")
                 .build(CommunityProperties.spaceId(spaceName)))
-            .header("Authorization", "Bearer " + tokens.bearer(scope()))
+            .header("Authorization", "Bearer " + bearer.get())
             .contentType(MediaType.APPLICATION_JSON)
             .body(request)
             .retrieve().body(String.class));

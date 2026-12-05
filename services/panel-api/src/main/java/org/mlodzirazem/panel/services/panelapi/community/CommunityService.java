@@ -17,6 +17,9 @@
 
 package org.mlodzirazem.panel.services.panelapi.community;
 
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleScopes;
+import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
@@ -41,6 +44,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -57,6 +61,7 @@ public class CommunityService {
     private final AuditLog auditLog;
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final GoogleUserTokens userTokens;
 
     private static final java.util.regex.Pattern MENTION = java.util.regex.Pattern.compile("(?<![\\w.@])@([a-z0-9][a-z0-9._-]{1,63})");
 
@@ -77,15 +82,29 @@ public class CommunityService {
             } else if (chat.mode() == ChatMode.DISABLED) {
                 status = "DISABLED";
             } else {
-                try {
-                    archive.syncThreads(binding, chat.listThreads(binding.getSpaceName(), FEED_LIMIT));
-                    bindings.markSeen(binding);
-                } catch (CommunityBackendException e) {
-                    if (e.isGone()) {
-                        bindings.markMissing(binding, e.code());
-                        status = "MISSING";
-                    } else {
-                        status = "UNAVAILABLE";
+                Optional<GoogleAccess> access = userAccess(actor);
+
+                if (chat.mode() != ChatMode.GOOGLE) {
+                    try {
+                        archive.syncThreads(binding, chat.listThreads(binding.getSpaceName(), FEED_LIMIT));
+                        bindings.markSeen(binding);
+                    } catch (CommunityBackendException e) {
+                        if (e.isGone()) {
+                            bindings.markMissing(binding, e.code());
+                            status = "MISSING";
+                        } else {
+                            status = "UNAVAILABLE";
+                        }
+                    }
+                } else if (access.isEmpty()) {
+                    status = "GRANT_REQUIRED";
+                } else {
+                    try {
+                        archive.syncThreads(binding,
+                            chat.listThreadsAs(access.get().accessToken(), binding.getSpaceName(), FEED_LIMIT));
+                        bindings.markSeen(binding);
+                    } catch (CommunityBackendException e) {
+                        status = e.isGone() ? "NO_ACCESS" : "UNAVAILABLE";
                     }
                 }
             }
@@ -100,6 +119,14 @@ public class CommunityService {
             new CommunityFeed.Info(binding.getId(), binding.getProvider(), binding.getDisplayNameCached(), binding.getState(),
                 binding.getDriveFolderUrl()),
             writable, writable && !google, spaceUrl, shown, sidebar(all));
+    }
+
+    private Optional<GoogleAccess> userAccess(CommunityActor actor) {
+        if (chat.mode() != ChatMode.GOOGLE) {
+            return Optional.empty();
+        }
+
+        return userTokens.access(actor.memberId(), Set.of(GoogleScopes.CHAT_MESSAGES));
     }
 
     public CommunityThread createThread(CommunityActor actor, @Nullable PostKind kind, @Nullable String topic,
@@ -122,18 +149,27 @@ public class CommunityService {
         }
 
         TChatBinding binding = writable();
-        String encoded = PostFormat.encode(kind, topic, body, cleanOptions, actor.label());
         ChatThread created;
 
         if (binding.getProvider().equals(ChatBindingService.PANEL_NATIVE)) {
-            created = archive.appendNative(binding, null, encoded, actor.memberId());
+            created = archive.appendNative(binding, null, PostFormat.encode(kind, topic, body, cleanOptions, actor.label()),
+                actor.memberId());
         } else {
+            Optional<GoogleAccess> access = userAccess(actor);
+
             try {
-                created = chat.createThread(binding.getSpaceName(), encoded);
+                created = access.isPresent()
+                    ? chat.createThreadAs(access.get().accessToken(), binding.getSpaceName(),
+                        PostFormat.encode(kind, topic, body, cleanOptions, null))
+                    : chat.createThread(binding.getSpaceName(), PostFormat.encode(kind, topic, body, cleanOptions, actor.label()));
             } catch (CommunityBackendException e) {
-                if (e.isGone()) {
+                if (e.isGone() && access.isEmpty()) {
                     bindings.markMissing(binding, e.code());
                     throw new ConflictException("COMMUNITY_SPACE_MISSING", "The space is gone; the community is read-only");
+                }
+
+                if (e.isGone()) {
+                    throw new ConflictException("COMMUNITY_NO_ACCESS", "The space is not reachable for this account");
                 }
 
                 throw new ConflictException("COMMUNITY_UNAVAILABLE", "The space did not accept the post (" + e.code() + ")");

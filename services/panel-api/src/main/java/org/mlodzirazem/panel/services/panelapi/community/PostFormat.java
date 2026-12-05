@@ -46,7 +46,8 @@ public final class PostFormat {
     ) {
     }
 
-    public static String encode(PostKind kind, @Nullable String topic, String body, List<String> options, String authorLabel) {
+    public static String encode(PostKind kind, @Nullable String topic, String body, List<String> options,
+                                @Nullable String authorLabel) {
         StringBuilder text = new StringBuilder("[").append(kind.label()).append(']');
         String cleanTopic = normalizeTopic(topic);
 
@@ -60,7 +61,9 @@ public final class PostFormat {
             text.append('\n').append(OPTION_PREFIX).append(option.strip());
         }
 
-        return text.append("\n\n— ").append(authorLabel).toString();
+        return authorLabel == null || authorLabel.isBlank()
+            ? text.toString()
+            : text.append("\n\n— ").append(authorLabel).toString();
     }
 
     public static Decoded decode(String text) {

@@ -22,6 +22,7 @@ import * as z from "zod";
 import { denyUnlessSignedIn, fail, invalid, optionalText, text } from "@/app/actions/common";
 import {
     archiveBinding,
+    updateBinding,
     clearBestAnswer,
     COMPOSABLE_KINDS,
     connectBinding,
@@ -220,6 +221,13 @@ async function bindingOperation(id: number, run: (id: number) => Promise<ApiResu
     }
     refreshBindings();
     return {ok: true};
+}
+
+export async function updateBindingAction(id: number, formData: FormData): Promise<ActionResult> {
+    return bindingOperation(id, bindingId => updateBinding(bindingId, {
+        membershipGroup: optionalText(formData, 'membershipGroup'),
+        driveFolderUrl: optionalText(formData, 'driveFolderUrl'),
+    }));
 }
 
 export async function archiveBindingAction(id: number): Promise<ActionResult> {

@@ -135,6 +135,23 @@ public class ChatBindingService {
         return view(binding);
     }
 
+    public BindingView update(CommunityActor actor, long id, @Nullable String membershipGroup, @Nullable String driveFolderUrl) {
+        requireAdmin(actor);
+        TChatBinding binding = require(id);
+
+        if (binding.getState().equals(ARCHIVED)) {
+            throw new ConflictException("BINDING_ARCHIVED", "An archived binding cannot be changed");
+        }
+
+        binding.setMembershipGroup(optionalGroup(membershipGroup));
+        binding.setDriveFolderUrl(optionalDrive(driveFolderUrl));
+        touch(binding, actor);
+        auditLog.record("community :: binding-update", AuditPayload.of("bindingId", id)
+            .withFields(List.of("membershipGroup", "driveFolderUrl")));
+
+        return view(binding);
+    }
+
     public BindingView switchToNative(CommunityActor actor, long id) {
         requireAdmin(actor);
         TChatBinding binding = require(id);

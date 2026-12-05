@@ -18,4 +18,4 @@
 export const POST_KINDS = ['DISCUSSION', 'QUESTION', 'POLL', 'PRAISE', 'ANNOUNCEMENT'] as const;
 export const COMPOSABLE_KINDS = ['DISCUSSION', 'QUESTION', 'POLL', 'PRAISE'] as const;
 export const TABS = ['ALL', 'QUESTIONS', 'ANNOUNCEMENTS', 'POLLS'] as const;
-export const FEED_STATUSES = ['OK', 'NOT_CONFIGURED', 'DISABLED', 'MISSING', 'UNAVAILABLE'] as const;
+export const FEED_STATUSES = ['OK', 'NOT_CONFIGURED', 'DISABLED', 'MISSING', 'UNAVAILABLE', 'GRANT_REQUIRED', 'NO_ACCESS'] as const;

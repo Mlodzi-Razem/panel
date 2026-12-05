@@ -132,6 +132,9 @@ export const connectBinding = (input: ConnectInput) =>
 export const reconnectBinding = (id: number, spaceName: string) =>
     apiCall({method: 'POST', path: `/community/bindings/${id}/reconnect`, body: {spaceName}}, bindingSchema);
 
+export const updateBinding = (id: number, input: {membershipGroup?: string; driveFolderUrl?: string}) =>
+    apiCall({method: 'PUT', path: `/community/bindings/${id}`, body: input}, bindingSchema);
+
 export const archiveBinding = (id: number) =>
     apiCall({method: 'POST', path: `/community/bindings/${id}/archive`}, bindingSchema);
 

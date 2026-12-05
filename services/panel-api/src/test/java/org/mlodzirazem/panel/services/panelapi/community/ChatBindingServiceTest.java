@@ -87,6 +87,26 @@ class ChatBindingServiceTest extends DomainTestSupport {
     }
 
     @Test
+    void anAdminEditsTheFolderAndGroupButNotAnArchivedBinding() {
+        BindingView view = bindings.connect(admin, KAWIARNIA);
+
+        BindingView edited = bindings.update(admin, view.id(), "kawiarnia@example.org", "https://drive.example.org/inny");
+
+        assertThat(edited.membershipGroup()).isEqualTo("kawiarnia@example.org");
+        assertThat(edited.driveFolderUrl()).isEqualTo("https://drive.example.org/inny");
+        assertThat(bindings.update(admin, view.id(), null, null).driveFolderUrl()).isNull();
+        assertThatThrownBy(() -> bindings.update(member, view.id(), null, null))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("BINDING_NOT_ALLOWED"));
+        assertThatThrownBy(() -> bindings.update(admin, view.id(), "nie-adres", null))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_VALUE"));
+
+        bindings.archive(admin, view.id());
+
+        assertThatThrownBy(() -> bindings.update(admin, view.id(), null, null))
+            .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getCode()).isEqualTo("BINDING_ARCHIVED"));
+    }
+
+    @Test
     void aDeletedSpaceMarksTheBindingMissingAndThePageStillRendersFromTheArchive() {
         BindingView view = bindings.connect(admin, KAWIARNIA);
         int live = community.feed(CommunityTab.ALL, member).threads().size();

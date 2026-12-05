@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -125,6 +126,14 @@ public class CommunityController {
         return bindings.reconnect(actor(callers.requireBodiesManager()), id, request.spaceName());
     }
 
+    @PutMapping("/bindings/{id}")
+    public BindingView update(@PathVariable("id") long id, @RequestBody BindingUpdateRequest request) {
+        return bindings.update(actor(callers.requireBodiesManager()), id, request.membershipGroup(), request.driveFolderUrl());
+    }
+
+    public record BindingUpdateRequest(@Nullable String membershipGroup, @Nullable String driveFolderUrl) {
+    }
+
     @PostMapping("/bindings/{id}/archive")
     public BindingView archive(@PathVariable("id") long id) {
         return bindings.archive(actor(callers.requireBodiesManager()), id);
@@ -158,9 +167,11 @@ public class CommunityController {
 
     private CommunityActor actor(Caller caller) {
         TMember member = caller.member();
+        String preferred = member.getPreferredName();
         String last = member.getPreferredNameLast();
-        String label = member.getPreferredNameFirst()
-            + (last == null || last.isBlank() ? "" : " " + last.strip().charAt(0) + ".");
+        String label = preferred != null && !preferred.isBlank()
+            ? preferred.strip()
+            : (member.getPreferredNameFirst() + (last == null || last.isBlank() ? "" : " " + last.strip())).strip();
         boolean moderator = caller.canManageBodies()
             || announcements.publishableBodies(caller.id(), false).stream().anyMatch(b -> b.kind() == BodyKind.NATIONAL_BOARD);
 

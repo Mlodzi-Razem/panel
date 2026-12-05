@@ -38,6 +38,9 @@ export default async function KawiarniaSettingsPage() {
     }
 
     const result = await listBindings();
+    const all = result.ok ? result.data : [];
+    const live = all.filter(binding => binding.state !== 'ARCHIVED');
+    const archived = all.filter(binding => binding.state === 'ARCHIVED');
 
     return <Page title={t('title')} backHref="/kawiarnia" backLabel={t('back')}>
         <Card title={t('connectTitle')}>
@@ -46,11 +49,17 @@ export default async function KawiarniaSettingsPage() {
         <Card title={t('listTitle')}>
             {!result.ok
                 ? <ApiErrorNotice error={result.error}/>
-                : result.data.length === 0
+                : live.length === 0
                     ? <p>{t('empty')}</p>
                     : <ul className={styles.bindingList}>
-                        {result.data.map(binding => <BindingRow key={binding.id} binding={binding} importEnabled={false}/>)}
+                        {live.map(binding => <BindingRow key={binding.id} binding={binding} importEnabled={false}/>)}
                     </ul>}
+            {archived.length > 0 && <details>
+                <summary>{t('archivedTitle', {count: archived.length})}</summary>
+                <ul className={styles.bindingList}>
+                    {archived.map(binding => <BindingRow key={binding.id} binding={binding} importEnabled={false}/>)}
+                </ul>
+            </details>}
         </Card>
     </Page>;
 }
