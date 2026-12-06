@@ -305,7 +305,9 @@ class ElectionsApiTest extends ApiTestSupport {
         assertThat(get(plain, "/elections/" + id).status()).isEqualTo(403);
         assertThat(get(plain, "/elections/" + id + "/candidacies").status()).isEqualTo(403);
 
-        assertThat(transition(chair, id, "CANCELLED").status()).isEqualTo(200);
+        assertThat(post(chair, "/elections/" + id + "/transitions",
+            Map.of("target", "CANCELLED", "reason", "Test", "decisionReference", "KKW/9/2026")).status())
+            .isEqualTo(200);
         assertThat(get(kandydat, "/elections").body()).isEmpty();
         assertThat(get(kandydat, "/elections/" + id).status()).isEqualTo(403);
     }
