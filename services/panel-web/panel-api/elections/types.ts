@@ -135,6 +135,7 @@ export type ElectionTrustee = z.infer<typeof electionTrusteeSchema>;
 export const accessSchema = z.object({
     canRead: z.boolean(),
     canManage: z.boolean(),
+    commission: z.boolean(),
 });
 export type Access = z.infer<typeof accessSchema>;
 
@@ -217,6 +218,7 @@ export const electionEventSchema = z.object({
     id: z.number(),
     type: z.string(),
     actorMemberId: z.number().nullish(),
+    actorName: z.string().nullish(),
     fields: z.array(z.string()),
     reason: z.string().nullish(),
     decisionReference: z.string().nullish(),

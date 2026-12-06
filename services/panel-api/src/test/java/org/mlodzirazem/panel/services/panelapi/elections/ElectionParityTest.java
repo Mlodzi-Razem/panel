@@ -396,7 +396,8 @@ class ElectionParityTest extends ElectionTestBase {
             chair.getId()), ConflictException.class, "RESULT_ALREADY_APPROVED");
         assertThatThrownBy(() -> jdbc.update("UPDATE election_results SET unfilled = 1"))
             .isInstanceOf(DataAccessException.class);
-        assertThat(elections.events(election.id()).toString()).doesNotContain("Alfa");
+        assertThat(jdbc.queryForList("SELECT payload::text || coalesce(reason, '') FROM election_events"
+            + " WHERE election_id = ?", String.class, election.id()).toString()).doesNotContain("Alfa");
         jdbc.update("TRUNCATE TABLE mandate_parity_declarations");
     }
 

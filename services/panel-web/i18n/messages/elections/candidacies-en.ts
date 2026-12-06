@@ -20,30 +20,21 @@ const candidaciesEn = {
     empty: "No candidacies",
     submit: {
         title: "Submit a candidacy",
-        action: "Submit",
-        search: "Search",
-        self: "Myself",
+        action: "Submit my candidacy",
     },
     fields: {
         question: "Position",
-        candidate: "Candidate",
-        search: "Search members",
         parityGroup: "Parity group",
     },
     columns: {
         candidate: "Candidate",
         parityGroup: "Parity group",
-        consent: "Consent",
         warnings: "Warnings",
         decision: "Commission decision",
     },
     parityGroups: {
         FEMALE: "Woman",
         NON_FEMALE: "Person who is not a woman",
-    },
-    consent: {
-        action: "Give consent",
-        missing: "Missing",
     },
     decisions: {
         ACCEPTED: "Accepted",

@@ -22,30 +22,21 @@ const candidaciesPl: typeof candidaciesEn = {
     empty: "Brak kandydatur",
     submit: {
         title: "Zgłoś kandydaturę",
-        action: "Zgłoś",
-        search: "Szukaj",
-        self: "Ja",
+        action: "Zgłoś swoją kandydaturę",
     },
     fields: {
         question: "Stanowisko",
-        candidate: "Kandydat",
-        search: "Szukaj członka",
         parityGroup: "Grupa parytetowa",
     },
     columns: {
         candidate: "Kandydat",
         parityGroup: "Grupa parytetowa",
-        consent: "Zgoda",
         warnings: "Ostrzeżenia",
         decision: "Decyzja komisji",
     },
     parityGroups: {
         FEMALE: "Kobieta",
         NON_FEMALE: "Osoba niebędąca kobietą",
-    },
-    consent: {
-        action: "Wyraź zgodę",
-        missing: "Brak",
     },
     decisions: {
         ACCEPTED: "Przyjęta",

@@ -95,7 +95,10 @@ function DateTimeField({name, label, value}: { name: string; label: string; valu
     </div>;
 }
 
-export function CreateElectionForm({bodies}: { bodies: readonly BodyOption[] }) {
+export function CreateElectionForm({bodies, commissions}: {
+    bodies: readonly BodyOption[];
+    commissions: readonly BodyOption[];
+}) {
     const t = useTranslations("elections");
     const [kind, setKind] = useState<ElectionKind>('GENERAL_ASSEMBLY');
     const showDistrict = kind === 'DISTRICT_ASSEMBLY' || kind === 'SUPPLEMENTARY';
@@ -119,7 +122,7 @@ export function CreateElectionForm({bodies}: { bodies: readonly BodyOption[] }) 
                          label={t("kkw.create.kkwBody")}
                          required
                          emptyLabel={t("kkw.create.kkwEmpty")}
-                         options={bodyOptions(bodies)}/>
+                         options={bodyOptions(commissions)}/>
             {showDistrict && <SelectField name="districtBodyId"
                                           label={t("kkw.create.districtBody")}
                                           emptyLabel={t("kkw.create.districtEmpty")}

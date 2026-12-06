@@ -184,7 +184,7 @@ public class ElectionsController {
     ) {
     }
 
-    public record Access(boolean canRead, boolean canManage) {
+    public record Access(boolean canRead, boolean canManage, boolean commission) {
     }
 
     public record ElectionDetail(
@@ -202,7 +202,7 @@ public class ElectionsController {
     public List<Election> list() {
         Caller caller = callers.require();
 
-        return elections.list().stream().filter(e -> canRead(caller, e)).toList();
+        return elections.list().stream().filter(e -> canRead(caller, e) || voterCanRead(caller, e)).toList();
     }
 
     @PostMapping("/elections")
@@ -234,11 +234,14 @@ public class ElectionsController {
     @GetMapping("/elections/{id}")
     public ElectionDetail detail(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        Election election = readable(caller, electionId);
+        Election election = voterReadable(caller, electionId);
+        boolean commission = canRead(caller, election);
 
         return new ElectionDetail(election, elections.questions(electionId), elections.trustees(electionId),
-            new Access(true, canManage(caller, election)), elections.roll(electionId),
-            ElectionPlanning.timeline(election.schedule()), belenios.setupStatus(electionId));
+            new Access(true, canManage(caller, election), commission),
+            commission ? elections.roll(electionId) : null,
+            ElectionPlanning.timeline(election.schedule()),
+            commission ? belenios.setupStatus(electionId) : List.of());
     }
 
     @PatchMapping("/elections/{id}")
@@ -305,7 +308,7 @@ public class ElectionsController {
     @GetMapping("/elections/{id}/candidacies")
     public List<Candidacy> candidacies(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        readable(caller, electionId);
+        voterReadable(caller, electionId);
 
         return elections.candidacies(electionId);
     }
@@ -318,6 +321,10 @@ public class ElectionsController {
         if (request.questionId() == null || request.candidateMemberId() == null) {
             throw ApiException.badRequest("CANDIDACY_INCOMPLETE", "The question and the candidate are required",
                 List.of("questionId", "candidateMemberId"));
+        }
+
+        if (request.candidateMemberId() != caller.id()) {
+            throw new ForbiddenException("CANDIDACY_SELF_ONLY", "Only the candidate can submit the candidacy");
         }
 
         return elections.submitCandidacy(electionId, new NewCandidacy(request.questionId(),
@@ -420,7 +427,7 @@ public class ElectionsController {
     @GetMapping("/elections/{id}/result")
     public @Nullable ElectionResult result(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        readable(caller, electionId);
+        voterReadable(caller, electionId);
 
         return results.result(electionId);
     }
@@ -483,7 +490,7 @@ public class ElectionsController {
     @GetMapping("/elections/{id}/belenios/turnout")
     public ElectionBeleniosService.Turnout beleniosTurnout(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        readable(caller, electionId);
+        voterReadable(caller, electionId);
 
         return belenios.turnout(electionId);
     }
@@ -496,6 +503,21 @@ public class ElectionsController {
         }
 
         return election;
+    }
+
+    private Election voterReadable(Caller caller, long electionId) {
+        Election election = elections.get(electionId);
+
+        if (!canRead(caller, election) && !voterCanRead(caller, election)) {
+            throw new ForbiddenException("ELECTIONS_READ is required for this election");
+        }
+
+        return election;
+    }
+
+    private boolean voterCanRead(Caller caller, Election election) {
+        return election.state() != ElectionState.DRAFT && election.state() != ElectionState.CANCELLED
+            && elections.isVoter(election.id(), caller.id());
     }
 
     private Election manageable(Caller caller, long electionId) {

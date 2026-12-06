@@ -517,6 +517,15 @@ class DefaultElectionService implements ElectionService {
         logEvent(electionId, ElectionEventType.CANDIDACY_SUBMITTED, actorMemberId, List.of("candidacy"),
             Map.of("candidacyId", id), null, null);
 
+        if (candidate.getId() == actorMemberId) {
+            jdbc.sql("UPDATE election_candidacies SET consent_at = now() WHERE id = :id")
+                .param("id", id)
+                .update();
+
+            logEvent(electionId, ElectionEventType.CANDIDACY_CONSENTED, actorMemberId, List.of("consentAt"),
+                Map.of("candidacyId", id), null, null);
+        }
+
         excludeFromTrustees(election, candidate.getId(), actorMemberId);
 
         return candidacy(electionId, id);
@@ -675,23 +684,46 @@ class DefaultElectionService implements ElectionService {
     @Transactional(readOnly = true)
     public List<ElectionEvent> events(long electionId) {
         return jdbc.sql("""
-                   SELECT id, event_type, actor_member_id, reason, decision_reference, created_at,
-                          COALESCE((SELECT array_agg(f) FROM jsonb_array_elements_text(payload -> 'fields') AS f),
+                   SELECT e.id, e.event_type, e.actor_member_id, e.reason, e.decision_reference, e.created_at,
+                          (SELECT m.preferred_name_first || ' ' || m.preferred_name_last
+                           FROM members m WHERE m.id = e.actor_member_id) AS actor_name,
+                          COALESCE((SELECT array_agg(f) FROM jsonb_array_elements_text(e.payload -> 'fields') AS f),
                                    CAST('{}' AS TEXT[])) AS fields
-                   FROM election_events
-                   WHERE election_id = :id
-                   ORDER BY id
+                   FROM election_events e
+                   WHERE e.election_id = :id
+                   ORDER BY e.id
                    """)
                    .param("id", electionId)
                    .query((rs, n) -> new ElectionEvent(
                        rs.getLong("id"),
                        rs.getString("event_type"),
                        rs.getObject("actor_member_id", Long.class),
+                       rs.getString("actor_name"),
                        List.of((String[]) rs.getArray("fields").getArray()),
                        rs.getString("reason"),
                        rs.getString("decision_reference"),
                        instant(rs, "created_at")))
                    .list();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isVoter(long electionId, long memberId) {
+        Election election = load(electionId, false);
+
+        if (roll(electionId) != null) {
+            return jdbc.sql("""
+                       SELECT COUNT(*) FROM election_roll_entries r
+                       JOIN election_roll_snapshots s ON s.id = r.snapshot_id
+                       WHERE s.election_id = :election AND r.member_id = :member
+                       """)
+                       .param("election", electionId)
+                       .param("member", memberId)
+                       .query(Long.class)
+                       .single() > 0;
+        }
+
+        return eligibility.isEligible(election, memberId, LocalDate.now(clock));
     }
 
     @Override

@@ -25,6 +25,7 @@ public record ElectionEvent(
     long id,
     String type,
     @Nullable Long actorMemberId,
+    @Nullable String actorName,
     List<String> fields,
     @Nullable String reason,
     @Nullable String decisionReference,

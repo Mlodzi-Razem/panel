@@ -40,7 +40,6 @@ export async function CandidaciesTab({election, access, detail, memberId}: Elect
             <CandidaciesList electionId={election.id}
                              candidacies={result.data}
                              questions={detail.questions.map(q => ({id: q.id, title: q.title}))}
-                             memberId={memberId}
                              canManage={access.canManage}
                              verifying={election.state === 'VERIFICATION'}/>
         </Card>

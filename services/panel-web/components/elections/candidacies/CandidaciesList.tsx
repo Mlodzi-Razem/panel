@@ -19,12 +19,10 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import ActionButton from "@/components/form/ActionButton";
 import ActionForm from "@/components/form/ActionForm";
 import { SelectField, TextAreaField, TextField } from "@/components/form/Fields";
-import { FormattedDate } from "@/components/members/format";
 import { Badge, TableWrap } from "@/components/page/Page";
-import { consentCandidacyAction, verifyCandidacyAction } from "@/app/actions/elections";
+import { verifyCandidacyAction } from "@/app/actions/elections";
 import {
     VERIFICATION_DECISIONS,
     type Candidacy,
@@ -61,11 +59,10 @@ function VerificationForm({electionId, candidacy}: { electionId: number; candida
     </ActionForm>;
 }
 
-export default function CandidaciesList({electionId, candidacies, questions, memberId, canManage, verifying}: {
+export default function CandidaciesList({electionId, candidacies, questions, canManage, verifying}: {
     electionId: number;
     candidacies: Candidacy[];
     questions: { id: number; title: string }[];
-    memberId: number;
     canManage: boolean;
     verifying: boolean;
 }) {
@@ -84,7 +81,6 @@ export default function CandidaciesList({electionId, candidacies, questions, mem
                             <tr>
                                 <th scope="col">{t("columns.candidate")}</th>
                                 <th scope="col">{t("columns.parityGroup")}</th>
-                                <th scope="col">{t("columns.consent")}</th>
                                 <th scope="col">{t("columns.warnings")}</th>
                                 <th scope="col">{t("columns.decision")}</th>
                             </tr>
@@ -93,15 +89,6 @@ export default function CandidaciesList({electionId, candidacies, questions, mem
                             {rows.map(c => <tr key={c.id}>
                                 <td>{c.candidateName}</td>
                                 <td>{c.parityGroup ? t(`parityGroups.${c.parityGroup}`) : null}</td>
-                                <td>
-                                    {c.consentAt
-                                        ? <Badge tone="success"><FormattedDate value={c.consentAt}/></Badge>
-                                        : c.candidateMemberId === memberId && !c.decision
-                                            ? <ActionButton label={t("consent.action")}
-                                                            variant="primary"
-                                                            action={() => consentCandidacyAction(electionId, c.id)}/>
-                                            : <Badge tone="muted">{t("consent.missing")}</Badge>}
-                                </td>
                                 <td>{c.warnings.map((w, i) => <Warning key={`${w.code}-${w.bodyId ?? i}`} warning={w}/>)}</td>
                                 <td>
                                     {c.decision
