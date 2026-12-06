@@ -553,4 +553,75 @@ class ElectionParityTest extends ElectionTestBase {
         assertCode(() -> results.approve(election.id(), new ApproveResult("KKW/23/2026", LocalDate.now(), Set.of()),
             chair.getId()), RuleViolationException.class, "TURNOUT_BELOW_MINIMUM");
     }
+
+    @Test
+    void anAcceptanceResultElectsWhoHasMoreForThanAgainstAndKeepsTheParityCapAndTheVacancies() {
+        TBody kkr = body("audit-commission");
+        long type = memberType(BodyKind.AUDIT_COMMISSION, "MEMBER").getId();
+        Map<TMember, ParityGroup> remaining = remainingOfKkr(kkr, ParityGroup.NON_FEMALE, ParityGroup.NON_FEMALE,
+            ParityGroup.FEMALE);
+        Election election = supplementaryDraft(kkr, 2, type);
+        declareAll(kkr, remaining);
+        move(election.id(), ElectionState.NOMINATIONS_OPEN);
+
+        TMember alpha = newMember("Alfa", "Pierwszy", "mazowieckie");
+        TMember beta = newMember("Beta", "Drugi", "mazowieckie");
+        TMember gamma = newMember("Gamma", "Trzecia", "mazowieckie");
+        long question = elections.questions(election.id()).getFirst().id();
+
+        Candidacy a = elections.submitCandidacy(election.id(), candidacy(question, alpha, ParityGroup.NON_FEMALE),
+            chair.getId());
+        Candidacy b = elections.submitCandidacy(election.id(), candidacy(question, beta, ParityGroup.NON_FEMALE),
+            chair.getId());
+        Candidacy g = elections.submitCandidacy(election.id(), candidacy(question, gamma, ParityGroup.FEMALE),
+            chair.getId());
+
+        for (Candidacy candidacy : List.of(a, b, g)) {
+            elections.recordConsent(election.id(), candidacy.id(), candidacy.candidateMemberId());
+        }
+
+        move(election.id(), ElectionState.VERIFICATION);
+
+        for (Candidacy candidacy : List.of(a, b, g)) {
+            elections.verifyCandidacy(election.id(), candidacy.id(),
+                new VerifyCandidacy(VerificationDecision.ACCEPTED, "KKW/22/2026", null), chair.getId());
+        }
+
+        move(election.id(), ElectionState.READY);
+        jdbc.update("UPDATE elections SET state = 'VOTING_CLOSED', ballot_mode = 'ACCEPTANCE' WHERE id = ?",
+            election.id());
+
+        assertCode(() -> results.record(election.id(), new TallyInput(Map.of(), null, 9), chair.getId()),
+            RuleViolationException.class, "BALLOT_MODE_MISMATCH");
+
+        Map<Long, AcceptanceVotes> counts = Map.of(
+            a.id(), new AcceptanceVotes(10, 2, 1),
+            b.id(), new AcceptanceVotes(7, 1, 0),
+            g.id(), new AcceptanceVotes(5, 5, 3));
+        Map<Long, Integer> margins = Map.of(a.id(), 8, b.id(), 6, g.id(), 0);
+
+        ElectionResult computed = results.record(election.id(), new TallyInput(margins, null, 13, counts),
+            chair.getId());
+
+        assertThat(computed.ballotMode()).isEqualTo(BallotMode.ACCEPTANCE);
+        assertThat(computed.unfilled()).isEqualTo(1);
+        assertThat(computed.entries().stream().filter(e -> e.outcome() == ResultOutcome.ELECTED)
+                           .map(ResultEntry::candidacyId)).containsExactly(a.id());
+        assertThat(computed.entries().stream().filter(e -> e.outcome() == ResultOutcome.SKIPPED_PARITY)
+                           .map(ResultEntry::candidacyId)).containsExactly(b.id());
+        assertThat(computed.entries().stream().filter(e -> e.outcome() == ResultOutcome.REJECTED_BY_VOTERS)
+                           .map(ResultEntry::candidacyId)).containsExactly(g.id());
+
+        ResultEntry first = computed.entries().getFirst();
+
+        assertThat(first.votesFor()).isEqualTo(10);
+        assertThat(first.votesAgainst()).isEqualTo(2);
+        assertThat(first.votesAbstain()).isEqualTo(1);
+        assertThat(eventTypes(election.id())).contains("RESULT_COMPUTED", "SEATS_UNFILLED");
+        assertThat(jdbc.queryForObject("SELECT ballot_mode FROM election_results WHERE election_id = ?", String.class,
+            election.id())).isEqualTo("ACCEPTANCE");
+        assertThatThrownBy(() -> jdbc.update("UPDATE election_results SET ballot_mode = 'PLURALITY'"))
+            .isInstanceOf(DataAccessException.class);
+        jdbc.update("TRUNCATE TABLE mandate_parity_declarations");
+    }
 }

@@ -26,6 +26,7 @@ import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.core.error.InvalidInputException;
 import org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
+import org.mlodzirazem.panel.services.panelapi.elections.BallotMode;
 import org.mlodzirazem.panel.services.panelapi.elections.Candidacy;
 import org.mlodzirazem.panel.services.panelapi.elections.CandidacyWarning;
 import org.mlodzirazem.panel.services.panelapi.elections.Election;
@@ -101,7 +102,7 @@ class DefaultElectionService implements ElectionService {
                nominations_open_at, nominations_close_at, verification_deadline_at, voting_open_at,
                voting_close_at, results_announcement_at, trustee_threshold, belenios_uuid, election_fingerprint,
                created_at, target_body_id, seats_to_fill, seats_full, roll_date, blank_vote, tie_rule,
-               min_turnout_percent, parameters_set_at
+               min_turnout_percent, parameters_set_at, ballot_mode
         FROM elections
         """;
 
@@ -1499,7 +1500,8 @@ class DefaultElectionService implements ElectionService {
                 rs.getBoolean("blank_vote"),
                 TieRule.valueOf(rs.getString("tie_rule")),
                 rs.getObject("min_turnout_percent", Integer.class),
-                instant(rs, "parameters_set_at")));
+                instant(rs, "parameters_set_at")),
+            rs.getString("ballot_mode") == null ? null : BallotMode.valueOf(rs.getString("ballot_mode")));
     }
 
     private static Candidacy mapCandidacy(ResultSet rs, List<CandidacyWarning> warnings) throws SQLException {

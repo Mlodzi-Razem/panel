@@ -19,6 +19,8 @@ package org.mlodzirazem.panel.services.panelapi.elections.impl;
 import lombok.RequiredArgsConstructor;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
+import org.mlodzirazem.panel.services.panelapi.elections.AcceptanceVotes;
+import org.mlodzirazem.panel.services.panelapi.elections.BallotMode;
 import org.mlodzirazem.panel.services.panelapi.elections.Candidacy;
 import org.mlodzirazem.panel.services.panelapi.elections.Election;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionBeleniosService;
@@ -116,11 +118,14 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         }
 
         List<String> answers = accepted.stream().map(Candidacy::candidateName).toList();
+        BallotMode mode = ballotMode(election, accepted.size(), parameters.seatsToFill(), actorMemberId);
         String uuid = election.beleniosUuid();
 
         if (uuid == null) {
-            uuid = belenios.createDraft(BeleniosElectionMapper.newDraft(election.title(), answers,
-                parameters.blankVote(), parameters.seatsToFill(), authority.memberName()));
+            uuid = belenios.createDraft(mode == BallotMode.ACCEPTANCE
+                ? BeleniosElectionMapper.newAcceptanceDraft(election.title(), answers, authority.memberName())
+                : BeleniosElectionMapper.newDraft(election.title(), answers, parameters.blankVote(),
+                    parameters.seatsToFill(), authority.memberName()));
             String created = uuid;
 
             tx.executeWithoutResult(s -> {
@@ -138,8 +143,11 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         step(electionId, ElectionEventType.BELENIOS_QUESTIONS_SET, actorMemberId, Map.of(), () -> {
             BeleniosAdminClient.Versioned<JsonNode> current = belenios.draft(draft);
 
-            belenios.putDraft(draft, BeleniosElectionMapper.withContent(current.value(), election.title(), answers,
-                parameters.blankVote(), parameters.seatsToFill(), authority.memberName()), current.version());
+            belenios.putDraft(draft, mode == BallotMode.ACCEPTANCE
+                ? BeleniosElectionMapper.withAcceptanceContent(current.value(), election.title(), answers,
+                    authority.memberName())
+                : BeleniosElectionMapper.withContent(current.value(), election.title(), answers,
+                    parameters.blankVote(), parameters.seatsToFill(), authority.memberName()), current.version());
         });
 
         List<String> logins = rollLogins(electionId);
@@ -291,6 +299,22 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
                                              .orElseThrow(() -> new RuleViolationException("TARGET_QUESTION_MISSING",
                                                  "No question of the election fills the target organ"));
         List<Candidacy> accepted = accepted(electionId, question);
+        Turnout turnout = turnout(electionId);
+
+        if (election.ballotMode() == BallotMode.ACCEPTANCE) {
+            List<AcceptanceVotes> counts = BeleniosElectionMapper.parseAcceptanceResult(raw, accepted.size());
+            Map<Long, AcceptanceVotes> byCandidacy = new LinkedHashMap<>();
+            Map<Long, Integer> margins = new LinkedHashMap<>();
+
+            for (int i = 0; i < accepted.size(); i++) {
+                byCandidacy.put(accepted.get(i).id(), counts.get(i));
+                margins.put(accepted.get(i).id(), counts.get(i).margin());
+            }
+
+            return results.record(electionId, new TallyInput(margins, null, turnout.voted(), byCandidacy),
+                actorMemberId);
+        }
+
         BeleniosElectionMapper.Parsed parsed = BeleniosElectionMapper.parseResult(raw, accepted.size(),
             parameters.blankVote());
         Map<Long, Integer> votes = new LinkedHashMap<>();
@@ -298,8 +322,6 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         for (int i = 0; i < accepted.size(); i++) {
             votes.put(accepted.get(i).id(), parsed.votes().get(i));
         }
-
-        Turnout turnout = turnout(electionId);
 
         return results.record(electionId, new TallyInput(votes, parsed.blank(), turnout.voted()), actorMemberId);
     }
@@ -366,6 +388,30 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
                    .optional()
                    .map(ElectionEventType.SETUP_VERIFIED.name()::equals)
                    .orElse(false);
+    }
+
+    private BallotMode ballotMode(Election election, int acceptedCount, int seatsToFill, long actorMemberId) {
+        if (election.ballotMode() != null) {
+            return election.ballotMode();
+        }
+
+        BallotMode mode = BallotMode.forCandidates(acceptedCount, seatsToFill);
+
+        tx.executeWithoutResult(s -> {
+            int updated = jdbc.sql("""
+                    UPDATE elections SET ballot_mode = :mode, updated_at = now()
+                    WHERE id = :id AND ballot_mode IS NULL
+                    """)
+                .param("mode", mode.name())
+                .param("id", election.id())
+                .update();
+            if (updated == 1) {
+                eventLog.log(election.id(), ElectionEventType.BALLOT_MODE_SET, actorMemberId, List.of("ballotMode"),
+                    Map.of(), mode.name(), null);
+            }
+        });
+
+        return mode;
     }
 
     private List<Candidacy> accepted(long electionId, ElectionQuestion question) {

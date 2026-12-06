@@ -17,6 +17,7 @@
 package org.mlodzirazem.panel.services.panelapi.elections.impl;
 
 import org.junit.jupiter.api.Test;
+import org.mlodzirazem.panel.services.panelapi.elections.AcceptanceVotes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -88,6 +89,65 @@ class BeleniosElectionMapperTest {
         assertThatThrownBy(() -> BeleniosElectionMapper.parseResult(null, 2, false))
             .hasFieldOrPropertyWithValue("code", "BELENIOS_RESULT_MALFORMED");
         assertThatThrownBy(() -> BeleniosElectionMapper.parseResult(JSON.readTree("{}"), 2, false))
+            .hasFieldOrPropertyWithValue("code", "BELENIOS_RESULT_MALFORMED");
+    }
+
+    @Test
+    void anAcceptanceBallotHasOneQuestionPerCandidateWithExactlyOneOfThreeAnswers() {
+        JsonNode draft = BeleniosElectionMapper.newAcceptanceDraft("Wybory", List.of("Alfa Pierwszy", "Beta Drugi"),
+            "Cezary");
+        JsonNode questions = draft.path("questions").path("questions");
+
+        assertThat(questions).hasSize(2);
+        assertThat(questions.get(0).path("question").asString()).isEqualTo("Alfa Pierwszy");
+        assertThat(questions.get(1).path("question").asString()).isEqualTo("Beta Drugi");
+
+        for (JsonNode question : questions) {
+            assertThat(question.path("answers")).hasSize(3);
+            assertThat(question.path("answers").get(0).asString()).isEqualTo("Za");
+            assertThat(question.path("answers").get(1).asString()).isEqualTo("Przeciw");
+            assertThat(question.path("answers").get(2).asString()).isEqualTo("Wstrzymuję się");
+            assertThat(question.path("blank").asBoolean()).isFalse();
+            assertThat(question.path("min").asInt()).isEqualTo(1);
+            assertThat(question.path("max").asInt()).isEqualTo(1);
+        }
+
+        assertThat(draft.path("questions").path("credential_authority").asString()).isEqualTo("Cezary");
+        assertThat(draft.path("authentication").get(1).asString()).isEqualTo("google");
+    }
+
+    @Test
+    void anExistingDraftKeepsItsServerFieldsWhenTheAcceptanceContentIsReplaced() throws Exception {
+        JsonNode current = JSON.readTree("{\"version\":1,\"owners\":[7],\"booth\":2,\"questions\":{}}");
+
+        JsonNode merged = BeleniosElectionMapper.withAcceptanceContent(current, "Wybory", List.of("A", "B", "C"),
+            "Cezary");
+
+        assertThat(merged.path("owners").get(0).asInt()).isEqualTo(7);
+        assertThat(merged.path("questions").path("questions")).hasSize(3);
+    }
+
+    @Test
+    void anAcceptanceResultIsReadAsAnArrayPerCandidate() throws Exception {
+        List<AcceptanceVotes> parsed = BeleniosElectionMapper.parseAcceptanceResult(
+            JSON.readTree("{\"result\":[[10,2,1],[3,3,0]]}"), 2);
+
+        assertThat(parsed).containsExactly(new AcceptanceVotes(10, 2, 1), new AcceptanceVotes(3, 3, 0));
+        assertThat(parsed.get(0).accepted()).isTrue();
+        assertThat(parsed.get(0).margin()).isEqualTo(8);
+        assertThat(parsed.get(1).accepted()).isFalse();
+        assertThat(parsed.get(1).margin()).isZero();
+    }
+
+    @Test
+    void anAcceptanceResultOfTheWrongShapeIsRefused() throws Exception {
+        assertThatThrownBy(() -> BeleniosElectionMapper.parseAcceptanceResult(JSON.readTree("{\"result\":[[1,2,3]]}"), 2))
+            .hasFieldOrPropertyWithValue("code", "BELENIOS_RESULT_MALFORMED");
+        assertThatThrownBy(() -> BeleniosElectionMapper.parseAcceptanceResult(JSON.readTree("{\"result\":[[1,2]]}"), 1))
+            .hasFieldOrPropertyWithValue("code", "BELENIOS_RESULT_MALFORMED");
+        assertThatThrownBy(() -> BeleniosElectionMapper.parseAcceptanceResult(JSON.readTree("{\"result\":[[1,-2,3]]}"), 1))
+            .hasFieldOrPropertyWithValue("code", "BELENIOS_RESULT_MALFORMED");
+        assertThatThrownBy(() -> BeleniosElectionMapper.parseAcceptanceResult(null, 1))
             .hasFieldOrPropertyWithValue("code", "BELENIOS_RESULT_MALFORMED");
     }
 }

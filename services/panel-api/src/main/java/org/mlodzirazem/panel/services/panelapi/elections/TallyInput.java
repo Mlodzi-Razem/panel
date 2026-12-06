@@ -20,5 +20,13 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
-public record TallyInput(Map<Long, Integer> votesByCandidacy, @Nullable Integer blankVotes, @Nullable Integer votedCount) {
+public record TallyInput(
+    Map<Long, Integer> votesByCandidacy,
+    @Nullable Integer blankVotes,
+    @Nullable Integer votedCount,
+    @Nullable Map<Long, AcceptanceVotes> acceptance
+) {
+    public TallyInput(Map<Long, Integer> votesByCandidacy, @Nullable Integer blankVotes, @Nullable Integer votedCount) {
+        this(votesByCandidacy, blankVotes, votedCount, null);
+    }
 }

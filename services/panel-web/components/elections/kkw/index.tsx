@@ -103,6 +103,9 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
                 <Fact label={t("kkw.parameters.blankVote")}>
                     {parameters.blankVote ? t("kkw.parameters.yes") : t("kkw.parameters.no")}
                 </Fact>
+                <Fact label={t("kkw.parameters.ballotMode")}>
+                    {election.ballotMode ? t(`kkw.parameters.ballotModes.${election.ballotMode}`) : notSet}
+                </Fact>
                 <Fact label={t("kkw.parameters.tieRule")}>{t(`kkw.parameters.tieRules.${parameters.tieRule}`)}</Fact>
                 <Fact label={t("kkw.parameters.minTurnoutPercent")}>
                     {parameters.minTurnoutPercent ?? notSet}

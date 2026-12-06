@@ -33,6 +33,7 @@ public record Election(
     @Nullable String beleniosUuid,
     @Nullable String electionFingerprint,
     Instant createdAt,
-    @Nullable ElectionParameters parameters
+    @Nullable ElectionParameters parameters,
+    @Nullable BallotMode ballotMode
 ) {
 }

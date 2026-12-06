@@ -16,12 +16,17 @@
  */
 package org.mlodzirazem.panel.services.panelapi.elections;
 
+import org.jspecify.annotations.Nullable;
+
 public record ResultEntry(
     long candidacyId,
     long memberId,
     String candidateName,
     int votes,
     ParityGroup group,
-    ResultOutcome outcome
+    ResultOutcome outcome,
+    @Nullable Integer votesFor,
+    @Nullable Integer votesAgainst,
+    @Nullable Integer votesAbstain
 ) {
 }
