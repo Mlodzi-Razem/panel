@@ -60,7 +60,11 @@ export const RESULT_STATUSES = ['TIE_PENDING', 'COMPUTED', 'APPROVED'] as const;
 export type ResultStatus = typeof RESULT_STATUSES[number];
 export const resultStatusSchema = z.enum(RESULT_STATUSES);
 
-export const RESULT_OUTCOMES = ['ELECTED', 'SKIPPED_PARITY', 'NOT_ELECTED'] as const;
+export const BALLOT_MODES = ['PLURALITY', 'ACCEPTANCE'] as const;
+export type BallotMode = typeof BALLOT_MODES[number];
+export const ballotModeSchema = z.enum(BALLOT_MODES);
+
+export const RESULT_OUTCOMES = ['ELECTED', 'SKIPPED_PARITY', 'NOT_ELECTED', 'REJECTED_BY_VOTERS'] as const;
 export type ResultOutcome = typeof RESULT_OUTCOMES[number];
 export const resultOutcomeSchema = z.enum(RESULT_OUTCOMES);
 
@@ -109,6 +113,7 @@ export const electionSchema = z.object({
     electionFingerprint: z.string().nullish(),
     createdAt: z.string(),
     parameters: electionParametersSchema.nullish(),
+    ballotMode: ballotModeSchema.nullish(),
 });
 export type Election = z.infer<typeof electionSchema>;
 
@@ -233,6 +238,9 @@ export const resultEntrySchema = z.object({
     votes: z.number(),
     group: parityGroupSchema,
     outcome: resultOutcomeSchema,
+    votesFor: z.number().nullish(),
+    votesAgainst: z.number().nullish(),
+    votesAbstain: z.number().nullish(),
 });
 export type ResultEntry = z.infer<typeof resultEntrySchema>;
 
@@ -253,6 +261,7 @@ export const electionResultSchema = z.object({
     approvedAt: z.string().nullish(),
     approvalDecisionReference: z.string().nullish(),
     termStart: z.string().nullish(),
+    ballotMode: ballotModeSchema.nullish(),
 });
 export type ElectionResult = z.infer<typeof electionResultSchema>;
 

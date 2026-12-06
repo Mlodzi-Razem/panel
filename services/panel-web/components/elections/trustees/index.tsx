@@ -107,10 +107,14 @@ async function ResultCard({election, access, result}: {
     const names = new Map(result.entries.map(entry => [entry.candidacyId, entry.candidateName]));
     const tied = result.tied.map(id => ({id, name: names.get(id) ?? String(id)}));
     const closed = election.state === 'VOTING_CLOSED';
+    const acceptance = result.ballotMode === 'ACCEPTANCE';
 
     return <Card title={t("result.title")}
                  actions={<Badge tone={STATUS_TONE[result.status]}>{t(`result.status.${result.status}`)}</Badge>}>
         <DescriptionList>
+            {result.ballotMode && <div>
+                <dt>{t("result.ballotMode")}</dt><dd>{t(`result.ballotModes.${result.ballotMode}`)}</dd>
+            </div>}
             <div><dt>{t("result.seats")}</dt><dd>{result.seatsToFill}</dd></div>
             <div><dt>{t("result.unfilled")}</dt><dd>{result.unfilled}</dd></div>
             {result.blankVotes != null && <div><dt>{t("result.blankVotes")}</dt><dd>{result.blankVotes}</dd></div>}
@@ -138,7 +142,13 @@ async function ResultCard({election, access, result}: {
             <thead>
                 <tr>
                     <th scope="col">{t("result.columns.name")}</th>
-                    <th scope="col">{t("result.columns.votes")}</th>
+                    {acceptance
+                        ? <>
+                            <th scope="col">{t("result.columns.votesFor")}</th>
+                            <th scope="col">{t("result.columns.votesAgainst")}</th>
+                            <th scope="col">{t("result.columns.votesAbstain")}</th>
+                        </>
+                        : <th scope="col">{t("result.columns.votes")}</th>}
                     <th scope="col">{t("result.columns.group")}</th>
                     <th scope="col">{t("result.columns.outcome")}</th>
                 </tr>
@@ -146,7 +156,13 @@ async function ResultCard({election, access, result}: {
             <tbody>
                 {result.entries.map(entry => <tr key={entry.candidacyId}>
                     <td>{entry.candidateName}</td>
-                    <td>{entry.votes}</td>
+                    {acceptance
+                        ? <>
+                            <td>{entry.votesFor ?? 0}</td>
+                            <td>{entry.votesAgainst ?? 0}</td>
+                            <td>{entry.votesAbstain ?? 0}</td>
+                        </>
+                        : <td>{entry.votes}</td>}
                     <td>{t(`result.groups.${entry.group}`)}</td>
                     <td>
                         <Badge tone={entry.outcome === 'ELECTED' ? 'success' : 'muted'}>
@@ -184,6 +200,11 @@ export async function TrusteesTab(props: ElectionTabProps): Promise<React.ReactN
     return <>
         <TrusteesCard {...props}/>
         {showBelenios && <Card title={t("belenios.title")}>
+            {election.ballotMode && <DescriptionList>
+                <div>
+                    <dt>{t("belenios.ballotMode")}</dt><dd>{t(`belenios.ballotModes.${election.ballotMode}`)}</dd>
+                </div>
+            </DescriptionList>}
             <ul>
                 {BELENIOS_STEPS.map(step => <li key={step}>
                     {t(`belenios.steps.${step}`)}{' '}

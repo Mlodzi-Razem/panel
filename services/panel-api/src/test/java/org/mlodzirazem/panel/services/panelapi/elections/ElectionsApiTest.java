@@ -319,6 +319,10 @@ class ElectionsApiTest extends ApiTestSupport {
         Res detail = get(kandydat, "/elections/" + id);
         assertThat(detail.status()).isEqualTo(200);
         assertThat(detail.body().path("access").path("commission").asBoolean()).isFalse();
+        assertThat(detail.body().path("election").path("ballotMode").isMissingNode()
+            || detail.body().path("election").path("ballotMode").isNull()).isTrue();
+        jdbc.update("UPDATE elections SET ballot_mode = 'ACCEPTANCE' WHERE id = ?", id);
+        assertThat(get(kandydat, "/elections/" + id).body().path("election").path("ballotMode").asString()).isEqualTo("ACCEPTANCE");
         assertThat(detail.body().path("access").path("canManage").asBoolean()).isFalse();
         assertThat(get(chair, "/elections/" + id).body().path("access").path("commission").asBoolean()).isTrue();
         assertThat(get(kandydat, "/elections/" + id + "/candidacies").status()).isEqualTo(200);

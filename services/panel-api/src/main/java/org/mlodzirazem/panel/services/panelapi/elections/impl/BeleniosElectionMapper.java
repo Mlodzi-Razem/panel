@@ -18,6 +18,7 @@ package org.mlodzirazem.panel.services.panelapi.elections.impl;
 
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
+import org.mlodzirazem.panel.services.panelapi.elections.AcceptanceVotes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -33,6 +34,8 @@ final class BeleniosElectionMapper {
     static final int VERSION = 1;
     static final int BOOTH = 2;
 
+    static final List<String> ACCEPTANCE_ANSWERS = List.of("Za", "Przeciw", "Wstrzymuję się");
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private BeleniosElectionMapper() {
@@ -42,10 +45,27 @@ final class BeleniosElectionMapper {
     }
 
     static ObjectNode newDraft(String title, List<String> answers, boolean blank, int seats, String authority) {
+        return draft(template(title, answers, blank, seats, authority));
+    }
+
+    static ObjectNode newAcceptanceDraft(String title, List<String> candidates, String authority) {
+        return draft(acceptanceTemplate(title, candidates, authority));
+    }
+
+    static ObjectNode withContent(JsonNode current, String title, List<String> answers, boolean blank, int seats,
+                                  String authority) {
+        return withTemplate(current, template(title, answers, blank, seats, authority));
+    }
+
+    static ObjectNode withAcceptanceContent(JsonNode current, String title, List<String> candidates, String authority) {
+        return withTemplate(current, acceptanceTemplate(title, candidates, authority));
+    }
+
+    private static ObjectNode draft(ObjectNode template) {
         ObjectNode draft = JSON.createObjectNode();
         draft.put("version", VERSION);
         draft.putArray("owners");
-        draft.set("questions", template(title, answers, blank, seats, authority));
+        draft.set("questions", template);
         draft.putArray("languages").add(LANGUAGE);
         draft.put("booth", BOOTH);
         draft.set("authentication", authentication());
@@ -54,10 +74,9 @@ final class BeleniosElectionMapper {
         return draft;
     }
 
-    static ObjectNode withContent(JsonNode current, String title, List<String> answers, boolean blank, int seats,
-                                  String authority) {
+    private static ObjectNode withTemplate(JsonNode current, ObjectNode template) {
         ObjectNode draft = current instanceof ObjectNode object ? object.deepCopy() : JSON.createObjectNode();
-        draft.set("questions", template(title, answers, blank, seats, authority));
+        draft.set("questions", template);
         draft.putArray("languages").add(LANGUAGE);
         draft.set("authentication", authentication());
         draft.put("group", GROUP);
@@ -66,11 +85,7 @@ final class BeleniosElectionMapper {
     }
 
     static ObjectNode template(String title, List<String> answers, boolean blank, int seats, String authority) {
-        ObjectNode template = JSON.createObjectNode();
-        template.put("description", title);
-        template.put("name", title);
-        template.put("administrator", "Panel");
-        template.put("credential_authority", authority);
+        ObjectNode template = shell(title, authority);
 
         ObjectNode question = template.putArray("questions").addObject();
         ArrayNode list = question.putArray("answers");
@@ -80,6 +95,34 @@ final class BeleniosElectionMapper {
         question.put("min", 0);
         question.put("max", Math.max(1, Math.min(seats, answers.size())));
         question.put("question", title);
+
+        return template;
+    }
+
+    static ObjectNode acceptanceTemplate(String title, List<String> candidates, String authority) {
+        ObjectNode template = shell(title, authority);
+        ArrayNode questions = template.putArray("questions");
+
+        for (String candidate : candidates) {
+            ObjectNode question = questions.addObject();
+            ArrayNode list = question.putArray("answers");
+            ACCEPTANCE_ANSWERS.forEach(list::add);
+
+            question.put("blank", false);
+            question.put("min", 1);
+            question.put("max", 1);
+            question.put("question", candidate);
+        }
+
+        return template;
+    }
+
+    private static ObjectNode shell(String title, String authority) {
+        ObjectNode template = JSON.createObjectNode();
+        template.put("description", title);
+        template.put("name", title);
+        template.put("administrator", "Panel");
+        template.put("credential_authority", authority);
 
         return template;
     }
@@ -112,5 +155,38 @@ final class BeleniosElectionMapper {
         }
 
         return new Parsed(List.copyOf(votes), blank ? first.get(0).asInt() : null);
+    }
+
+    static List<AcceptanceVotes> parseAcceptanceResult(@Nullable JsonNode result, int candidates) {
+        JsonNode all = result == null ? null : result.path("result");
+
+        if (all == null || !all.isArray() || all.size() != candidates) {
+            throw new RuleViolationException("BELENIOS_RESULT_MALFORMED", "The result of the election has an unexpected shape");
+        }
+
+        List<AcceptanceVotes> votes = new ArrayList<>();
+
+        for (JsonNode question : all) {
+            if (!question.isArray() || question.size() != ACCEPTANCE_ANSWERS.size()) {
+                throw new RuleViolationException("BELENIOS_RESULT_MALFORMED",
+                    "The result of the election has an unexpected shape");
+            }
+
+            int[] counts = new int[ACCEPTANCE_ANSWERS.size()];
+
+            for (int i = 0; i < counts.length; i++) {
+                JsonNode value = question.get(i);
+
+                if (!value.isNumber() || value.asInt() < 0) {
+                    throw new RuleViolationException("BELENIOS_RESULT_MALFORMED", "The result contains an invalid count");
+                }
+
+                counts[i] = value.asInt();
+            }
+
+            votes.add(new AcceptanceVotes(counts[0], counts[1], counts[2]));
+        }
+
+        return List.copyOf(votes);
     }
 }

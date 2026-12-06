@@ -34,6 +34,8 @@ const trusteesPl: typeof trusteesEn = {
     },
     belenios: {
         title: "System głosowania",
+        ballotMode: "Karta do głosowania",
+        ballotModes: {PLURALITY: "Zwykła", ACCEPTANCE: "Akceptacyjna"},
         steps: {
             BELENIOS_DRAFT_CREATED: "Wybory utworzone",
             BELENIOS_QUESTIONS_SET: "Pytania ustawione",
@@ -60,9 +62,11 @@ const trusteesPl: typeof trusteesEn = {
         title: "Wynik",
         none: "Brak wyniku",
         status: {TIE_PENDING: "Remis do rozstrzygnięcia", COMPUTED: "Obliczony", APPROVED: "Zatwierdzony"},
-        outcome: {ELECTED: "Wybrany", SKIPPED_PARITY: "Pominięty (parytet)", NOT_ELECTED: "Niewybrany"},
+        outcome: {ELECTED: "Wybrany", SKIPPED_PARITY: "Pominięty (parytet)", NOT_ELECTED: "Niewybrany", REJECTED_BY_VOTERS: "Odrzucony przez głosujących"},
         groups: {FEMALE: "Kobiety", NON_FEMALE: "Pozostali"},
-        columns: {name: "Kandydat", votes: "Głosy", group: "Grupa", outcome: "Rezultat"},
+        columns: {name: "Kandydat", votes: "Głosy", votesFor: "Za", votesAgainst: "Przeciw", votesAbstain: "Wstrzymuję się", group: "Grupa", outcome: "Rezultat"},
+        ballotMode: "Karta do głosowania",
+        ballotModes: {PLURALITY: "Zwykła", ACCEPTANCE: "Akceptacyjna"},
         seats: "Miejsca do obsadzenia",
         unfilled: "Nieobsadzone miejsca",
         blankVotes: "Głosy puste",

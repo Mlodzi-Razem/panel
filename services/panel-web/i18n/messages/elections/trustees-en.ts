@@ -32,6 +32,8 @@ const trusteesEn = {
     },
     belenios: {
         title: "Voting system",
+        ballotMode: "Ballot",
+        ballotModes: {PLURALITY: "Standard", ACCEPTANCE: "Acceptance"},
         steps: {
             BELENIOS_DRAFT_CREATED: "Election created",
             BELENIOS_QUESTIONS_SET: "Questions set",
@@ -58,9 +60,11 @@ const trusteesEn = {
         title: "Result",
         none: "No result yet",
         status: {TIE_PENDING: "Tie to resolve", COMPUTED: "Computed", APPROVED: "Approved"},
-        outcome: {ELECTED: "Elected", SKIPPED_PARITY: "Skipped (parity)", NOT_ELECTED: "Not elected"},
+        outcome: {ELECTED: "Elected", SKIPPED_PARITY: "Skipped (parity)", NOT_ELECTED: "Not elected", REJECTED_BY_VOTERS: "Rejected by voters"},
         groups: {FEMALE: "Women", NON_FEMALE: "Others"},
-        columns: {name: "Candidate", votes: "Votes", group: "Group", outcome: "Outcome"},
+        columns: {name: "Candidate", votes: "Votes", votesFor: "For", votesAgainst: "Against", votesAbstain: "Abstain", group: "Group", outcome: "Outcome"},
+        ballotMode: "Ballot",
+        ballotModes: {PLURALITY: "Standard", ACCEPTANCE: "Acceptance"},
         seats: "Seats to fill",
         unfilled: "Unfilled seats",
         blankVotes: "Blank votes",

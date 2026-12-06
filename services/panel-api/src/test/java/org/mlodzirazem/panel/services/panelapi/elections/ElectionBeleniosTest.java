@@ -18,6 +18,7 @@ package org.mlodzirazem.panel.services.panelapi.elections;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
 import org.mlodzirazem.panel.services.panelapi.elections.impl.belenios.BeleniosAdminClient;
@@ -138,6 +139,39 @@ class ElectionBeleniosTest extends ElectionTestBase {
     }
 
     @Test
+    void theBallotIsAcceptanceWhenTheAcceptedCandidatesFitTheSeats() {
+        Election election = readyElection();
+
+        belenios.setup(election.id(), chair.getId());
+
+        assertThat(elections.get(election.id()).ballotMode()).isEqualTo(BallotMode.ACCEPTANCE);
+        assertThat(jdbc.queryForList("SELECT reason FROM election_events WHERE election_id = ?"
+            + " AND event_type = 'BALLOT_MODE_SET'", String.class, election.id())).containsExactly("ACCEPTANCE");
+
+        ArgumentCaptor<JsonNode> draft = ArgumentCaptor.forClass(JsonNode.class);
+        verify(CLIENT).createDraft(draft.capture());
+
+        assertThat(draft.getValue().path("questions").path("questions")).hasSize(2);
+        assertThat(draft.getValue().path("questions").path("questions").get(0).path("answers")).hasSize(3);
+    }
+
+    @Test
+    void theBallotIsPluralityWhenMoreCandidatesThanSeatsWereAccepted() {
+        Election election = readyElection();
+        jdbc.update("UPDATE elections SET seats_to_fill = 1 WHERE id = ?", election.id());
+
+        belenios.setup(election.id(), chair.getId());
+
+        assertThat(elections.get(election.id()).ballotMode()).isEqualTo(BallotMode.PLURALITY);
+
+        ArgumentCaptor<JsonNode> draft = ArgumentCaptor.forClass(JsonNode.class);
+        verify(CLIENT).createDraft(draft.capture());
+
+        assertThat(draft.getValue().path("questions").path("questions")).hasSize(1);
+        assertThat(draft.getValue().path("questions").path("questions").get(0).path("answers")).hasSize(2);
+    }
+
+    @Test
     void theElectionNeedsToBeReadyAndHaveAFrozenRollToBeSetUp() {
         Election election = nominationsOpen();
 
@@ -200,7 +234,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
         assertThatThrownBy(() -> belenios.fetchResult(election.id(), chair.getId()))
             .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("code", "TALLY_NOT_READY");
 
-        when(CLIENT.result(UUID)).thenAnswer(i -> JSON.readTree("{\"result\":[[40,25]]}"));
+        when(CLIENT.result(UUID)).thenAnswer(i -> JSON.readTree("{\"result\":[[30,10,0],[25,25,3]]}"));
         when(CLIENT.votedLogins(UUID)).thenReturn(Set.of("ktos@example.org"));
 
         ElectionResult result = belenios.fetchResult(election.id(), chair.getId());
@@ -208,9 +242,13 @@ class ElectionBeleniosTest extends ElectionTestBase {
         assertThat(result.status()).isEqualTo(ResultStatus.COMPUTED);
         assertThat(result.entries()).hasSize(2);
         assertThat(result.entries().getFirst().candidacyId()).isEqualTo(accepted.getFirst().id());
-        assertThat(result.entries().getFirst().votes()).isEqualTo(40);
+        assertThat(result.ballotMode()).isEqualTo(BallotMode.ACCEPTANCE);
+        assertThat(result.entries().getFirst().votesFor()).isEqualTo(30);
+        assertThat(result.entries().getFirst().votesAgainst()).isEqualTo(10);
+        assertThat(result.entries().getFirst().outcome()).isEqualTo(ResultOutcome.ELECTED);
+        assertThat(result.entries().getLast().outcome()).isEqualTo(ResultOutcome.REJECTED_BY_VOTERS);
         assertThat(result.votedCount()).isZero();
-        assertThat(result.unfilled()).isEqualTo(1);
+        assertThat(result.unfilled()).isEqualTo(election.parameters().seatsToFill() - 1);
         assertThat(types(election.id())).contains("OPENED", "CLOSED", "TALLY_REQUESTED", "TALLY_RELEASED",
             "RESULT_COMPUTED", "SEATS_UNFILLED");
         assertThat(elections.events(election.id()).toString()).doesNotContain("ktos@example.org");

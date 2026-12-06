@@ -19,5 +19,6 @@ package org.mlodzirazem.panel.services.panelapi.elections;
 public enum ResultOutcome {
     ELECTED,
     SKIPPED_PARITY,
-    NOT_ELECTED
+    NOT_ELECTED,
+    REJECTED_BY_VOTERS
 }

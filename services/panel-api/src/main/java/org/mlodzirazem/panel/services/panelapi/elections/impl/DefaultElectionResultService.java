@@ -23,7 +23,9 @@ import org.mlodzirazem.panel.services.panelapi.bodies.BodyMembershipService;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.InvalidInputException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
+import org.mlodzirazem.panel.services.panelapi.elections.AcceptanceVotes;
 import org.mlodzirazem.panel.services.panelapi.elections.ApproveResult;
+import org.mlodzirazem.panel.services.panelapi.elections.BallotMode;
 import org.mlodzirazem.panel.services.panelapi.elections.Candidacy;
 import org.mlodzirazem.panel.services.panelapi.elections.Election;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionEventType;
@@ -95,9 +97,30 @@ class DefaultElectionResultService implements ElectionResultService {
         List<Candidacy> accepted = acceptedCandidacies(election, question);
         Set<Long> acceptedIds = accepted.stream().map(Candidacy::id).collect(Collectors.toSet());
 
+        Map<Long, AcceptanceVotes> acceptance = tally.acceptance();
+        BallotMode mode = acceptance == null ? BallotMode.PLURALITY : BallotMode.ACCEPTANCE;
+
+        if ((election.ballotMode() == BallotMode.ACCEPTANCE) != (mode == BallotMode.ACCEPTANCE)) {
+            throw new RuleViolationException("BALLOT_MODE_MISMATCH", "The tally does not match the ballot of the election");
+        }
+
         for (Long id : tally.votesByCandidacy().keySet()) {
             if (!acceptedIds.contains(id)) {
                 throw new InvalidInputException("TALLY_UNKNOWN_CANDIDACY", "The tally names an unknown candidacy");
+            }
+        }
+
+        if (acceptance != null) {
+            for (Map.Entry<Long, AcceptanceVotes> entry : acceptance.entrySet()) {
+                AcceptanceVotes counts = entry.getValue();
+
+                if (!acceptedIds.contains(entry.getKey())) {
+                    throw new InvalidInputException("TALLY_UNKNOWN_CANDIDACY", "The tally names an unknown candidacy");
+                }
+
+                if (counts.forVotes() < 0 || counts.againstVotes() < 0 || counts.abstainVotes() < 0) {
+                    throw new InvalidInputException("TALLY_INVALID", "A vote count cannot be negative");
+                }
             }
         }
 
@@ -116,7 +139,9 @@ class DefaultElectionResultService implements ElectionResultService {
                     "A candidacy has no parity group");
             }
 
-            int votes = tally.votesByCandidacy().getOrDefault(candidacy.id(), 0);
+            int votes = acceptance == null
+                ? tally.votesByCandidacy().getOrDefault(candidacy.id(), 0)
+                : acceptance.getOrDefault(candidacy.id(), new AcceptanceVotes(0, 0, 0)).margin();
 
             if (votes < 0) {
                 throw new InvalidInputException("TALLY_INVALID", "A vote count cannot be negative");
@@ -142,7 +167,7 @@ class DefaultElectionResultService implements ElectionResultService {
 
             return new ElectionResult(ResultStatus.TIE_PENDING, electionId, question.id(), parameters.seatsToFill(),
                 parameters.seatsFull(), overview.cap(), allocation.unfilled(), tally.blankVotes(), tally.votedCount(),
-                null, true, List.of(), allocation.tied(), null, null, null);
+                null, true, List.of(), allocation.tied(), null, null, null, mode);
         }
 
         RollSummary roll = elections.roll(electionId);
@@ -152,9 +177,9 @@ class DefaultElectionResultService implements ElectionResultService {
         long resultId = jdbc.sql("""
                             INSERT INTO election_results (election_id, question_id, seats_to_fill, seats_full, parity_cap,
                                                           unfilled, blank_votes, voted_count, roll_size, quorum_met,
-                                                          computed_by_id)
+                                                          computed_by_id, ballot_mode)
                             VALUES (:election, :question, :toFill, :full, :cap, :unfilled, :blank, :voted, :roll,
-                                    :quorum, :actor)
+                                    :quorum, :actor, :mode)
                             RETURNING id
                             """)
                             .param("election", electionId)
@@ -168,12 +193,13 @@ class DefaultElectionResultService implements ElectionResultService {
                             .param("roll", rollSize, Types.INTEGER)
                             .param("quorum", quorum)
                             .param("actor", actorMemberId)
+                            .param("mode", mode.name())
                             .query(Long.class)
                             .single();
 
-        insertEntries(resultId, allocation.elected(), ResultOutcome.ELECTED);
-        insertEntries(resultId, allocation.skippedForParity(), ResultOutcome.SKIPPED_PARITY);
-        insertEntries(resultId, allocation.notElected(), ResultOutcome.NOT_ELECTED);
+        insertEntries(resultId, allocation.elected(), ResultOutcome.ELECTED, acceptance);
+        insertEntries(resultId, allocation.skippedForParity(), ResultOutcome.SKIPPED_PARITY, acceptance);
+        insertEntries(resultId, allocation.notElected(), ResultOutcome.NOT_ELECTED, acceptance);
 
         eventLog.log(electionId, ElectionEventType.RESULT_COMPUTED, actorMemberId, List.of("result"),
             Map.of("resultId", resultId), null, null);
@@ -325,7 +351,7 @@ class DefaultElectionResultService implements ElectionResultService {
         ElectionResult header = jdbc.sql("""
                                     SELECT question_id, seats_to_fill, seats_full, parity_cap, unfilled, blank_votes,
                                            voted_count, roll_size, quorum_met, approved_at,
-                                           approval_decision_reference, term_start
+                                           approval_decision_reference, term_start, ballot_mode
                                     FROM election_results
                                     WHERE election_id = :id
                                     """)
@@ -340,13 +366,14 @@ class DefaultElectionResultService implements ElectionResultService {
 
         List<ResultEntry> entries = jdbc.sql("""
                                         SELECT e.candidacy_id, c.candidate_member_id, e.votes, e.parity_group, e.outcome,
+                                               e.votes_for, e.votes_against, e.votes_abstain,
                                                m.preferred_name_first || ' ' || m.preferred_name_last AS candidate_name
                                         FROM election_result_entries e
                                                  JOIN election_results r ON r.id = e.result_id
                                                  JOIN election_candidacies c ON c.id = e.candidacy_id
                                                  JOIN members m ON m.id = c.candidate_member_id
                                         WHERE r.election_id = :id
-                                        ORDER BY e.votes DESC, e.candidacy_id
+                                        ORDER BY e.votes DESC, e.votes_for DESC NULLS LAST, e.candidacy_id
                                         """)
                                         .param("id", electionId)
                                         .query((rs, n) -> new ResultEntry(
@@ -355,13 +382,16 @@ class DefaultElectionResultService implements ElectionResultService {
                                             rs.getString("candidate_name"),
                                             rs.getInt("votes"),
                                             ParityGroup.valueOf(rs.getString("parity_group")),
-                                            ResultOutcome.valueOf(rs.getString("outcome"))))
+                                            ResultOutcome.valueOf(rs.getString("outcome")),
+                                            rs.getObject("votes_for", Integer.class),
+                                            rs.getObject("votes_against", Integer.class),
+                                            rs.getObject("votes_abstain", Integer.class)))
                                         .list();
 
         return new ElectionResult(header.status(), header.electionId(), header.questionId(), header.seatsToFill(),
             header.seatsFull(), header.parityCap(), header.unfilled(), header.blankVotes(), header.votedCount(),
             header.rollSize(), header.quorumMet(), entries, List.of(), header.approvedAt(),
-            header.approvalDecisionReference(), header.termStart());
+            header.approvalDecisionReference(), header.termStart(), header.ballotMode());
     }
 
     private void endPreviousPositions(
@@ -411,17 +441,31 @@ class DefaultElectionResultService implements ElectionResultService {
         return end == null || !end.isAfter(termStart) ? fallback : end;
     }
 
-    private void insertEntries(long resultId, List<ParityRules.Candidate> candidates, ResultOutcome outcome) {
+    private void insertEntries(
+        long resultId,
+        List<ParityRules.Candidate> candidates,
+        ResultOutcome outcome,
+        @Nullable Map<Long, AcceptanceVotes> acceptance
+    ) {
         for (ParityRules.Candidate candidate : candidates) {
+            AcceptanceVotes counts = acceptance == null ? null
+                : acceptance.getOrDefault(candidate.candidacyId(), new AcceptanceVotes(0, 0, 0));
+            ResultOutcome stored = counts != null && outcome == ResultOutcome.NOT_ELECTED && !counts.accepted()
+                ? ResultOutcome.REJECTED_BY_VOTERS : outcome;
+
             jdbc.sql("""
-                INSERT INTO election_result_entries (result_id, candidacy_id, votes, parity_group, outcome)
-                VALUES (:result, :candidacy, :votes, :group, :outcome)
+                INSERT INTO election_result_entries (result_id, candidacy_id, votes, parity_group, outcome,
+                                                     votes_for, votes_against, votes_abstain)
+                VALUES (:result, :candidacy, :votes, :group, :outcome, :votesFor, :votesAgainst, :votesAbstain)
                 """)
                 .param("result", resultId)
                 .param("candidacy", candidate.candidacyId())
                 .param("votes", candidate.votes())
                 .param("group", candidate.group().name())
-                .param("outcome", outcome.name())
+                .param("outcome", stored.name())
+                .param("votesFor", counts == null ? null : counts.forVotes(), Types.INTEGER)
+                .param("votesAgainst", counts == null ? null : counts.againstVotes(), Types.INTEGER)
+                .param("votesAbstain", counts == null ? null : counts.abstainVotes(), Types.INTEGER)
                 .update();
         }
     }
@@ -514,6 +558,7 @@ class DefaultElectionResultService implements ElectionResultService {
             List.of(),
             approvedAt,
             rs.getString("approval_decision_reference"),
-            rs.getObject("term_start", LocalDate.class));
+            rs.getObject("term_start", LocalDate.class),
+            rs.getString("ballot_mode") == null ? null : BallotMode.valueOf(rs.getString("ballot_mode")));
     }
 }

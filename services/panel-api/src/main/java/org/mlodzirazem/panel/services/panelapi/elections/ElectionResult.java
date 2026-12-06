@@ -38,6 +38,7 @@ public record ElectionResult(
     List<Long> tied,
     @Nullable Instant approvedAt,
     @Nullable String approvalDecisionReference,
-    @Nullable LocalDate termStart
+    @Nullable LocalDate termStart,
+    @Nullable BallotMode ballotMode
 ) {
 }
