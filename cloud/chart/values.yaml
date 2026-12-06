@@ -189,8 +189,8 @@ panel:
     smtp:
       host: '{{ fail "Missing panel.secrets.smtp.host" }}'
       port: 587
-      username: '{{ fail "Missing panel.secrets.smtp.username" }}'
-      password: '{{ fail "Missing panel.secrets.smtp.password" }}'
+      username: ''
+      password: ''
     cloudflare:
       apiKey: '{{ fail "Missing panel.secrets.cloudflare.apiKey" }}'
     belenios:

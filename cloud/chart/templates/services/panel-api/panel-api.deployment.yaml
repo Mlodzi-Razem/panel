@@ -241,6 +241,21 @@ spec:
               value: {{ .push.serviceAccount | quote }}
             {{- end }}
             {{- end }}
+            {{- with .Values.panel.belenios }}
+            - name: PANEL_ELECTIONS_BELENIOS_ENABLED
+              value: {{ .enabled | default false | quote }}
+            {{- if .enabled }}
+            - name: PANEL_ELECTIONS_BELENIOS_BASEURL
+              value: "http://panel-belenios:8001"
+            - name: PANEL_ELECTIONS_BELENIOS_ADMINUSERNAME
+              value: {{ dig "admin" "username" "panel" . | quote }}
+            - name: PANEL_ELECTIONS_BELENIOS_ADMINPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: admin-password
+                  name: panel-belenios
+            {{- end }}
+            {{- end }}
             {{- if $wifEnabled }}
             - name: PANEL_GOOGLE_WORKLOAD_IDENTITY_ENABLED
               value: "true"
