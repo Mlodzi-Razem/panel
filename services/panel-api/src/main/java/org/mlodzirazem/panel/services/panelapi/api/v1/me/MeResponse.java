@@ -30,7 +30,14 @@ public record MeResponse(
     boolean canManageBodies,
     boolean pendingChangeRequest
 ) {
-    public record Permissions(List<PermissionType> global, List<DistrictPermissions> perDistrict) {
+    public record Permissions(
+        List<PermissionType> global,
+        List<DistrictPermissions> perDistrict,
+        List<BodyPermissions> perBody
+    ) {
+    }
+
+    public record BodyPermissions(long bodyId, List<PermissionType> permissions) {
     }
 
     public record DistrictPermissions(long districtId, String districtName, List<PermissionType> permissions) {

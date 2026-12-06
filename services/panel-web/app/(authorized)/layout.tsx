@@ -25,6 +25,7 @@ import { Card, Page } from "@/components/page/Page";
 import { NavGroup } from "@/components/shell/nav";
 import { getMe, hasPermission } from "@/panel-api/members/me";
 import { listPendingChangeRequests } from "@/panel-api/members/changeRequests";
+import { ELECTIONS_PERMISSIONS } from "@/panel-api/elections/types";
 import { PERMISSIONS } from "@/panel-api/members/types";
 import React from "react";
 
@@ -50,6 +51,8 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
         const canDecide = hasPermission(me.me, PERMISSIONS.formalManage);
         const canReadFormal = hasPermission(me.me, PERMISSIONS.formalRead);
         const canReadRecruitment = hasPermission(me.me, PERMISSIONS.recruitmentRead);
+        const canReadElections = hasPermission(me.me, ELECTIONS_PERMISSIONS.read)
+            || hasPermission(me.me, ELECTIONS_PERMISSIONS.manage);
         const canReadSuspensions = hasPermission(me.me, PERMISSIONS.suspensionsRead);
         const pending = canDecide ? await listPendingChangeRequests() : null;
 
@@ -82,6 +85,9 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
                     ...(canReadSuspensions ? [{href: '/suspensions', labelKey: 'suspensions', icon: 'ending' as const}] : []),
                     ...(canReadRecruitment ? [{
                         href: '/rekrutacja', labelKey: 'recruitment', icon: 'recruitment' as const,
+                    }] : []),
+                    ...(canReadElections ? [{
+                        href: '/wybory', labelKey: 'elections', icon: 'elections' as const,
                     }] : []),
                 ],
             },

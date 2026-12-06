@@ -15,6 +15,11 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+import commonEn, { electionErrorsEn } from "@/i18n/messages/elections/common-en";
+import kkwEn from "@/i18n/messages/elections/kkw-en";
+import candidaciesEn from "@/i18n/messages/elections/candidacies-en";
+import trusteesEn from "@/i18n/messages/elections/trustees-en";
+
 const enMessages = {
     start: {
         title: "Start",
@@ -152,6 +157,7 @@ const enMessages = {
             connect: "Connect Google account",
         },
         errors: {
+        ...electionErrorsEn,
             generic: "Mail could not be loaded.",
             throttled: "Google is limiting requests. Try again in a moment.",
             action: "The action failed.",
@@ -356,6 +362,7 @@ const enMessages = {
         logout: "Logout"
     },
     menu: {
+        elections: "Elections",
         skipToContent: "Skip to content",
         panel: "Panel",
         navigation: "Main navigation",
@@ -861,6 +868,12 @@ const enMessages = {
             ARTIFACTS_PURGED: "Declaration files deleted",
             CASE_ANONYMIZED: "Case anonymised",
         },
+    },
+    elections: {
+        ...commonEn,
+        kkw: kkwEn,
+        candidacies: candidaciesEn,
+        trustees: trusteesEn,
     },
     teams: {
         hello: "Hi, {name}",

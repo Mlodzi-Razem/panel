@@ -16,6 +16,10 @@
  */
 
 import enMessages from "@/i18n/messages/messages-en";
+import commonPl, { electionErrorsPl } from "@/i18n/messages/elections/common-pl";
+import kkwPl from "@/i18n/messages/elections/kkw-pl";
+import candidaciesPl from "@/i18n/messages/elections/candidacies-pl";
+import trusteesPl from "@/i18n/messages/elections/trustees-pl";
 
 const plMessages: typeof enMessages = {
     start: {
@@ -154,6 +158,7 @@ const plMessages: typeof enMessages = {
             connect: "Połącz konto Google",
         },
         errors: {
+        ...electionErrorsPl,
             generic: "Nie udało się pobrać poczty.",
             throttled: "Google ogranicza liczbę żądań. Spróbuj za chwilę.",
             action: "Operacja nie powiodła się.",
@@ -358,6 +363,7 @@ const plMessages: typeof enMessages = {
         logout: "Wyloguj się"
     },
     menu: {
+        elections: "Wybory",
         skipToContent: "Przejdź do treści",
         panel: "Panel",
         navigation: "Nawigacja główna",
@@ -863,6 +869,12 @@ const plMessages: typeof enMessages = {
             ARTIFACTS_PURGED: "Pliki deklaracji usunięte",
             CASE_ANONYMIZED: "Sprawa zanonimizowana",
         },
+    },
+    elections: {
+        ...commonPl,
+        kkw: kkwPl,
+        candidacies: candidaciesPl,
+        trustees: trusteesPl,
     },
     teams: {
         hello: "Cześć, {name}",

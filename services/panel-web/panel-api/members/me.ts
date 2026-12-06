@@ -78,7 +78,8 @@ export function cancelOwnChangeRequest(id: number): Promise<ApiResult<ChangeRequ
 
 export function hasPermission(me: LinkedMe, permission: string): boolean {
     return me.permissions.global.includes(permission)
-        || me.permissions.perDistrict.some(d => d.permissions.includes(permission));
+        || me.permissions.perDistrict.some(d => d.permissions.includes(permission))
+        || me.permissions.perBody.some(b => b.permissions.includes(permission));
 }
 
 export function canManageFormalAnywhere(me: LinkedMe): boolean {
