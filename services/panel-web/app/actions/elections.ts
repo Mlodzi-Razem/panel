@@ -98,10 +98,6 @@ export async function submitCandidacyAction(id: number, input: CandidacyInput): 
     return run(id, () => api.submitCandidacy(id, input));
 }
 
-export async function consentCandidacyAction(id: number, candidacyId: number): Promise<ActionResult<Candidacy>> {
-    return run(id, () => api.consentCandidacy(id, candidacyId));
-}
-
 export async function verifyCandidacyAction(
     id: number,
     candidacyId: number,

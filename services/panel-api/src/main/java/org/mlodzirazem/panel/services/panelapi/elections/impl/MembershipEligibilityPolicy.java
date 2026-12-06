@@ -60,6 +60,15 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
         return electorate.stream().map(member -> new EligibleVoter(member.getId(), login(member), district)).toList();
     }
 
+    @Override
+    public boolean isEligible(Election election, long memberId, LocalDate asOf) {
+        Long district = districtOf(election);
+        var memberRights = rights.rightsOf(memberId);
+
+        return district == null ? memberRights.canVoteInNationalElection()
+            : memberRights.canVoteInDistrictElection(district);
+    }
+
     private @Nullable Long districtOf(Election election) {
         if (election.districtBodyId() != null) {
             return election.districtBodyId();

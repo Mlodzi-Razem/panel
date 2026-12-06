@@ -79,7 +79,7 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
         }
     }
 
-    const parity = parameters ? await getParity(election.id) : null;
+    const parity = parameters && access.commission ? await getParity(election.id) : null;
     const notSet = t("kkw.facts.notSet");
 
     return <>
@@ -144,7 +144,7 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
                                defaultBodyId={parameters?.targetBodyId ?? null}/>}
         </Card>
 
-        <Card title={t("kkw.sections.parity")}>
+        {access.commission && <Card title={t("kkw.sections.parity")}>
             {!parity && <Muted>{t("kkw.parity.notAvailable")}</Muted>}
             {parity && !parity.ok && <ApiErrorNotice error={parity.error}/>}
             {parity?.ok && <>
@@ -161,7 +161,7 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
                     </Fact>
                 </DescriptionList>
             </>}
-        </Card>
+        </Card>}
 
         {access.canManage && targets.length > 0 && <Card title={t("kkw.sections.transition")}>
             <TransitionForm electionId={election.id} targets={targets}/>
@@ -213,6 +213,7 @@ export async function KkwTimelineTab({election, detail}: ElectionTabProps): Prom
                         {t.has(`kkw.eventTypes.${event.type}`) ? t(`kkw.eventTypes.${event.type}`) : event.type}
                     </strong>
                     {' '}<Muted><FormattedDate value={event.createdAt}/></Muted>
+                    {event.actorName && <div>{event.actorName}</div>}
                     {event.decisionReference && <div>
                         {t("fields.decisionReference")}: {event.decisionReference}
                     </div>}

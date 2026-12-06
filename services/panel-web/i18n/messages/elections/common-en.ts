@@ -22,6 +22,7 @@ export const electionErrorsEn = {
     BLANK_VOTE_REQUIRED: "A blank vote is required for this election.",
     CANDIDACY_ALREADY_DECIDED: "The candidacy has already been decided.",
     CANDIDACY_EXISTS: "This person is already a candidate in this question.",
+    CANDIDACY_SELF_ONLY: "Only the candidate can submit the candidacy.",
     CANDIDATE_CONSENT_MISSING: "The candidate has not given consent.",
     CANDIDATE_NOT_ELIGIBLE: "This person cannot stand in this election.",
     CHANGE_REASON_REQUIRED: "A reason for the change is required.",

@@ -28,8 +28,9 @@ import { Tabs } from "@/components/ui/Blocks";
 import { getElection } from "@/panel-api/elections/elections";
 import { requireMe } from "@/panel-api/members/requireMe";
 
-const TABS = ['overview', 'roll', 'timeline', 'candidacies', 'trustees'] as const;
-type TabKey = typeof TABS[number];
+const COMMISSION_TABS = ['overview', 'roll', 'timeline', 'candidacies', 'trustees'] as const;
+const VOTER_TABS = ['overview', 'candidacies', 'trustees'] as const;
+type TabKey = typeof COMMISSION_TABS[number];
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -63,6 +64,7 @@ export default async function ElectionPage({params, searchParams}: {
     const {election, access} = detail;
     const rawTab = (await searchParams)["tab"];
     const requested = Array.isArray(rawTab) ? rawTab[0] : rawTab;
+    const TABS: readonly TabKey[] = access.commission ? COMMISSION_TABS : VOTER_TABS;
     const tab: TabKey = TABS.find(key => key === requested) ?? 'overview';
     const tabProps = {election, access, detail};
 

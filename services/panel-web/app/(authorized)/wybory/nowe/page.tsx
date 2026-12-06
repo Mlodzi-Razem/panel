@@ -31,14 +31,16 @@ export default async function NewElectionPage() {
 
     const t = await getTranslations("elections");
     const result = await listBodies();
-    const bodies = result.ok
-        ? result.data.map(b => ({id: b.id, name: b.name})).sort((a, b) => a.name.localeCompare(b.name))
+    const options = (kind?: string) => result.ok
+        ? result.data.filter(b => kind === undefined || b.kind === kind)
+            .map(b => ({id: b.id, name: b.name}))
+            .sort((a, b) => a.name.localeCompare(b.name))
         : [];
 
     return <Page title={t("kkw.create.title")} backHref="/wybory" backLabel={t("title")}>
         {!result.ok && <ApiErrorNotice error={result.error}/>}
         <Card>
-            <CreateElectionForm bodies={bodies}/>
+            <CreateElectionForm bodies={options()} commissions={options('ELECTORAL_COMMISSION')}/>
         </Card>
     </Page>;
 }

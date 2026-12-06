@@ -235,20 +235,26 @@ class ElectionsApiTest extends ApiTestSupport {
         assertThat(opened.body().path("state").asString()).isEqualTo("NOMINATIONS_OPEN");
 
         long question = elections.questions(id).getFirst().id();
-        Res submitted = post(plain, "/elections/" + id + "/candidacies",
+        Res foreign = post(plain, "/elections/" + id + "/candidacies",
             Map.of("questionId", question, "candidateMemberId", kandydat.getId(), "parityGroup", "FEMALE"));
-        assertThat(submitted.status()).as(submitted.body().toString()).isEqualTo(201);
-        long candidacy = submitted.body().path("id").asLong();
+        assertThat(foreign.status()).isEqualTo(403);
+        assertThat(foreign.code()).isEqualTo("CANDIDACY_SELF_ONLY");
 
-        Res undeclared = post(plain, "/elections/" + id + "/candidacies",
-            Map.of("questionId", question, "candidateMemberId", secretary.getId()));
+        Res undeclared = post(kandydat, "/elections/" + id + "/candidacies",
+            Map.of("questionId", question, "candidateMemberId", kandydat.getId()));
         assertThat(undeclared.status()).isEqualTo(422);
         assertThat(undeclared.code()).isEqualTo("PARITY_DECLARATION_REQUIRED");
 
-        assertThat(post(plain, "/elections/" + id + "/candidacies/" + candidacy + "/consent", Map.of()).status())
-            .isEqualTo(403);
+        Res submitted = post(kandydat, "/elections/" + id + "/candidacies",
+            Map.of("questionId", question, "candidateMemberId", kandydat.getId(), "parityGroup", "FEMALE"));
+        assertThat(submitted.status()).as(submitted.body().toString()).isEqualTo(201);
+        assertThat(submitted.body().path("consentAt").isNull()).isFalse();
+        long candidacy = submitted.body().path("id").asLong();
+
         assertThat(post(kandydat, "/elections/" + id + "/candidacies/" + candidacy + "/consent", Map.of()).status())
-            .isEqualTo(200);
+            .isEqualTo(409);
+        assertThat(elections.events(id)).extracting(ElectionEvent::type)
+            .contains("CANDIDACY_SUBMITTED", "CANDIDACY_CONSENTED");
 
         assertThat(transition(chair, id, "VERIFICATION").status()).isEqualTo(200);
 
@@ -269,7 +275,38 @@ class ElectionsApiTest extends ApiTestSupport {
 
         Res events = get(vice, "/elections/" + id + "/events");
         assertThat(events.body()).hasSizeGreaterThan(8);
-        assertThat(events.body().toString()).doesNotContain("Kamil").doesNotContain("example.org");
+        assertThat(events.body().toString()).contains("Kamil Kandydat").doesNotContain("example.org");
         assertThat(get(vice, "/elections/" + id + "/candidacies").body()).hasSize(1);
+    }
+
+    @Test
+    void aVoterSeesTheElectionOnlyOutsideDraftAndOnlyTheReadOnlyParts() {
+        long id = prepared();
+
+        assertThat(get(kandydat, "/elections").body()).isEmpty();
+        assertThat(get(kandydat, "/elections/" + id).status()).isEqualTo(403);
+
+        assertThat(transition(chair, id, "NOMINATIONS_OPEN").status()).isEqualTo(200);
+
+        assertThat(get(kandydat, "/elections").body()).hasSize(1);
+        Res detail = get(kandydat, "/elections/" + id);
+        assertThat(detail.status()).isEqualTo(200);
+        assertThat(detail.body().path("access").path("commission").asBoolean()).isFalse();
+        assertThat(detail.body().path("access").path("canManage").asBoolean()).isFalse();
+        assertThat(get(chair, "/elections/" + id).body().path("access").path("commission").asBoolean()).isTrue();
+        assertThat(get(kandydat, "/elections/" + id + "/candidacies").status()).isEqualTo(200);
+        assertThat(get(kandydat, "/elections/" + id + "/result").status()).isEqualTo(200);
+
+        assertThat(get(kandydat, "/elections/" + id + "/events").status()).isEqualTo(403);
+        assertThat(get(kandydat, "/elections/" + id + "/parity").status()).isEqualTo(403);
+        assertThat(transition(kandydat, id, "VERIFICATION").status()).isEqualTo(403);
+
+        assertThat(get(plain, "/elections").body()).isEmpty();
+        assertThat(get(plain, "/elections/" + id).status()).isEqualTo(403);
+        assertThat(get(plain, "/elections/" + id + "/candidacies").status()).isEqualTo(403);
+
+        assertThat(transition(chair, id, "CANCELLED").status()).isEqualTo(200);
+        assertThat(get(kandydat, "/elections").body()).isEmpty();
+        assertThat(get(kandydat, "/elections/" + id).status()).isEqualTo(403);
     }
 }

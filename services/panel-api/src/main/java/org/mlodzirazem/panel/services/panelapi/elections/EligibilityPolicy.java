@@ -23,4 +23,8 @@ public interface EligibilityPolicy {
     String code();
 
     List<EligibleVoter> eligibleVoters(Election election, LocalDate asOf);
+
+    default boolean isEligible(Election election, long memberId, LocalDate asOf) {
+        return eligibleVoters(election, asOf).stream().anyMatch(v -> v.memberId() == memberId);
+    }
 }

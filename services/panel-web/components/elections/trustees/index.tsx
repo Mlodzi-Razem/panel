@@ -179,7 +179,7 @@ export async function TrusteesTab(props: ElectionTabProps): Promise<React.ReactN
     ]);
 
     const done = new Set(detail.setupSteps);
-    const showBelenios = state === 'READY' || state === 'VOTING' || state === 'VOTING_CLOSED' || done.size > 0;
+    const showBelenios = access.commission && state === 'READY' || state === 'VOTING' || state === 'VOTING_CLOSED' || done.size > 0;
 
     return <>
         <TrusteesCard {...props}/>

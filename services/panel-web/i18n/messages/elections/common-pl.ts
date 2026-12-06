@@ -24,6 +24,7 @@ export const electionErrorsPl: typeof electionErrorsEn = {
     BLANK_VOTE_REQUIRED: "W tych wyborach wymagany jest głos pusty.",
     CANDIDACY_ALREADY_DECIDED: "Kandydatura została już rozstrzygnięta.",
     CANDIDACY_EXISTS: "Ta osoba już kandyduje w tym pytaniu.",
+    CANDIDACY_SELF_ONLY: "Kandydaturę zgłasza wyłącznie sam kandydat.",
     CANDIDATE_CONSENT_MISSING: "Kandydat nie wyraził zgody.",
     CANDIDATE_NOT_ELIGIBLE: "Ta osoba nie może kandydować w tych wyborach.",
     CHANGE_REASON_REQUIRED: "Podaj powód zmiany.",
