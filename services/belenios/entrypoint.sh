@@ -74,6 +74,7 @@ printf '%s,%s,%s\n' "$BELENIOS_ADMIN_USERNAME" "$hashed" "$BELENIOS_ADMIN_EMAIL"
     echo "account default"
     echo "host $BELENIOS_SMTP_HOST"
     echo "port $BELENIOS_SMTP_PORT"
+    echo "domain ${BELENIOS_SERVER_MAIL#*@}"
     if [ -n "$BELENIOS_SMTP_USER" ]; then
         safe_token BELENIOS_SMTP_USER "$BELENIOS_SMTP_USER"
         echo "auth on"

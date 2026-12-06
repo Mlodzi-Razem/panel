@@ -44,7 +44,7 @@ panel:
   chatClient:
     enabled: true
   belenios:
-    enabled: false
+    enabled: true
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage
     imagePullSecret: ghcr-pull
     host: dev.wybory.mlodzirazem.org
