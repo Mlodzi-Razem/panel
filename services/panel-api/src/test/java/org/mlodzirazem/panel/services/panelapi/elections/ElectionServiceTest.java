@@ -107,17 +107,13 @@ class ElectionServiceTest extends ElectionTestBase {
 
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());
         assertCode(() -> move(election.id(), ElectionState.NOMINATIONS_OPEN), RuleViolationException.class,
-            "QUESTIONS_MISSING");
+            "PARAMETERS_MISSING");
 
-        elections.setQuestions(election.id(), questions(), chair.getId());
+        elections.setParameters(election.id(), parameters(), chair.getId());
         assertCode(() -> move(election.id(), ElectionState.NOMINATIONS_OPEN), RuleViolationException.class,
             "TRUSTEES_NOT_SET");
 
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
-        assertCode(() -> move(election.id(), ElectionState.NOMINATIONS_OPEN), RuleViolationException.class,
-            "PARAMETERS_MISSING");
-
-        elections.setParameters(election.id(), parameters(), chair.getId());
         assertThat(move(election.id(), ElectionState.NOMINATIONS_OPEN).state()).isEqualTo(ElectionState.NOMINATIONS_OPEN);
     }
 
@@ -125,7 +121,8 @@ class ElectionServiceTest extends ElectionTestBase {
     void draftOnlyOperationsAreRefusedAfterTheDraft() {
         Election election = nominationsOpen();
 
-        assertCode(() -> elections.setQuestions(election.id(), questions(), chair.getId()), ConflictException.class,
+        assertCode(() -> elections.setParameters(election.id(), new SetParameters(board("mazowieckie").getId(), 2, 5,
+            LocalDate.now(), false, null, null, "korekta", "KKW/9/2026"), chair.getId()), ConflictException.class,
             "ELECTION_NOT_DRAFT");
         assertCode(() -> elections.updateDraft(election.id(), new UpdateElection("Inny tytul", null, null),
             chair.getId()), ConflictException.class, "ELECTION_NOT_DRAFT");

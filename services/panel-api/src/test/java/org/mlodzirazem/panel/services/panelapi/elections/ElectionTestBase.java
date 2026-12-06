@@ -18,7 +18,6 @@ package org.mlodzirazem.panel.services.panelapi.elections;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.BodyKind;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
 import org.mlodzirazem.panel.services.panelapi.test.DomainTestSupport;
@@ -65,8 +64,13 @@ abstract class ElectionTestBase extends DomainTestSupport {
     }
 
     Election draft() {
-        return elections.createDraft(new NewElection("Wybory do ZO Mazowieckiego", ElectionKind.BODY, null, kkw.getId(),
-            "KKW/1/2026"), chair.getId());
+        return elections.createDraft(new NewElection("Wybory do ZO Mazowieckiego", ElectionKind.DISTRICT_ASSEMBLY,
+            district("mazowieckie").getId(), kkw.getId(), "KKW/1/2026"), chair.getId());
+    }
+
+    Election nationalDraft() {
+        return elections.createDraft(new NewElection("Wybory do ZK", ElectionKind.GENERAL_ASSEMBLY, null, kkw.getId(),
+            "KKW/2/2026"), chair.getId());
     }
 
     ElectionSchedule schedule() {
@@ -75,11 +79,6 @@ abstract class ElectionTestBase extends DomainTestSupport {
         return new ElectionSchedule(now.minus(1, ChronoUnit.DAYS), now.plus(5, ChronoUnit.DAYS),
             now.plus(10, ChronoUnit.DAYS), now.plus(11, ChronoUnit.DAYS), now.plus(18, ChronoUnit.DAYS),
             now.plus(19, ChronoUnit.DAYS));
-    }
-
-    List<QuestionDraft> questions() {
-        return List.of(new QuestionDraft("Zarzad Okregu Mazowieckiego", board("mazowieckie").getId(),
-            memberType(BodyKind.DISTRICT_BOARD, "MEMBER").getId(), 3, 0, 3));
     }
 
     SetParameters parameters() {
@@ -98,7 +97,6 @@ abstract class ElectionTestBase extends DomainTestSupport {
         Election election = draft();
 
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());
-        elections.setQuestions(election.id(), questions(), chair.getId());
         elections.setParameters(election.id(), parameters(), chair.getId());
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
 

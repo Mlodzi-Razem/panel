@@ -31,8 +31,6 @@ public interface ElectionService {
 
     Election setSchedule(long electionId, ScheduleChange command, long actorMemberId);
 
-    List<ElectionQuestion> setQuestions(long electionId, List<QuestionDraft> questions, long actorMemberId);
-
     List<ElectionTrustee> setTrustees(long electionId, List<Long> memberIds, long actorMemberId);
 
     Election transition(long electionId, ElectionTransition command, long actorMemberId);

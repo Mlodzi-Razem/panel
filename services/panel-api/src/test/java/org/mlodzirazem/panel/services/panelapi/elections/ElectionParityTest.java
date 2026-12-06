@@ -72,18 +72,20 @@ class ElectionParityTest extends ElectionTestBase {
 
         elections.setParameters(election.id(), parameters(board, 3, 5, LocalDate.now()), chair.getId());
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());
-        elections.setQuestions(election.id(), questions(), chair.getId());
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
         move(election.id(), ElectionState.NOMINATIONS_OPEN);
 
-        assertCode(() -> elections.setParameters(election.id(), parameters(board, 2, 5, LocalDate.now()),
+        assertCode(() -> elections.setParameters(election.id(), parameters(board, 3, 5, LocalDate.now()),
             chair.getId()), RuleViolationException.class, "CHANGE_REASON_REQUIRED");
+        assertCode(() -> elections.setParameters(election.id(), new SetParameters(board, 2, 5, LocalDate.now(), true,
+            null, 50, "bledna liczba miejsc", "KKW/30/2026"), chair.getId()), ConflictException.class,
+            "ELECTION_NOT_DRAFT");
 
-        SetParameters correction = new SetParameters(board, 2, 5, LocalDate.now(), true, null, 50, "bledna liczba miejsc",
+        SetParameters correction = new SetParameters(board, 3, 5, LocalDate.now(), true, null, 50, "bledny prog",
             "KKW/30/2026");
         Election corrected = elections.setParameters(election.id(), correction, chair.getId());
 
-        assertThat(corrected.parameters().seatsToFill()).isEqualTo(2);
+        assertThat(corrected.parameters().seatsToFill()).isEqualTo(3);
         assertThat(corrected.parameters().blankVote()).isTrue();
         assertThat(eventTypes(election.id())).contains("PARAMETERS_SET", "PARAMETERS_CORRECTED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM election_parameter_revisions WHERE election_id = ?",
@@ -101,8 +103,6 @@ class ElectionParityTest extends ElectionTestBase {
         long zk = body("national-board").getId();
         LocalDate today = LocalDate.now();
 
-        assertCode(() -> elections.setParameters(election.id(), parameters(zk, 2, 5, today), chair.getId()),
-            RuleViolationException.class, "SEATS_FULL_MISMATCH");
         assertCode(() -> elections.setParameters(election.id(), parameters(board, 2, null, today), chair.getId()),
             RuleViolationException.class, "SEATS_FULL_REQUIRED");
         assertCode(() -> elections.setParameters(election.id(), parameters(board, 6, 5, today), chair.getId()),
@@ -118,8 +118,77 @@ class ElectionParityTest extends ElectionTestBase {
         assertCode(() -> elections.setParameters(election.id(), new SetParameters(null, 2, 5, today, false, null, null,
             null, null), chair.getId()), RuleViolationException.class, "TARGET_BODY_REQUIRED");
 
-        assertThat(elections.setParameters(election.id(), parameters(zk, 2, 7, today), chair.getId()).parameters()
+        Election national = nationalDraft();
+
+        assertCode(() -> elections.setParameters(national.id(), parameters(zk, 2, 5, today), chair.getId()),
+            RuleViolationException.class, "SEATS_FULL_MISMATCH");
+        assertThat(elections.setParameters(national.id(), parameters(zk, 2, 7, today), chair.getId()).parameters()
                             .seatsFull()).isEqualTo(7);
+    }
+
+    @Test
+    void onlyElectedOrgansOfTheRightScopeCanBeTheTarget() {
+        Election district = draft();
+        Election national = nationalDraft();
+        LocalDate today = LocalDate.now();
+        long board = board("mazowieckie").getId();
+        long otherBoard = board("pomorskie").getId();
+        long zk = body("national-board").getId();
+        long districtOrgan = jdbc.queryForObject("SELECT b.id FROM bodies b JOIN body_templates t ON t.id = b.body_template_id"
+            + " WHERE t.kind = 'DISTRICT' LIMIT 1", Long.class);
+
+        assertCode(() -> elections.setParameters(district.id(), parameters(zk, 2, 7, today), chair.getId()),
+            RuleViolationException.class, "TARGET_BODY_NOT_ELECTED");
+        assertCode(() -> elections.setParameters(district.id(), parameters(otherBoard, 2, 5, today), chair.getId()),
+            RuleViolationException.class, "TARGET_BODY_NOT_ELECTED");
+        assertCode(() -> elections.setParameters(district.id(), parameters(districtOrgan, 2, 5, today), chair.getId()),
+            RuleViolationException.class, "TARGET_BODY_NOT_ELECTED");
+        assertCode(() -> elections.setParameters(national.id(), parameters(board, 2, 5, today), chair.getId()),
+            RuleViolationException.class, "TARGET_BODY_NOT_ELECTED");
+        assertThat(elections.setParameters(district.id(), parameters(board, 2, 5, today), chair.getId()).parameters())
+            .isNotNull();
+    }
+
+    @Test
+    void theParametersCreateTheOnlyQuestionAndFollowTheirChangesInTheDraft() {
+        Election election = draft();
+        long board = board("mazowieckie").getId();
+
+        assertThat(elections.questions(election.id())).isEmpty();
+
+        elections.setParameters(election.id(), parameters(board, 3, 5, LocalDate.now()), chair.getId());
+
+        List<ElectionQuestion> questions = elections.questions(election.id());
+
+        assertThat(questions).hasSize(1);
+        assertThat(questions.getFirst().bodyId()).isEqualTo(board);
+        assertThat(questions.getFirst().title()).isEqualTo(board("mazowieckie").getName());
+        assertThat(questions.getFirst().seats()).isEqualTo(3);
+        assertThat(questions.getFirst().maxChoices()).isEqualTo(3);
+        assertThat(questions.getFirst().minChoices()).isZero();
+
+        elections.setParameters(election.id(), parameters(board, 2, 5, LocalDate.now()), chair.getId());
+
+        assertThat(elections.questions(election.id())).hasSize(1);
+        assertThat(elections.questions(election.id()).getFirst().seats()).isEqualTo(2);
+        assertThat(elections.questions(election.id()).getFirst().maxChoices()).isEqualTo(2);
+        assertThat(eventTypes(election.id()).stream().filter("QUESTIONS_SET"::equals).count()).isEqualTo(2);
+    }
+
+    @Test
+    void everyKindOfElectionNeedsItsParametersBeforeNominationsOpen() {
+        Election national = nationalDraft();
+
+        elections.setSchedule(national.id(), new ScheduleChange(schedule(), null, null), chair.getId());
+        elections.setTrustees(national.id(), trusteeIds(), chair.getId());
+
+        assertCode(() -> move(national.id(), ElectionState.NOMINATIONS_OPEN), RuleViolationException.class,
+            "PARAMETERS_MISSING");
+
+        elections.setParameters(national.id(), parameters(body("national-board").getId(), 2, 7, LocalDate.now()),
+            chair.getId());
+
+        assertThat(move(national.id(), ElectionState.NOMINATIONS_OPEN).state()).isEqualTo(ElectionState.NOMINATIONS_OPEN);
     }
 
     @Test
@@ -127,7 +196,7 @@ class ElectionParityTest extends ElectionTestBase {
         TBody kkr = body("audit-commission");
         TMember late = newMember("Lena", "Pozna", "mazowieckie");
         grant(late, kkr, "MEMBER", LocalDate.now().minusYears(1), LocalDate.now().plusDays(20));
-        Election election = draft();
+        Election election = nationalDraft();
 
         assertCode(() -> elections.setParameters(election.id(), parameters(kkr.getId(), 5, null, LocalDate.now()),
             chair.getId()), RuleViolationException.class, "ORDER_TOO_LATE");
@@ -160,7 +229,6 @@ class ElectionParityTest extends ElectionTestBase {
     void theRollCannotBeFrozenBeforeItsDateAndTheElectionNeedsItToBeReady() {
         Election election = draft();
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());
-        elections.setQuestions(election.id(), questions(), chair.getId());
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
         elections.setParameters(election.id(), parameters(board("mazowieckie").getId(), 3, 5, LocalDate.now().plusDays(3)),
             chair.getId());
@@ -228,8 +296,6 @@ class ElectionParityTest extends ElectionTestBase {
             null, kkw.getId(), "KKW/20/2026"), chair.getId());
 
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());
-        elections.setQuestions(election.id(), List.of(new QuestionDraft("Uzupelnienie skladu", organ.getId(),
-            memberTypeId, vacancies, 0, vacancies)), chair.getId());
         elections.setParameters(election.id(), parameters(organ.getId(), vacancies, null, LocalDate.now()),
             chair.getId());
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
@@ -465,7 +531,6 @@ class ElectionParityTest extends ElectionTestBase {
         elections.setParameters(election.id(), new SetParameters(board("mazowieckie").getId(), 3, 5, LocalDate.now(),
             false, null, 50, null, null), chair.getId());
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());
-        elections.setQuestions(election.id(), questions(), chair.getId());
         elections.setTrustees(election.id(), trusteeIds(), chair.getId());
         move(election.id(), ElectionState.NOMINATIONS_OPEN);
 

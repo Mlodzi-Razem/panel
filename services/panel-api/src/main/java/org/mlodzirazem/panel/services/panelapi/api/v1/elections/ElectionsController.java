@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.ApiException;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.Caller;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.CallerResolver;
+import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.bodies.FunctionWarning;
 import org.mlodzirazem.panel.services.panelapi.elections.ApproveResult;
@@ -43,7 +44,6 @@ import org.mlodzirazem.panel.services.panelapi.elections.NewCandidacy;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityGroup;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityOverview;
 import org.mlodzirazem.panel.services.panelapi.elections.NewElection;
-import org.mlodzirazem.panel.services.panelapi.elections.QuestionDraft;
 import org.mlodzirazem.panel.services.panelapi.elections.ResolveTie;
 import org.mlodzirazem.panel.services.panelapi.elections.RollSummary;
 import org.mlodzirazem.panel.services.panelapi.elections.ScheduleChange;
@@ -107,19 +107,6 @@ public class ElectionsController {
         @Nullable String reason,
         @Nullable String decisionReference
     ) {
-    }
-
-    public record QuestionRequest(
-        @Nullable String title,
-        @Nullable Long bodyId,
-        @Nullable Long memberTypeId,
-        @Nullable Integer seats,
-        @Nullable Integer minChoices,
-        @Nullable Integer maxChoices
-    ) {
-    }
-
-    public record QuestionsRequest(@Nullable List<QuestionRequest> questions) {
     }
 
     public record TrusteesRequest(@Nullable List<Long> memberIds) {
@@ -267,17 +254,11 @@ public class ElectionsController {
     }
 
     @PutMapping("/elections/{id}/questions")
-    public List<ElectionQuestion> questions(@PathVariable("id") long electionId, @RequestBody QuestionsRequest request) {
+    public List<ElectionQuestion> questions(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
         manageable(caller, electionId);
 
-        if (request.questions() == null) {
-            throw ApiException.badRequest("QUESTIONS_REQUIRED", "The questions are required", List.of("questions"));
-        }
-
-        List<QuestionDraft> drafts = request.questions().stream().map(ElectionsController::draft).toList();
-
-        return elections.setQuestions(electionId, drafts, caller.id());
+        throw new ConflictException("QUESTIONS_DERIVED", "The questions follow from the parameters of the election");
     }
 
     @PutMapping("/elections/{id}/trustees")
@@ -537,14 +518,6 @@ public class ElectionsController {
 
     private static boolean canManage(Caller caller, Election election) {
         return caller.permissions().canOnBody(PermissionType.ELECTIONS_MANAGE, election.kkwBodyId());
-    }
-
-    private static QuestionDraft draft(QuestionRequest request) {
-        int seats = request.seats() == null ? 0 : request.seats();
-        int max = request.maxChoices() == null ? seats : request.maxChoices();
-
-        return new QuestionDraft(nullToEmpty(request.title()), request.bodyId(), request.memberTypeId(), seats,
-            request.minChoices() == null ? 0 : request.minChoices(), max);
     }
 
     private static String nullToEmpty(@Nullable String value) {

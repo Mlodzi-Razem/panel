@@ -28,11 +28,9 @@ import type {
     Election,
     ElectionResult,
     ElectionTrustee,
-    ElectionQuestion,
     MandateParity,
     ParametersInput,
     ParityDeclarationInput,
-    QuestionInput,
     RollSummary,
     ScheduleInput,
     TieResolutionInput,
@@ -69,10 +67,6 @@ export async function updateElectionAction(id: number, input: UpdateElectionInpu
 
 export async function putScheduleAction(id: number, input: ScheduleInput): Promise<ActionResult<Election>> {
     return run(id, () => api.putSchedule(id, input));
-}
-
-export async function putQuestionsAction(id: number, input: QuestionInput[]): Promise<ActionResult<ElectionQuestion[]>> {
-    return run(id, () => api.putQuestions(id, input));
 }
 
 export async function putParametersAction(id: number, input: ParametersInput): Promise<ActionResult<Election>> {

@@ -31,8 +31,8 @@ export default async function NewElectionPage() {
 
     const t = await getTranslations("elections");
     const result = await listBodies();
-    const options = (kind?: string) => result.ok
-        ? result.data.filter(b => kind === undefined || b.kind === kind)
+    const options = (kind: string) => result.ok
+        ? result.data.filter(b => b.kind === kind)
             .map(b => ({id: b.id, name: b.name}))
             .sort((a, b) => a.name.localeCompare(b.name))
         : [];
@@ -40,7 +40,7 @@ export default async function NewElectionPage() {
     return <Page title={t("kkw.create.title")} backHref="/wybory" backLabel={t("title")}>
         {!result.ok && <ApiErrorNotice error={result.error}/>}
         <Card>
-            <CreateElectionForm bodies={options()} commissions={options('ELECTORAL_COMMISSION')}/>
+            <CreateElectionForm districts={options('DISTRICT')} commissions={options('ELECTORAL_COMMISSION')}/>
         </Card>
     </Page>;
 }
