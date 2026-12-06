@@ -31,6 +31,7 @@ import {
 } from "@/components/mailbox/mailClient";
 import { EMAIL_PATTERN, formatSize, htmlToText } from "@/components/mailbox/format";
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT } from "@/panel-api/mailbox/limits";
+import { holdReload } from "@/components/pwa/reloadGuard";
 import styles from "./Mailbox.module.scss";
 
 export type ComposeInit = {
@@ -42,9 +43,29 @@ export type ComposeInit = {
     threadId?: string;
     inReplyTo?: string;
     references?: string;
+    bcc?: string[];
+    draftId?: string;
 };
 
 const AUTOSAVE_MS = 10_000;
+const BACKUP_KEY = "panel.mailbox.compose";
+
+export function readComposeBackup(): ComposeInit | null {
+    try {
+        const raw = window.sessionStorage.getItem(BACKUP_KEY);
+        return raw ? JSON.parse(raw) as ComposeInit : null;
+    } catch {
+        return null;
+    }
+}
+
+function clearComposeBackup() {
+    try {
+        window.sessionStorage.removeItem(BACKUP_KEY);
+    } catch {
+        return;
+    }
+}
 
 export default function MailComposer({init, onClose, onSent}: {
     init: ComposeInit;
@@ -54,9 +75,9 @@ export default function MailComposer({init, onClose, onSent}: {
     const t = useTranslations('mailbox.compose');
     const [to, setTo] = useState(init.to);
     const [cc, setCc] = useState(init.cc);
-    const [bcc, setBcc] = useState<string[]>([]);
+    const [bcc, setBcc] = useState<string[]>(init.bcc ?? []);
     const [showCc, setShowCc] = useState(init.cc.length > 0);
-    const [showBcc, setShowBcc] = useState(false);
+    const [showBcc, setShowBcc] = useState((init.bcc ?? []).length > 0);
     const [subject, setSubject] = useState(init.subject);
     const [files, setFiles] = useState<File[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -64,7 +85,7 @@ export default function MailComposer({init, onClose, onSent}: {
     const [saved, setSaved] = useState(false);
     const editor = useRef<HTMLDivElement | null>(null);
     const fileInput = useRef<HTMLInputElement | null>(null);
-    const draftId = useRef<string | null>(null);
+    const draftId = useRef<string | null>(init.draftId ?? null);
     const dirty = useRef(false);
     const busy = useRef(false);
     const finished = useRef(false);
@@ -115,10 +136,57 @@ export default function MailComposer({init, onClose, onSent}: {
         }
     };
 
+    const autosaveRef = useRef(autosave);
+    const backupRef = useRef<() => void>(() => undefined);
+
+    const backup = () => {
+        if (finished.current) {
+            return;
+        }
+        const state = latest.current;
+        const snapshot: ComposeInit = {
+            ...init,
+            to: state.to,
+            cc: state.cc,
+            bcc: state.bcc,
+            subject: state.subject,
+            bodyHtml: editor.current?.innerHTML ?? init.bodyHtml,
+            ...(draftId.current ? {draftId: draftId.current} : {}),
+        };
+        try {
+            window.sessionStorage.setItem(BACKUP_KEY, JSON.stringify(snapshot));
+        } catch {
+            return;
+        }
+    };
+
     useEffect(() => {
-        const timer = setInterval(() => void autosave(), AUTOSAVE_MS);
-        return () => clearInterval(timer);
+        autosaveRef.current = autosave;
+        backupRef.current = backup;
     });
+
+    useEffect(() => {
+        const release = holdReload();
+        const timer = setInterval(() => {
+            backupRef.current();
+            void autosaveRef.current();
+        }, AUTOSAVE_MS);
+        const onHidden = () => {
+            if (document.visibilityState === "hidden") {
+                backupRef.current();
+                void autosaveRef.current();
+            }
+        };
+        const onLeave = () => backupRef.current();
+        document.addEventListener("visibilitychange", onHidden);
+        window.addEventListener("pagehide", onLeave);
+        return () => {
+            release();
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", onHidden);
+            window.removeEventListener("pagehide", onLeave);
+        };
+    }, []);
 
     const touch = () => {
         dirty.current = true;
@@ -162,6 +230,7 @@ export default function MailComposer({init, onClose, onSent}: {
         }
         try {
             await sendMail(payload(), files);
+            clearComposeBackup();
             onSent();
         } catch (failure) {
             finished.current = false;
@@ -173,6 +242,7 @@ export default function MailComposer({init, onClose, onSent}: {
 
     const discard = async () => {
         finished.current = true;
+        clearComposeBackup();
         const id = draftId.current;
         onClose();
         if (id) {
@@ -187,6 +257,7 @@ export default function MailComposer({init, onClose, onSent}: {
     const saveAndClose = async () => {
         await autosave();
         finished.current = true;
+        clearComposeBackup();
         onClose();
     };
 

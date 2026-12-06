@@ -28,7 +28,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import { requestGoogleConsent } from "@/auth/googleGrant";
 import FolderList from "@/components/mailbox/FolderList";
-import MailComposer, { ComposeInit } from "@/components/mailbox/MailComposer";
+import MailComposer, { ComposeInit, readComposeBackup } from "@/components/mailbox/MailComposer";
 import ReadingPane, { ThreadAction } from "@/components/mailbox/ReadingPane";
 import ThreadList from "@/components/mailbox/ThreadList";
 import { buildCompose, ComposeMode } from "@/components/mailbox/compose";
@@ -294,6 +294,14 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
         composeCounter.current += 1;
         setCompose({key: composeCounter.current, init});
     };
+
+    useEffect(() => {
+        const restored = readComposeBackup();
+        if (restored) {
+            composeCounter.current += 1;
+            setCompose({key: composeCounter.current, init: restored});
+        }
+    }, []);
 
     const startCompose = (mode: ComposeMode) => {
         if (!thread) {

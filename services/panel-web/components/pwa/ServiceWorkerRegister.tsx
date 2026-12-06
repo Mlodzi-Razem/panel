@@ -18,6 +18,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reloadHeld } from "@/components/pwa/reloadGuard";
 
 const CHECK_MS = 5 * 60_000;
 
@@ -54,7 +55,7 @@ export default function ServiceWorkerRegister() {
             const version = await serverVersion();
             if (version && own && version !== own) {
                 stale = true;
-                if (document.visibilityState === "hidden") {
+                if (document.visibilityState === "hidden" || reloadHeld()) {
                     return;
                 }
                 window.location.reload();
@@ -63,7 +64,7 @@ export default function ServiceWorkerRegister() {
 
         const onVisible = () => {
             if (document.visibilityState === "visible") {
-                if (stale) {
+                if (stale && !reloadHeld()) {
                     window.location.reload();
                 } else {
                     void check();
