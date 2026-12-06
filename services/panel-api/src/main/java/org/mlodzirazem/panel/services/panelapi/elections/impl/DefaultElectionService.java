@@ -51,7 +51,6 @@ import org.mlodzirazem.panel.services.panelapi.elections.RollSummary;
 import org.mlodzirazem.panel.services.panelapi.elections.SetParameters;
 import org.mlodzirazem.panel.services.panelapi.elections.TieRule;
 import org.mlodzirazem.panel.services.panelapi.elections.NewElection;
-import org.mlodzirazem.panel.services.panelapi.elections.QuestionDraft;
 import org.mlodzirazem.panel.services.panelapi.elections.ScheduleChange;
 import org.mlodzirazem.panel.services.panelapi.elections.TrusteeRole;
 import org.mlodzirazem.panel.services.panelapi.elections.TrusteeRules;
@@ -87,12 +86,15 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 class DefaultElectionService implements ElectionService {
-    private static final int MAX_QUESTIONS = 50;
+
+    private static final Set<BodyKind> NATIONAL_ELECTED_KINDS = Set.of(BodyKind.NATIONAL_BOARD, BodyKind.PEER_COURT,
+        BodyKind.AUDIT_COMMISSION, BodyKind.ELECTORAL_COMMISSION);
 
     private static final String SELECT_ELECTION = """
         SELECT id, title, kind, district_body_id, kkw_body_id, decision_reference, state,
@@ -298,52 +300,6 @@ class DefaultElectionService implements ElectionService {
         }
 
         return load(electionId, false);
-    }
-
-    @Override
-    @Transactional
-    public List<ElectionQuestion> setQuestions(long electionId, List<QuestionDraft> questions, long actorMemberId) {
-        Election election = load(electionId, true);
-
-        if (election.state() != ElectionState.DRAFT) {
-            throw new ConflictException("ELECTION_NOT_DRAFT", "The questions are fixed once the election leaves draft");
-        }
-
-        if (questions.isEmpty() || questions.size() > MAX_QUESTIONS) {
-            throw new RuleViolationException("QUESTIONS_COUNT_INVALID",
-                "An election has between 1 and " + MAX_QUESTIONS + " questions");
-        }
-
-        List<String> titles = new ArrayList<>();
-
-        for (QuestionDraft question : questions) {
-            titles.add(validateQuestion(election, question));
-        }
-
-        jdbc.sql("DELETE FROM election_questions WHERE election_id = :id").param("id", electionId).update();
-
-        for (int i = 0; i < questions.size(); i++) {
-            QuestionDraft q = questions.get(i);
-
-            jdbc.sql("""
-                INSERT INTO election_questions (election_id, ordinal, title, body_id, member_type_id, seats,
-                                                min_choices, max_choices)
-                VALUES (:election, :ordinal, :title, :body, :type, :seats, :min, :max)
-                """)
-                .param("election", electionId)
-                .param("ordinal", i + 1)
-                .param("title", titles.get(i))
-                .param("body", q.bodyId(), Types.BIGINT)
-                .param("type", q.memberTypeId(), Types.BIGINT)
-                .param("seats", q.seats())
-                .param("min", q.minChoices())
-                .param("max", q.maxChoices())
-                .update();
-        }
-
-        logEvent(electionId, ElectionEventType.QUESTIONS_SET, actorMemberId, List.of("questions"), Map.of(), null, null);
-
-        return questions(electionId);
     }
 
     @Override
@@ -786,6 +742,8 @@ class DefaultElectionService implements ElectionService {
             throw new RuleViolationException("TARGET_BODY_INVALID", "The target must be an organ");
         }
 
+        requireElectedOrgan(election, target, kind);
+
         Integer seatsFull = ParityRules.fullSeats(kind).orElse(command.seatsFull());
 
         if (ParityRules.fullSeats(kind).isPresent() && command.seatsFull() != null
@@ -798,6 +756,12 @@ class DefaultElectionService implements ElectionService {
         }
 
         Integer seatsToFill = command.seatsToFill();
+
+        if (old != null && election.state() != ElectionState.DRAFT
+            && (old.targetBodyId() != targetId || !Objects.equals(old.seatsToFill(), seatsToFill))) {
+            throw new ConflictException("ELECTION_NOT_DRAFT",
+                "The organ and the number of seats are fixed once the election leaves draft");
+        }
 
         if (seatsFull < 1 || seatsFull > 1000 || seatsToFill == null || seatsToFill < 1 || seatsToFill > seatsFull) {
             throw new RuleViolationException("SEATS_INVALID", "The number of seats is inconsistent");
@@ -864,6 +828,11 @@ class DefaultElectionService implements ElectionService {
             .param("turnout", turnout, Types.INTEGER)
             .param("id", electionId)
             .update();
+
+        if (election.state() == ElectionState.DRAFT
+            && (changed.contains("targetBodyId") || changed.contains("seatsToFill") || questions(electionId).isEmpty())) {
+            replaceQuestion(electionId, target, seatsToFill, actorMemberId);
+        }
 
         jdbc.sql("""
             INSERT INTO election_parameter_revisions (election_id, target_body_id, seats_to_fill, seats_full, roll_date,
@@ -1271,8 +1240,10 @@ class DefaultElectionService implements ElectionService {
 
         election.schedule().validate();
 
-        if (questions(election.id()).isEmpty()) {
-            throw new RuleViolationException("QUESTIONS_MISSING", "The election has no questions");
+        ElectionParameters parameters = election.parameters();
+
+        if (parameters == null) {
+            throw new RuleViolationException("PARAMETERS_MISSING", "The parameters of the election are not set");
         }
 
         Integer trustees = jdbc.sql("SELECT COUNT(*) FROM election_trustees WHERE election_id = :id AND role = 'TRUSTEE'")
@@ -1290,21 +1261,13 @@ class DefaultElectionService implements ElectionService {
             throw new RuleViolationException("TRUSTEES_NOT_SET", "The trustees of the election are not set");
         }
 
-        if (election.kind() == ElectionKind.BODY || election.kind() == ElectionKind.SUPPLEMENTARY) {
-            ElectionParameters parameters = election.parameters();
+        boolean targeted = questions(election.id()).stream()
+                                                   .anyMatch(q -> Long.valueOf(parameters.targetBodyId())
+                                                                      .equals(q.bodyId()));
 
-            if (parameters == null) {
-                throw new RuleViolationException("PARAMETERS_MISSING", "The parameters of the election are not set");
-            }
-
-            boolean targeted = questions(election.id()).stream()
-                                                       .anyMatch(q -> Long.valueOf(parameters.targetBodyId())
-                                                                          .equals(q.bodyId()));
-
-            if (!targeted) {
-                throw new RuleViolationException("TARGET_QUESTION_MISSING",
-                    "No question of the election fills the target organ");
-            }
+        if (!targeted) {
+            throw new RuleViolationException("TARGET_QUESTION_MISSING",
+                "No question of the election fills the target organ");
         }
     }
 
@@ -1382,40 +1345,44 @@ class DefaultElectionService implements ElectionService {
         return json.append(']').toString();
     }
 
-    private String validateQuestion(Election election, QuestionDraft question) {
-        String title = text(question.title(), "QUESTION_TITLE", 200);
+    private void replaceQuestion(long electionId, TBody target, int seats, long actorMemberId) {
+        Long memberTypeId = target.getBodyTemplate() == null ? null
+            : memberTypes.findByBodyTemplateIdAndCode(target.getBodyTemplate().getId(), "MEMBER")
+                         .map(TBodyTemplateMemberType::getId).orElse(null);
 
-        if (question.seats() < 1 || question.seats() > 1000) {
-            throw new RuleViolationException("SEATS_INVALID", "The number of seats must be between 1 and 1000");
+        jdbc.sql("DELETE FROM election_questions WHERE election_id = :id").param("id", electionId).update();
+
+        jdbc.sql("""
+            INSERT INTO election_questions (election_id, ordinal, title, body_id, member_type_id, seats,
+                                            min_choices, max_choices)
+            VALUES (:election, 1, :title, :body, :type, :seats, 0, :max)
+            """)
+            .param("election", electionId)
+            .param("title", text(target.getName(), "QUESTION_TITLE", 200))
+            .param("body", target.getId())
+            .param("type", memberTypeId, Types.BIGINT)
+            .param("seats", seats)
+            .param("max", seats)
+            .update();
+
+        logEvent(electionId, ElectionEventType.QUESTIONS_SET, actorMemberId, List.of("questions"), Map.of(), null, null);
+    }
+
+    private void requireElectedOrgan(Election election, TBody target, BodyKind kind) {
+        boolean allowed;
+
+        if (election.districtBodyId() == null) {
+            allowed = NATIONAL_ELECTED_KINDS.contains(kind);
+        } else {
+            TBody parent = target.getParentBody();
+            allowed = kind == BodyKind.DISTRICT_BOARD && parent != null
+                && parent.getId().equals(election.districtBodyId());
         }
 
-        if (question.minChoices() < 0 || question.maxChoices() < 1 || question.minChoices() > question.maxChoices()) {
-            throw new RuleViolationException("CHOICES_INVALID", "The limits of choices are inconsistent");
+        if (!allowed) {
+            throw new RuleViolationException("TARGET_BODY_NOT_ELECTED",
+                "The organ is not filled by an election of this kind");
         }
-
-        Long bodyId = question.bodyId();
-
-        if ((election.kind() == ElectionKind.BODY || question.memberTypeId() != null) && bodyId == null) {
-            throw new RuleViolationException("QUESTION_BODY_REQUIRED", "The question needs the organ it fills");
-        }
-
-        if (bodyId != null) {
-            TBody body = bodies.findById(bodyId).orElseThrow(() -> new NotFoundException("Body", bodyId));
-            Long typeId = question.memberTypeId();
-
-            if (typeId != null) {
-                TBodyTemplateMemberType type = memberTypes.findById(typeId)
-                                                          .orElseThrow(() -> new NotFoundException("Member type", typeId));
-
-                if (body.getBodyTemplate() == null
-                    || !type.getBodyTemplate().getId().equals(body.getBodyTemplate().getId())) {
-                    throw new RuleViolationException("QUESTION_FUNCTION_MISMATCH",
-                        "The function does not belong to the organ");
-                }
-            }
-        }
-
-        return title;
     }
 
     private @Nullable Long checkedDistrict(ElectionKind kind, @Nullable Long districtBodyId) {

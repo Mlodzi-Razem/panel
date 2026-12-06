@@ -19,7 +19,6 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import Button from "@/components/button/Button";
 import ActionForm from "@/components/form/ActionForm";
 import { CheckboxField, SelectField, TextField } from "@/components/form/Fields";
 import styles from "@/components/form/Form.module.scss";
@@ -27,7 +26,6 @@ import {
     createElectionAction,
     freezeRollAction,
     putParametersAction,
-    putQuestionsAction,
     putScheduleAction,
     transitionElectionAction,
     updateElectionAction,
@@ -35,15 +33,20 @@ import {
 import type {
     Election,
     ElectionKind,
-    ElectionQuestion,
     ElectionSchedule,
     ElectionState,
-    QuestionInput,
 } from "@/panel-api/elections/types";
 import { ELECTION_KINDS, TIE_RULES } from "@/panel-api/elections/types";
 
-export type BodyOption = { id: number; name: string };
-export type MemberTypeOption = { id: number; name: string };
+export type BodyOption = { id: number; name: string; kind?: string | null; parentBodyId?: number | null };
+
+const NATIONAL_ELECTED_KINDS = ['NATIONAL_BOARD', 'PEER_COURT', 'AUDIT_COMMISSION', 'ELECTORAL_COMMISSION'];
+
+export function electableBodies(bodies: readonly BodyOption[], districtBodyId: number | null | undefined) {
+    return bodies.filter(b => districtBodyId == null
+        ? b.kind != null && NATIONAL_ELECTED_KINDS.includes(b.kind)
+        : b.kind === 'DISTRICT_BOARD' && b.parentBodyId === districtBodyId);
+}
 
 function text(data: FormData, name: string): string | undefined {
     const value = data.get(name);
@@ -95,8 +98,8 @@ function DateTimeField({name, label, value}: { name: string; label: string; valu
     </div>;
 }
 
-export function CreateElectionForm({bodies, commissions}: {
-    bodies: readonly BodyOption[];
+export function CreateElectionForm({districts, commissions}: {
+    districts: readonly BodyOption[];
     commissions: readonly BodyOption[];
 }) {
     const t = useTranslations("elections");
@@ -126,13 +129,13 @@ export function CreateElectionForm({bodies, commissions}: {
             {showDistrict && <SelectField name="districtBodyId"
                                           label={t("kkw.create.districtBody")}
                                           emptyLabel={t("kkw.create.districtEmpty")}
-                                          options={bodyOptions(bodies)}/>}
+                                          options={bodyOptions(districts)}/>}
             <TextField name="decisionReference" label={t("fields.decisionReference")}/>
         </div>
     </ActionForm>;
 }
 
-export function EditElectionForm({election, bodies}: { election: Election; bodies: readonly BodyOption[] }) {
+export function EditElectionForm({election, districts}: { election: Election; districts: readonly BodyOption[] }) {
     const t = useTranslations("elections");
     const showDistrict = election.kind === 'DISTRICT_ASSEMBLY' || election.kind === 'SUPPLEMENTARY';
 
@@ -148,7 +151,7 @@ export function EditElectionForm({election, bodies}: { election: Election; bodie
                                           label={t("kkw.create.districtBody")}
                                           defaultValue={election.districtBodyId ? String(election.districtBodyId) : ''}
                                           emptyLabel={t("kkw.create.districtEmpty")}
-                                          options={bodyOptions(bodies)}/>}
+                                          options={bodyOptions(districts)}/>}
             <TextField name="decisionReference"
                        label={t("fields.decisionReference")}
                        defaultValue={election.decisionReference}/>
@@ -189,11 +192,14 @@ export function ScheduleForm({electionId, schedule}: { electionId: number; sched
 export function ParametersForm({election, bodies}: { election: Election; bodies: readonly BodyOption[] }) {
     const t = useTranslations("elections");
     const p = election.parameters;
+    const locked = p != null && election.state !== 'DRAFT';
+    const candidates = electableBodies(bodies, election.districtBodyId);
+    const defaultTarget = p ? String(p.targetBodyId) : candidates.length === 1 ? String(candidates[0].id) : '';
 
     return <ActionForm submitLabel={t("actions.save")}
                        action={data => putParametersAction(election.id, {
-                           targetBodyId: integer(data, 'targetBodyId'),
-                           seatsToFill: integer(data, 'seatsToFill'),
+                           targetBodyId: locked ? p.targetBodyId : integer(data, 'targetBodyId'),
+                           seatsToFill: locked ? p.seatsToFill : integer(data, 'seatsToFill'),
                            seatsFull: integer(data, 'seatsFull'),
                            rollDate: text(data, 'rollDate'),
                            blankVote: data.get('blankVote') === 'true',
@@ -206,10 +212,12 @@ export function ParametersForm({election, bodies}: { election: Election; bodies:
             <SelectField name="targetBodyId"
                          label={t("kkw.parameters.targetBody")}
                          required
-                         defaultValue={p ? String(p.targetBodyId) : ''}
+                         disabled={locked}
+                         defaultValue={defaultTarget}
                          emptyLabel={t("kkw.parameters.empty")}
-                         options={bodyOptions(bodies)}/>
+                         options={bodyOptions(candidates)}/>
             <TextField name="seatsToFill" label={t("kkw.parameters.seatsToFill")} type="text"
+                       disabled={locked}
                        defaultValue={p ? String(p.seatsToFill) : ''} required/>
             <TextField name="seatsFull" label={t("kkw.parameters.seatsFull")} type="text"
                        defaultValue={p ? String(p.seatsFull) : ''} required/>
@@ -225,80 +233,6 @@ export function ParametersForm({election, bodies}: { election: Election; bodies:
             <TextField name="reason" label={t("fields.reason")} required={p != null}/>
         </div>
         <CheckboxField name="blankVote" label={t("kkw.parameters.blankVote")} defaultChecked={p?.blankVote ?? true}/>
-    </ActionForm>;
-}
-
-type QuestionRow = { key: number; bodyId: string; source: ElectionQuestion | null };
-
-export function QuestionsForm({electionId, questions, bodies, memberTypes, defaultBodyId}: {
-    electionId: number;
-    questions: readonly ElectionQuestion[];
-    bodies: readonly BodyOption[];
-    memberTypes: Readonly<Record<string, readonly MemberTypeOption[]>>;
-    defaultBodyId: number | null;
-}) {
-    const t = useTranslations("elections");
-    const nextKey = useRef(questions.length);
-    const [rows, setRows] = useState<QuestionRow[]>(() => questions.map((q, index) => ({
-        key: index,
-        bodyId: q.bodyId ? String(q.bodyId) : '',
-        source: q,
-    })));
-    const fallbackTypes = defaultBodyId ? memberTypes[String(defaultBodyId)] ?? [] : [];
-
-    const add = () => {
-        const key = nextKey.current++;
-        setRows(current => [...current, {key, bodyId: defaultBodyId ? String(defaultBodyId) : '', source: null}]);
-    };
-    const remove = (key: number) => setRows(current => current.filter(row => row.key !== key));
-    const setBody = (key: number, bodyId: string) =>
-        setRows(current => current.map(row => row.key === key ? {...row, bodyId} : row));
-
-    return <ActionForm submitLabel={t("actions.save")}
-                       action={data => {
-                           const input: QuestionInput[] = rows.map(row => ({
-                               title: text(data, `title-${row.key}`),
-                               bodyId: integer(data, `bodyId-${row.key}`),
-                               memberTypeId: integer(data, `memberTypeId-${row.key}`),
-                               seats: integer(data, `seats-${row.key}`),
-                               minChoices: integer(data, `minChoices-${row.key}`),
-                               maxChoices: integer(data, `maxChoices-${row.key}`),
-                           }));
-                           return putQuestionsAction(electionId, input);
-                       }}
-                       extraButtons={<Button variant="outline" onClick={add}>{t("kkw.questions.add")}</Button>}>
-        {rows.map((row, index) => {
-            const types = memberTypes[row.bodyId] ?? fallbackTypes;
-            const q = row.source;
-            return <fieldset key={row.key} className={styles.field}>
-                <legend className={styles.label}>{t("kkw.questions.item")} {index + 1}</legend>
-                <div className={styles.fieldGrid}>
-                    <TextField name={`title-${row.key}`} label={t("kkw.questions.title")} defaultValue={q?.title}/>
-                    <SelectField name={`bodyId-${row.key}`}
-                                 label={t("kkw.questions.body")}
-                                 required
-                                 defaultValue={row.bodyId}
-                                 emptyLabel={t("kkw.questions.bodyEmpty")}
-                                 onChange={value => setBody(row.key, value)}
-                                 options={bodyOptions(bodies)}/>
-                    <SelectField name={`memberTypeId-${row.key}`}
-                                 label={t("kkw.questions.memberType")}
-                                 required
-                                 defaultValue={q?.memberTypeId ? String(q.memberTypeId) : ''}
-                                 emptyLabel={t("kkw.questions.typeEmpty")}
-                                 options={types.map(type => ({value: String(type.id), label: type.name}))}/>
-                    <TextField name={`seats-${row.key}`} label={t("kkw.questions.seats")}
-                               defaultValue={q ? String(q.seats) : ''} required/>
-                    <TextField name={`minChoices-${row.key}`} label={t("kkw.questions.minChoices")}
-                               defaultValue={q ? String(q.minChoices) : ''}/>
-                    <TextField name={`maxChoices-${row.key}`} label={t("kkw.questions.maxChoices")}
-                               defaultValue={q ? String(q.maxChoices) : ''}/>
-                </div>
-                <div className={styles.buttons}>
-                    <Button variant="ghost" onClick={() => remove(row.key)}>{t("kkw.questions.remove")}</Button>
-                </div>
-            </fieldset>;
-        })}
     </ActionForm>;
 }
 

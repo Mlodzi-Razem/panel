@@ -20,7 +20,7 @@ const kkwEn = {
         details: "Election",
         schedule: "Schedule",
         parameters: "Parameters",
-        questions: "Questions",
+        ballot: "Ballot",
         transition: "Change of state",
         parity: "Parity",
         roll: "Roll",
@@ -60,18 +60,10 @@ const kkwEn = {
         },
         empty: "Choose an organ",
     },
-    questions: {
-        title: "Title",
+    ballot: {
         body: "Organ",
-        memberType: "Function",
         seats: "Seats",
-        minChoices: "Minimum choices",
         maxChoices: "Maximum choices",
-        add: "Add a question",
-        remove: "Remove",
-        item: "Question",
-        bodyEmpty: "Choose an organ",
-        typeEmpty: "Choose a function",
     },
     transition: {
         target: "New state",

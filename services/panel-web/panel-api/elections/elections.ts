@@ -40,9 +40,6 @@ import {
     ParityDeclarationInput,
     ParityOverview,
     parityOverviewSchema,
-    QuestionInput,
-    ElectionQuestion,
-    electionQuestionSchema,
     RollSummary,
     rollSummarySchema,
     ScheduleInput,
@@ -71,8 +68,6 @@ export const updateElection = (id: number, body: UpdateElectionInput): Promise<A
 export const putSchedule = (id: number, body: ScheduleInput): Promise<ApiResult<Election>> =>
     apiCall({method: 'PUT', path: `${base(id)}/schedule`, body}, electionSchema);
 
-export const putQuestions = (id: number, questions: QuestionInput[]): Promise<ApiResult<ElectionQuestion[]>> =>
-    apiCall({method: 'PUT', path: `${base(id)}/questions`, body: {questions}}, z.array(electionQuestionSchema));
 
 export const putTrustees = (id: number, memberIds: number[]): Promise<ApiResult<ElectionTrustee[]>> =>
     apiCall({method: 'PUT', path: `${base(id)}/trustees`, body: {memberIds}}, z.array(electionTrusteeSchema));

@@ -21,11 +21,10 @@ import {
     EditElectionForm,
     FreezeRollForm,
     ParametersForm,
-    QuestionsForm,
     ScheduleForm,
     TransitionForm,
 } from "@/components/elections/kkw/forms";
-import type { BodyOption, MemberTypeOption } from "@/components/elections/kkw/forms";
+import type { BodyOption } from "@/components/elections/kkw/forms";
 import type { ElectionTabProps } from "@/components/elections/tabProps";
 import { FormattedDate } from "@/components/members/format";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
@@ -33,7 +32,7 @@ import { Badge, Card, DescriptionList, Muted, Notice } from "@/components/page/P
 import { getParity, listElectionEvents } from "@/panel-api/elections/elections";
 import { MANUAL_TARGET_STATES, NEXT_STATES } from "@/panel-api/elections/types";
 import type { ElectionSchedule } from "@/panel-api/elections/types";
-import { getBody, listBodies } from "@/panel-api/members/bodies";
+import { listBodies } from "@/panel-api/members/bodies";
 
 const SCHEDULE_FIELDS = [
     'nominationsOpenAt', 'nominationsCloseAt', 'verificationDeadlineAt',
@@ -53,7 +52,7 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
     const t = await getTranslations("elections");
     const bodiesResult = await listBodies();
     const bodies: BodyOption[] = bodiesResult.ok
-        ? bodiesResult.data.map(b => ({id: b.id, name: b.name})).sort((a, b) => a.name.localeCompare(b.name))
+        ? bodiesResult.data.map(b => ({id: b.id, name: b.name, kind: b.kind, parentBodyId: b.parentBodyId})).sort((a, b) => a.name.localeCompare(b.name))
         : [];
     const bodyName = (id: number | null | undefined) =>
         id == null ? null : bodies.find(b => b.id === id)?.name ?? `#${id}`;
@@ -61,23 +60,8 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
     const editable = access.canManage && election.state !== 'CANCELLED' && election.state !== 'RESULT_PUBLISHED';
     const targets = NEXT_STATES[election.state].filter(s => MANUAL_TARGET_STATES.some(m => m === s));
     const parameters = election.parameters;
-
-    const memberTypes: Record<string, MemberTypeOption[]> = {};
-    if (editable) {
-        const ids = new Set<number>();
-        if (parameters) {
-            ids.add(parameters.targetBodyId);
-        }
-        detail.questions.forEach(q => q.bodyId != null && ids.add(q.bodyId));
-        const details = await Promise.all([...ids].map(async id => ({id, result: await getBody(id)})));
-        for (const {id, result} of details) {
-            if (result.ok) {
-                memberTypes[String(id)] = result.data.memberTypes
-                    .filter(type => !type.archived)
-                    .map(type => ({id: type.id, name: type.name}));
-            }
-        }
-    }
+    const districts = bodies.filter(b => b.kind === 'DISTRICT');
+    const ballot = detail.questions[0];
 
     const parity = parameters && access.commission ? await getParity(election.id) : null;
     const notSet = t("kkw.facts.notSet");
@@ -97,7 +81,7 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
                 <Fact label={t("kkw.facts.createdAt")}><FormattedDate value={election.createdAt}/></Fact>
             </DescriptionList>
             {access.canManage && election.state === 'DRAFT' && bodiesResult.ok &&
-                <EditElectionForm election={election} bodies={bodies}/>}
+                <EditElectionForm election={election} districts={districts}/>}
         </Card>
 
         <Card title={t("kkw.sections.schedule")}>
@@ -128,21 +112,13 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
             {editable && bodiesResult.ok && <ParametersForm election={election} bodies={bodies}/>}
         </Card>
 
-        <Card title={t("kkw.sections.questions")}>
-            {!editable && detail.questions.length === 0 && <Muted>{notSet}</Muted>}
-            {!editable && detail.questions.length > 0 && <DescriptionList>
-                {detail.questions.map(q => <Fact key={q.id} label={`${q.ordinal}. ${q.title}`}>
-                    {[q.bodyName, `${t("kkw.questions.seats")}: ${q.seats}`,
-                        `${q.minChoices}-${q.maxChoices}`].filter(Boolean).join(", ")}
-                </Fact>)}
-            </DescriptionList>}
-            {editable && bodiesResult.ok &&
-                <QuestionsForm electionId={election.id}
-                               questions={detail.questions}
-                               bodies={bodies}
-                               memberTypes={memberTypes}
-                               defaultBodyId={parameters?.targetBodyId ?? null}/>}
-        </Card>
+        {ballot && <Card title={t("kkw.sections.ballot")}>
+            <DescriptionList>
+                <Fact label={t("kkw.ballot.body")}>{ballot.bodyName ?? ballot.title}</Fact>
+                <Fact label={t("kkw.ballot.seats")}>{ballot.seats}</Fact>
+                <Fact label={t("kkw.ballot.maxChoices")}>{ballot.maxChoices}</Fact>
+            </DescriptionList>
+        </Card>}
 
         {access.commission && <Card title={t("kkw.sections.parity")}>
             {!parity && <Muted>{t("kkw.parity.notAvailable")}</Muted>}

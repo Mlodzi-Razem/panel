@@ -22,7 +22,7 @@ const kkwPl: typeof kkwEn = {
         details: "Wybory",
         schedule: "Harmonogram",
         parameters: "Parametry",
-        questions: "Pytania",
+        ballot: "Karta do głosowania",
         transition: "Zmiana stanu",
         parity: "Parytet",
         roll: "Spis wyborców",
@@ -62,18 +62,10 @@ const kkwPl: typeof kkwEn = {
         },
         empty: "Wybierz organ",
     },
-    questions: {
-        title: "Tytuł",
+    ballot: {
         body: "Organ",
-        memberType: "Funkcja",
         seats: "Miejsca",
-        minChoices: "Minimum wyborów",
         maxChoices: "Maksimum wyborów",
-        add: "Dodaj pytanie",
-        remove: "Usuń",
-        item: "Pytanie",
-        bodyEmpty: "Wybierz organ",
-        typeEmpty: "Wybierz funkcję",
     },
     transition: {
         target: "Nowy stan",

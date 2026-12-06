@@ -281,15 +281,6 @@ export type ScheduleInput = ElectionSchedule & {
     decisionReference?: string;
 };
 
-export type QuestionInput = {
-    title?: string;
-    bodyId?: number;
-    memberTypeId?: number;
-    seats?: number;
-    minChoices?: number;
-    maxChoices?: number;
-};
-
 export type TransitionInput = {
     target: ElectionState;
     reason?: string;

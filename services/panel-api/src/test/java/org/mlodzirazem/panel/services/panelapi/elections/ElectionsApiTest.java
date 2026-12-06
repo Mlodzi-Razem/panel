@@ -73,7 +73,8 @@ class ElectionsApiTest extends ApiTestSupport {
     private Map<String, Object> creation() {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("title", "Wybory do ZO Mazowieckiego");
-        request.put("kind", "BODY");
+        request.put("kind", "DISTRICT_ASSEMBLY");
+        request.put("districtBodyId", district("mazowieckie").getId());
         request.put("kkwBodyId", kkw.getId());
         request.put("decisionReference", "KKW/1/2026");
 
@@ -100,18 +101,6 @@ class ElectionsApiTest extends ApiTestSupport {
         return request;
     }
 
-    private Map<String, Object> questions() {
-        Map<String, Object> question = new LinkedHashMap<>();
-        question.put("title", "Zarzad Okregu Mazowieckiego");
-        question.put("bodyId", board("mazowieckie").getId());
-        question.put("memberTypeId", memberType(BodyKind.DISTRICT_BOARD, "MEMBER").getId());
-        question.put("seats", 3);
-        question.put("minChoices", 0);
-        question.put("maxChoices", 3);
-
-        return Map.of("questions", List.of(question));
-    }
-
     private Map<String, Object> parameters() {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("targetBodyId", board("mazowieckie").getId());
@@ -127,7 +116,6 @@ class ElectionsApiTest extends ApiTestSupport {
         long id = create();
 
         assertThat(put(chair, "/elections/" + id + "/schedule", schedule()).status()).isEqualTo(200);
-        assertThat(put(chair, "/elections/" + id + "/questions", questions()).status()).isEqualTo(200);
         assertThat(put(chair, "/elections/" + id + "/parameters", parameters()).status()).isEqualTo(200);
         assertThat(put(chair, "/elections/" + id + "/trustees",
             Map.of("memberIds", List.of(chair.getId(), vice.getId(), secretary.getId()))).status()).isEqualTo(200);
@@ -141,6 +129,45 @@ class ElectionsApiTest extends ApiTestSupport {
 
     private Res transition(TMember as, long id, String target) {
         return post(as, "/elections/" + id + "/transitions", Map.of("target", target));
+    }
+
+    @Test
+    void theQuestionsAreDerivedFromTheParametersAndCannotBeSet() {
+        long id = create();
+
+        assertThat(put(chair, "/elections/" + id + "/parameters", parameters()).status()).isEqualTo(200);
+
+        Res refused = put(chair, "/elections/" + id + "/questions", Map.of());
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.code()).isEqualTo("QUESTIONS_DERIVED");
+
+        Res detail = get(chair, "/elections/" + id);
+        assertThat(detail.body().path("questions")).hasSize(1);
+        assertThat(detail.body().path("questions").get(0).path("seats").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void anOrganOutsideTheElectedOnesIsRefusedAndTheOrganIsFixedAfterTheDraft() {
+        long id = create();
+        Map<String, Object> request = parameters();
+        request.put("targetBodyId", body("national-board").getId());
+        request.put("seatsFull", 7);
+
+        Res notElected = put(chair, "/elections/" + id + "/parameters", request);
+        assertThat(notElected.status()).isEqualTo(422);
+        assertThat(notElected.code()).isEqualTo("TARGET_BODY_NOT_ELECTED");
+
+        long prepared = prepared();
+        assertThat(transition(chair, prepared, "NOMINATIONS_OPEN").status()).isEqualTo(200);
+
+        Map<String, Object> change = parameters();
+        change.put("seatsToFill", 2);
+        change.put("reason", "korekta");
+        change.put("decisionReference", "KKW/9/2026");
+
+        Res fixed = put(chair, "/elections/" + prepared + "/parameters", change);
+        assertThat(fixed.status()).isEqualTo(409);
+        assertThat(fixed.code()).isEqualTo("ELECTION_NOT_DRAFT");
     }
 
     @Test
@@ -186,7 +213,7 @@ class ElectionsApiTest extends ApiTestSupport {
 
         assertThat(patch(vice, "/elections/" + id, Map.of("title", "Inny")).status()).isEqualTo(403);
         assertThat(put(vice, "/elections/" + id + "/schedule", schedule()).status()).isEqualTo(403);
-        assertThat(put(vice, "/elections/" + id + "/questions", questions()).status()).isEqualTo(403);
+        assertThat(put(vice, "/elections/" + id + "/questions", Map.of()).status()).isEqualTo(403);
         assertThat(put(vice, "/elections/" + id + "/trustees", Map.of("memberIds", List.of(1, 2, 3))).status())
             .isEqualTo(403);
         assertThat(transition(vice, id, "NOMINATIONS_OPEN").status()).isEqualTo(403);
