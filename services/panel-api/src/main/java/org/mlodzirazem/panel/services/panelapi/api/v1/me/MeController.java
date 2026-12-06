@@ -32,10 +32,12 @@ import org.mlodzirazem.panel.services.panelapi.members.ChangeRequestService;
 import org.mlodzirazem.panel.services.panelapi.members.MemberField;
 import org.mlodzirazem.panel.services.panelapi.members.MemberFieldGroup;
 import org.mlodzirazem.panel.services.panelapi.members.MemberService;
+import org.mlodzirazem.panel.services.panelapi.members.PermissionGrant;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.ChangeRequestStatus;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMemberChangeRequest;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionScope;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -56,6 +58,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/me")
@@ -102,6 +107,16 @@ public class MeController {
             .sorted(Comparator.comparing(MeResponse.DistrictPermissions::districtName))
             .toList();
 
+        List<MeResponse.BodyPermissions> perBody = permissions.grants()
+            .stream()
+            .filter(g -> g.scope() == PermissionScope.BODY && g.targetId() != null)
+            .collect(Collectors.groupingBy(PermissionGrant::targetId, TreeMap::new,
+                Collectors.mapping(PermissionGrant::permission, Collectors.toCollection(TreeSet::new))))
+            .entrySet()
+            .stream()
+            .map(e -> new MeResponse.BodyPermissions(e.getKey(), List.copyOf(e.getValue())))
+            .toList();
+
         boolean pending = changeRequests.forMember(caller.id())
                                         .stream()
                                         .anyMatch(r -> r.getStatus() == ChangeRequestStatus.PENDING);
@@ -109,7 +124,7 @@ public class MeController {
         return new MeResponse(
             true,
             views.detail(caller.member(), MemberViews.OWN),
-            new MeResponse.Permissions(permissions.global().stream().sorted().toList(), perDistrict),
+            new MeResponse.Permissions(permissions.global().stream().sorted().toList(), perDistrict, perBody),
             caller.canReadMembers(),
             caller.canManageBodies(),
             pending

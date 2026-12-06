@@ -262,6 +262,10 @@ export const meLinkedSchema = z.object({
             districtName: z.string(),
             permissions: z.array(z.string()),
         })),
+        perBody: z.array(z.object({
+            bodyId: z.number(),
+            permissions: z.array(z.string()),
+        })).default([]),
     }),
     canSeeMembers: z.boolean(),
     canManageBodies: z.boolean(),

@@ -85,6 +85,7 @@ class MeApiTest extends ApiTestSupport {
         assertThat(me.body().path("canManageBodies").asBoolean()).isFalse();
         assertThat(me.body().path("pendingChangeRequest").asBoolean(true)).isFalse();
         assertThat(me.body().path("permissions").path("perDistrict")).hasSize(1);
+        assertThat(me.body().path("permissions").path("perBody").isArray()).isTrue();
         assertThat(me.body().path("permissions").path("perDistrict").get(0).path("permissions").toString())
             .contains("FORMAL_PERSONAL_DATA_MANAGE");
         assertThat(me.body().path("member").path("bodyFunctions")).hasSize(1);
