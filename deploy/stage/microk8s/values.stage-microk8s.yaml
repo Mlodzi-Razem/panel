@@ -36,6 +36,10 @@ panel:
     enabled: true
     dryRun: true
     orgUnitPath: /
+  mail:
+    enabled: true
+    provider: gmail
+    sender: panel@mlodzirazem.org
   mailbox:
     enabled: true
     push:
