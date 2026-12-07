@@ -20,6 +20,7 @@ import commonPl, { electionErrorsPl } from "@/i18n/messages/elections/common-pl"
 import kkwPl from "@/i18n/messages/elections/kkw-pl";
 import candidaciesPl from "@/i18n/messages/elections/candidacies-pl";
 import trusteesPl from "@/i18n/messages/elections/trustees-pl";
+import accountsPl from "@/i18n/messages/accounts-pl";
 
 const plMessages: typeof enMessages = {
     start: {
@@ -598,6 +599,9 @@ const plMessages: typeof enMessages = {
         FORMAL_DATA_PRESENT: "Sprawa ma już dane formalne. Zmień je przez „Popraw dane” z podaniem powodu.",
         FORMAL_DATA_MISSING: "Sprawa nie ma jeszcze danych formalnych — nie ma czego poprawiać.",
         CORRECTION_REQUIRES_REASON: "Korekta wymaga powodu (od 1 do 500 znaków).",
+        REJECTION_REQUIRES_REASON: "Odrzucenie wymaga powodu (od 1 do 500 znaków).",
+        SCAN_ALREADY_DECIDED: "Ta wgrana deklaracja została już oceniona.",
+        ARTIFACT_PURGED: "Plik został usunięty po upływie okresu przechowywania.",
         BODY_CARDINALITY: "Organ tego rodzaju już istnieje — statut dopuszcza tylko jeden.",
         BODY_IS_SEEDED: "Ten organ pochodzi z katalogu migracji i nie może zostać usunięty.",
         BODY_HAS_CHILD_BODIES: "Organ ma organy podrzędne — najpierw uporządkuj je.",
@@ -866,10 +870,14 @@ const plMessages: typeof enMessages = {
             NOTE_ADDED: "Notatka",
             CANDIDATE_DATA_CORRECTED: "Korekta danych kandydata",
             DECLARATION_BLOCKED: "Deklaracja zablokowana",
+            DECLARATION_SCAN_UPLOADED: "Kandydat wgrał deklarację",
+            DECLARATION_SCAN_ACCEPTED: "Wgrana deklaracja przyjęta",
+            DECLARATION_SCAN_REJECTED: "Wgrana deklaracja odrzucona",
             ARTIFACTS_PURGED: "Pliki deklaracji usunięte",
             CASE_ANONYMIZED: "Sprawa zanonimizowana",
         },
     },
+    accounts: accountsPl,
     elections: {
         ...commonPl,
         kkw: kkwPl,
@@ -1270,6 +1278,7 @@ const plMessages: typeof enMessages = {
         openedAt: "Otwarta",
         closedOn: "Zamknięta:",
         anonymizedBadge: "Zanonimizowana",
+        scanPendingBadge: "Deklaracja do oceny",
         anonymizedOn: "Zanonimizowana:",
         artifactsPurgedOn: "pliki deklaracji usunięte:",
         anonymizationDue: "Anonimizacja:",
@@ -1448,6 +1457,20 @@ const plMessages: typeof enMessages = {
             consentSpecial: "Zgoda na przetwarzanie danych szczególnej kategorii (wymagana do przyjęcia deklaracji)",
             consentImage: "Zgoda na utrwalanie i publikację wizerunku",
             submit: "Wgraj skan",
+            cancel: "Anuluj",
+        },
+        scanReview: {
+            title: "Deklaracja do oceny",
+            uploadedAt: "Wgrano:",
+            previewTitle: "Podgląd wgranej deklaracji",
+            openFile: "Otwórz w nowej karcie",
+            accept: "Przyjmij",
+            acceptAria: "Przyjmij wgraną deklarację",
+            reject: "Odrzuć",
+            rejectAria: "Odrzuć wgraną deklarację",
+            rejectTitle: "Odrzucenie deklaracji",
+            reason: "Powód",
+            submitReject: "Odrzuć i wyślij prośbę o poprawkę",
             cancel: "Anuluj",
         },
         correction: {
@@ -2290,6 +2313,19 @@ const plMessages: typeof enMessages = {
             sendLabel: "Wyślij podpisaną deklarację",
             uploading: "Weryfikujemy podpis i wysyłamy…",
             removeFile: "Usuń",
+            handSignTitle: "Podpiszę odręcznie",
+            handSignDownload: "Pobierz PDF do wydruku",
+            scanDropLabel: "Przeciągnij zdjęcie lub skan podpisanej deklaracji tutaj albo wybierz plik z urządzenia.",
+            scanChoose: "Wybierz zdjęcie lub skan",
+            scanSend: "Wyślij do oceny",
+            scanUploading: "Wysyłamy…",
+            scanSentOk: "Plik wysłany do Zarządu Okręgu.",
+            errScanType: "Możemy przyjąć plik PDF, JPG lub PNG.",
+            errScanPending: "Poprzednia wersja czeka na ocenę Zarządu Okręgu.",
+        },
+        pending: {
+            title: "Deklaracja czeka na ocenę",
+            lead: "Zarząd Okręgu został powiadomiony i sprawdzi Twój plik. Jeśli będzie potrzebna poprawka, napiszemy do Ciebie e-mailem.",
         },
         status: {
             linkTitle: "Link niedostępny",

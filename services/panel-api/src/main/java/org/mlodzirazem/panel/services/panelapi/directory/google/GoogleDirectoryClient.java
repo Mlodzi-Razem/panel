@@ -46,6 +46,7 @@ public class GoogleDirectoryClient {
     private static final Pattern MEMBER_NUMBER = Pattern.compile("^[0-9]{6}$");
     private static final String ORGANIZATION = "organization";
     private static final Pattern BUILDING_ID = Pattern.compile("^[a-z0-9-]{1,100}$");
+    private static final Pattern ORG_UNIT_PATH = Pattern.compile("^/[A-Za-z0-9 _/.-]{0,255}$");
     private static final int MAX_PAGES = 100;
 
     public record GroupMember(String id, String email, String role, String type, String status) {
@@ -157,6 +158,54 @@ public class GoogleDirectoryClient {
 
         send(HttpMethod.PATCH, "/admin/directory/v1/users/{key}", checkedKey(userKey), Map.of("externalIds", externalIds));
         return true;
+    }
+
+    public GoogleUser createUser(String address, String givenName, String familyName, String memberNumber,
+                                 String orgUnitPath, String password) {
+        requireWritable();
+
+        if (!MEMBER_NUMBER.matcher(memberNumber).matches() || !ORG_UNIT_PATH.matcher(orgUnitPath).matches()
+            || givenName.isBlank() || familyName.isBlank()) {
+            throw new GoogleDirectoryException(Code.REJECTED);
+        }
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("primaryEmail", checkedAddress(address));
+        payload.put("name", Map.of("givenName", givenName.strip(), "familyName", familyName.strip()));
+        payload.put("password", password);
+        payload.put("changePasswordAtNextLogin", false);
+        payload.put("orgUnitPath", orgUnitPath);
+        payload.put("externalIds", List.of(Map.of("type", ORGANIZATION, "value", memberNumber)));
+
+        try {
+            Map<String, Object> body = restClient.post()
+                .uri(properties.apiUrl() + "/admin/directory/v1/users")
+                .header("Authorization", "Bearer " + token.bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .body(JSON_OBJECT);
+
+            if (body == null) {
+                throw new GoogleDirectoryException(Code.UNAVAILABLE);
+            }
+
+            return toUser(body);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 409) {
+                throw new GoogleDirectoryException(Code.ALREADY_EXISTS);
+            }
+            throw failure(e);
+        } catch (RestClientException e) {
+            throw failure(e);
+        }
+    }
+
+    public void setPassword(String userKey, String password) {
+        requireWritable();
+        send(HttpMethod.PATCH, "/admin/directory/v1/users/{key}", checkedKey(userKey),
+            Map.of("password", password, "changePasswordAtNextLogin", false));
     }
 
     public Optional<GoogleProfile> getProfile(String userKey) {

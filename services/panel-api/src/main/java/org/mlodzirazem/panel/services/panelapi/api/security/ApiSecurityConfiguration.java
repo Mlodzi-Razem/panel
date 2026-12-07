@@ -79,6 +79,7 @@ class ApiSecurityConfiguration {
                 .requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()
                 .requestMatchers("/public/declaration-form/**").permitAll()
                 .requestMatchers("/public/recruitment-intake").permitAll()
+                .requestMatchers("/public/account-activation/**").permitAll()
                 .requestMatchers(EndpointRequest.toAnyEndpoint()).denyAll()
                 .anyRequest().authenticated()
             )

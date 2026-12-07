@@ -38,6 +38,7 @@ const declarationFormSchema = z.object({
     status: declarationFormStatusSchema,
     expiresAt: z.string().nullish(),
     greeting: z.string().nullish(),
+    scanState: z.enum(["PENDING", "REJECTED"]).nullish(),
 });
 export type DeclarationForm = z.infer<typeof declarationFormSchema>;
 
@@ -73,6 +74,15 @@ export const signedDeclarationResponseSchema = z.object({
 export type UploadDeclarationResult =
     | {kind: "signed"}
     | {kind: "invalidSignature"}
+    | {kind: "unavailable"}
+    | {kind: "expired"}
+    | {kind: "closed"}
+    | {kind: "error"; message: string};
+
+export type UploadScanResult =
+    | {kind: "pending"}
+    | {kind: "invalidFile"}
+    | {kind: "alreadyPending"}
     | {kind: "unavailable"}
     | {kind: "expired"}
     | {kind: "closed"}
@@ -257,6 +267,42 @@ export async function uploadSignedDeclaration(token: string, file: File): Promis
     }
     if (body?.code === "TOKEN_EXPIRED") {
         return {kind: "expired"};
+    }
+    return {kind: "error", message: `Panel API responded ${response.status}`};
+}
+
+export async function uploadDeclarationScan(token: string, file: File): Promise<UploadScanResult> {
+    if (recruitmentDeclarationMockEnabled()) {
+        return mockCaseFor(token).kind === "ok" ? {kind: "pending"} : {kind: "unavailable"};
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    let response: Response;
+    try {
+        response = await publicFetch(path(token, "scan"), {method: "POST", body: formData});
+    } catch (error) {
+        return {kind: "error", message: error instanceof Error ? error.message : "Panel API unreachable"};
+    }
+    if (response.ok) {
+        return {kind: "pending"};
+    }
+    const body = await readErrorBody(response);
+    if (body?.code === "FILE_INVALID" || body?.code === "FILE_TOO_LARGE") {
+        return {kind: "invalidFile"};
+    }
+    if (body?.code === "SCAN_ALREADY_PENDING") {
+        return {kind: "alreadyPending"};
+    }
+    if (response.status === 404) {
+        return {kind: "unavailable"};
+    }
+    if (body?.code === "TOKEN_EXPIRED") {
+        return {kind: "expired"};
+    }
+    if (response.status === 409 || body?.code === "CASE_CLOSED") {
+        return {kind: "closed"};
     }
     return {kind: "error", message: `Panel API responded ${response.status}`};
 }

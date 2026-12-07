@@ -102,6 +102,10 @@ panel:
     chatMode: disabled
   chatClient:
     enabled: false
+  googleProvisioning:
+    enabled: false
+    dryRun: true
+    orgUnitPath: /
   belenios:
     enabled: false
     image: ghcr.io/mlodzi-razem/panel-gw-belenios:stage

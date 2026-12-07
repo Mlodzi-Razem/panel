@@ -26,6 +26,8 @@ import FieldInputs from "@/components/members/FieldInputs";
 import { Empty, GroupedFieldList, hasAnyField } from "@/components/members/format";
 import { BodyFunctionsCard, ElectoralRights, FunctionHistoryCard, functionHistoryPaging, MembershipEndNotice } from "@/components/members/MemberOverview";
 import SuspensionsCard from "@/components/members/SuspensionsCard";
+import WorkspaceAccountCard from "@/components/members/WorkspaceAccountCard";
+import { getWorkspaceAccount } from "@/panel-api/accounts/workspaceAccount";
 import RecordShell, { RecordTab, resolveTab } from "@/components/members/record/RecordShell";
 import RevealIdentifier from "@/components/members/RevealIdentifier";
 import { Card, Page } from "@/components/page/Page";
@@ -79,6 +81,7 @@ export default async function MemberPage({params, searchParams}: {
     const updateAction = updateMemberAction.bind(null, id);
     const history = access.manageFormal ? await listMembershipActs(id) : null;
     const card = await getMemberCard(id);
+    const workspaceAccount = me.member.id !== member.id ? await getWorkspaceAccount(id) : null;
 
     const tabs: RecordTab[] = [{key: 'details', label: t('tabDetails')}];
     if (member.affiliations) {
@@ -164,6 +167,7 @@ export default async function MemberPage({params, searchParams}: {
 
             <ElectoralRights member={member}/>
             <MembershipEndNotice endsOn={member.membershipEndsOn}/>
+            {workspaceAccount?.ok && <WorkspaceAccountCard memberId={id} account={workspaceAccount.data}/>}
         </>}
 
         {activeTab === 'districts' && member.affiliations

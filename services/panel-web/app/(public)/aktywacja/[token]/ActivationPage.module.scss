@@ -1,0 +1,147 @@
+/*
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+.shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: var(--color-background-deep);
+}
+
+.band {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-6) var(--space-5) calc(var(--space-6) - var(--space-2));
+    color: #ffffff;
+    background:
+        radial-gradient(circle at 20% 15%, var(--plum-500) 0%, transparent 55%),
+        linear-gradient(145deg, var(--plum-700) 0%, var(--plum-900) 70%, var(--plum-950) 100%);
+}
+
+.bandLogo {
+    width: 7.5rem;
+    height: auto;
+    filter: brightness(0) invert(1);
+
+    @media (min-width: 900px) {
+        width: 9rem;
+    }
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    width: 100%;
+    max-width: 32rem;
+    margin-inline: auto;
+    padding: var(--space-6) var(--space-4) var(--space-8);
+    flex: 1;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--size-border-radius);
+    box-shadow: var(--shadow-1, 0 var(--space-1) calc(var(--space-2) * 3) var(--color-shadow));
+}
+
+.title {
+    margin: 0;
+    font-size: clamp(1.4rem, 4vw, 1.75rem);
+    font-weight: 650;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+.body {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: var(--color-text);
+}
+
+.address {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    font-family: var(--font-mono, monospace);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+    background: var(--color-primary-soft);
+    border: 1px solid var(--plum-200);
+    border-radius: calc(var(--size-border-radius) / 2);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+}
+
+.statusBlock {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    align-items: flex-start;
+}
+
+.statusIcon {
+    font-size: 2rem;
+}
+
+.statusIconDanger {
+    color: var(--danger-strong, #b32433);
+}
+
+.statusIconSuccess {
+    color: var(--color-success);
+}
+
+.signIn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.4rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--color-on-text);
+    background: var(--color-primary);
+
+    &:focus-visible {
+        outline: 0.1875rem solid var(--color-focus-strong, #93275D);
+        outline-offset: 0.125rem;
+    }
+}
+
+@media (max-width: 900px) {
+    .form input {
+        font-size: 1rem;
+    }
+}

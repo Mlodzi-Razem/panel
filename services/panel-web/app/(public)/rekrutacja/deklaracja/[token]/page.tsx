@@ -20,7 +20,7 @@ import {getTranslations} from "next-intl/server";
 import {getDeclarationForm} from "@/panel-api/recruitment/declarationForm";
 import DeclarationShell from "./DeclarationShell";
 import DeclarationWizard from "./DeclarationWizard";
-import {FinalScreen, LinkUnavailableScreen} from "./DeclarationScreens";
+import {FinalScreen, LinkUnavailableScreen, PendingScreen} from "./DeclarationScreens";
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +42,16 @@ export default async function DeclarationFormPage({params}: {params: Promise<{to
         </DeclarationShell>;
     }
 
-    const {status, expiresAt} = result.form;
+    const {status, expiresAt, scanState} = result.form;
     if (status === "SIGNED") {
         return <DeclarationShell>
             <FinalScreen/>
+        </DeclarationShell>;
+    }
+
+    if (scanState === "PENDING") {
+        return <DeclarationShell>
+            <PendingScreen/>
         </DeclarationShell>;
     }
 

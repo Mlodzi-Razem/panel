@@ -258,3 +258,19 @@
 .blockedBanner {
     margin: 0;
 }
+
+.scanPreview {
+    width: 100%;
+    min-height: 24rem;
+    height: min(70dvh, 36rem);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-1, 4px);
+    background: var(--color-surface-muted);
+}
+
+.scanImage {
+    display: block;
+    max-width: 100%;
+    max-height: 36rem;
+    object-fit: contain;
+}

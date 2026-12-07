@@ -32,6 +32,7 @@ import CandidateDataCorrection from "@/components/recruitment/CandidateDataCorre
 import DuplicateWarnings from "@/components/recruitment/DuplicateWarnings";
 import DeclarationLinkButton from "@/components/recruitment/DeclarationLinkButton";
 import DeclarationScanButton from "@/components/recruitment/DeclarationScanButton";
+import DeclarationScanReview from "@/components/recruitment/DeclarationScanReview";
 import { candidateName, caseStatusTone, FormattedCaseDate } from "@/components/recruitment/format";
 import { buildStages } from "@/components/recruitment/stages";
 import styles from "@/components/recruitment/recruitment.module.scss";
@@ -167,6 +168,11 @@ export default async function RecruitmentCasePage({params}: { params: Promise<{ 
                 <div><dt>{t("updatedAt")}</dt><dd><FormattedCaseDate value={candidateCase.updatedAt}/></dd></div>
             </DescriptionList>
         </Card>
+
+        {canManage && open && candidateCase.status === "AWAITING_DECLARATION" && candidateCase.pendingScan
+            && <Card title={t("scanReview.title")}>
+                <DeclarationScanReview caseId={caseId} scan={candidateCase.pendingScan}/>
+            </Card>}
 
         {postDeclaration && candidateCase.declarationReceivedOn && <Card title={t("clocksCard")}>
             <CaseClocks candidateCase={candidateCase}/>

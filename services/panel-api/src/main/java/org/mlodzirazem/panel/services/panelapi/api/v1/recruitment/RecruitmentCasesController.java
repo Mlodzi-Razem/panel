@@ -53,6 +53,7 @@ import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentAdmissionS
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCandidateNames;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseService;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentDuplicateWarnings;
+import org.mlodzirazem.panel.services.panelapi.recruitment.eform.DeclarationScanService;
 import org.mlodzirazem.panel.services.panelapi.recruitment.eform.RecruitmentEformService;
 import org.mlodzirazem.panel.services.panelapi.recruitment.retention.RecruitmentRetention;
 import org.mlodzirazem.panel.services.panelapi.recruitment.workflow.RecruitmentRules;
@@ -89,6 +90,7 @@ public class RecruitmentCasesController {
     private final RecruitmentWorkflowService workflow;
     private final RecruitmentAdmissionService admission;
     private final RecruitmentEformService eform;
+    private final DeclarationScanService scans;
     private final RecruitmentCaseSearch search;
     private final RecruitmentCandidateParser parser;
     private final TRecruitmentCaseRepository cases;
@@ -458,10 +460,12 @@ public class RecruitmentCasesController {
 
         cases.findAllById(ids).forEach(candidateCase -> byId.put(candidateCase.getId(), candidateCase));
 
+        java.util.Set<Long> pendingScans = scans.casesWithPending(ids);
+
         return ids.stream()
                    .map(byId::get)
                    .filter(java.util.Objects::nonNull)
-                   .map(this::summary)
+                   .map(candidateCase -> summary(candidateCase, pendingScans.contains(candidateCase.getId())))
                    .toList();
     }
 
@@ -519,7 +523,11 @@ public class RecruitmentCasesController {
             displayName.last(),
             displayName.source(),
             RecruitmentCandidateNames.compare(candidateCase),
-            duplicateWarnings(candidateCase)
+            duplicateWarnings(candidateCase),
+            scans.pending(candidateCase.getId())
+                .map(pending -> new RecruitmentResponses.PendingScanResponse(pending.id(), pending.mediaType(),
+                    pending.uploadedAt()))
+                .orElse(null)
         );
     }
 
@@ -548,7 +556,7 @@ public class RecruitmentCasesController {
         );
     }
 
-    private CaseSummaryResponse summary(TRecruitmentCase candidateCase) {
+    private CaseSummaryResponse summary(TRecruitmentCase candidateCase, boolean scanPending) {
         RecruitmentCandidateNames.Display displayName = RecruitmentCandidateNames.display(candidateCase);
 
         return new CaseSummaryResponse(
@@ -568,7 +576,8 @@ public class RecruitmentCasesController {
             anonymizationDueOn(candidateCase),
             displayName.first(),
             displayName.last(),
-            displayName.source()
+            displayName.source(),
+            scanPending
         );
     }
 

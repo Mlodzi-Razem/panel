@@ -227,6 +227,12 @@ const PanelChatClient = z.object({
     enabled: z.boolean(),
 });
 
+const PanelGoogleProvisioning = z.object({
+    enabled: z.boolean(),
+    dryRun: z.boolean().default(true),
+    orgUnitPath: z.string().regex(/^\/[A-Za-z0-9 _\/.-]{0,255}$/).default("/"),
+});
+
 const PanelBelenios = z.object({
     enabled: z.boolean(),
     image: z.string(),
@@ -388,6 +394,7 @@ const PanelValues = z.object({
         mailbox: PanelMailbox.optional(),
         community: PanelCommunity.optional(),
         chatClient: PanelChatClient.optional(),
+        googleProvisioning: PanelGoogleProvisioning.optional(),
         fees: PanelFees.optional(),
         belenios: PanelBelenios.optional(),
         web: PanelWeb,

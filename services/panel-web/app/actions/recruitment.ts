@@ -21,6 +21,7 @@ import { revalidatePath } from "next/cache";
 import { denyUnlessSignedIn, fail, idSchema, invalid, parseId, text } from "@/app/actions/common";
 import { ActionResult } from "@/panel-api/members/types";
 import {
+    acceptDeclarationScan,
     addCaseNote,
     CandidateDataCorrectionInput,
     CandidateInput,
@@ -38,6 +39,7 @@ import {
     getRecruitmentCase,
     patchRecruitmentCase,
     recordCaseDecision,
+    rejectDeclarationScan,
     RejectionReason,
     rejectionReasonSchema,
     sendCaseReminder,
@@ -377,6 +379,49 @@ export async function generateDeclarationLinkAction(id: number): Promise<ActionR
         return fail(result.error);
     }
     return {ok: true, data: result.data};
+}
+
+export async function acceptDeclarationScanAction(id: number, submissionId: number): Promise<ActionResult> {
+    const denied = await denyUnlessSignedIn();
+    if (denied) {
+        return denied;
+    }
+    if (!idSchema.safeParse(id).success || !idSchema.safeParse(submissionId).success) {
+        return invalid('id');
+    }
+
+    const result = await acceptDeclarationScan(id, submissionId);
+    if (!result.ok) {
+        return fail(result.error);
+    }
+    refresh(id);
+    return {ok: true};
+}
+
+export async function rejectDeclarationScanAction(
+    id: number,
+    submissionId: number,
+    formData: FormData,
+): Promise<ActionResult> {
+    const denied = await denyUnlessSignedIn();
+    if (denied) {
+        return denied;
+    }
+    if (!idSchema.safeParse(id).success || !idSchema.safeParse(submissionId).success) {
+        return invalid('id');
+    }
+
+    const reason = text(formData, 'reason');
+    if (reason.length === 0 || reason.length > 500) {
+        return invalid('reason');
+    }
+
+    const result = await rejectDeclarationScan(id, submissionId, reason);
+    if (!result.ok) {
+        return fail(result.error);
+    }
+    refresh(id);
+    return {ok: true};
 }
 
 export async function addCaseNoteAction(id: number, formData: FormData): Promise<ActionResult> {

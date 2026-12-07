@@ -31,6 +31,7 @@ public class GoogleDirectoryException extends RuntimeException {
         NOT_FOUND,
         UNAVAILABLE,
         MEMBER_NUMBER_CONFLICT,
+        ALREADY_EXISTS,
         TOO_MANY_PAGES
     }
 

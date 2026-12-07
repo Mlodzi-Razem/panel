@@ -24,6 +24,7 @@ import {ArrowSquareOutIcon, FilePdfIcon, UploadSimpleIcon} from "@phosphor-icons
 import Button from "@/components/button/Button";
 import {Notice} from "@/components/page/Page";
 import {DeclarationStatusKind} from "./DeclarationScreens";
+import DeclarationScanUpload from "./DeclarationScanUpload";
 import styles from "./DeclarationPage.module.scss";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -204,5 +205,7 @@ export default function DeclarationUploadStep({token, onFatal}: {
                 {uploading && <span className={styles.progressStatus}>{t("uploading")}</span>}
             </div>}
         </section>
+
+        <DeclarationScanUpload token={token} onFatal={onFatal}/>
     </>;
 }

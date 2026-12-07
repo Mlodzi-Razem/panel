@@ -21,9 +21,11 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.ApiException;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.CallerResolver;
+import org.mlodzirazem.panel.services.panelapi.recruitment.eform.DeclarationScanService;
 import org.mlodzirazem.panel.services.panelapi.recruitment.eform.RecruitmentEformService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +44,7 @@ import java.util.List;
 public class RecruitmentDeclarationFormsController {
     private final CallerResolver callers;
     private final RecruitmentEformService eform;
+    private final DeclarationScanService scans;
 
     public record DeclarationLinkResponse(String token, String formUrl, ZonedDateTime expiresAt,
                                           String emailDispatch) {
@@ -60,6 +63,9 @@ public class RecruitmentDeclarationFormsController {
         @Nullable Boolean specialCategoryConsent,
         @Nullable Boolean infoDutyAcknowledged
     ) {
+    }
+
+    public record ScanRejectionRequest(@Nullable String reason) {
     }
 
     @PostMapping("/recruitment-cases/{caseId}/declaration-link")
@@ -102,6 +108,48 @@ public class RecruitmentDeclarationFormsController {
         @RequestParam("file") MultipartFile file
     ) {
         return eform.attachSignedDeclaration(token, read(file));
+    }
+
+    @PostMapping("/public/declaration-form/{token}/scan")
+    public RecruitmentEformService.DeclarationForm uploadScan(
+        @PathVariable("token") String token,
+        @RequestParam("file") MultipartFile file
+    ) {
+        return scans.upload(token, read(file));
+    }
+
+    @GetMapping("/recruitment-cases/{caseId}/declaration-scans/{submissionId}/file")
+    public ResponseEntity<byte[]> scanFile(
+        @PathVariable("caseId") long caseId,
+        @PathVariable("submissionId") long submissionId
+    ) {
+        long caller = callers.require().id();
+        DeclarationScanService.ScanFile scan = scans.file(caseId, submissionId, caller);
+
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(scan.mediaType()))
+            .header("Content-Disposition", "inline")
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Cache-Control", "private, no-store")
+            .body(scan.content());
+    }
+
+    @PostMapping("/recruitment-cases/{caseId}/declaration-scans/{submissionId}/accept")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void acceptScan(
+        @PathVariable("caseId") long caseId,
+        @PathVariable("submissionId") long submissionId
+    ) {
+        scans.accept(caseId, submissionId, callers.require().id());
+    }
+
+    @PostMapping("/recruitment-cases/{caseId}/declaration-scans/{submissionId}/reject")
+    public DeclarationScanService.ScanRejection rejectScan(
+        @PathVariable("caseId") long caseId,
+        @PathVariable("submissionId") long submissionId,
+        @RequestBody ScanRejectionRequest request
+    ) {
+        return scans.reject(caseId, submissionId, callers.require().id(), request.reason());
     }
 
     @PostMapping("/recruitment-cases/{caseId}/declaration-scan")

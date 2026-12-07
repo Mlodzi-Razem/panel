@@ -41,7 +41,7 @@ class DefaultRecruitmentAdmissionServiceAllocationTest {
         when(entityManager.createNativeQuery(anyString())).thenReturn(query);
         when(query.getSingleResult()).thenAnswer(call -> sequence.getAndIncrement());
 
-        return new DefaultRecruitmentAdmissionService(null, null, members, null, null, null, null, entityManager);
+        return new DefaultRecruitmentAdmissionService(null, null, members, null, null, null, null, entityManager, null);
     }
 
     @Test

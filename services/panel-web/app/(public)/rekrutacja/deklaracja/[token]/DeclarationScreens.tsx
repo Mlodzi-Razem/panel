@@ -17,7 +17,7 @@
 
 import React from "react";
 import {useTranslations} from "next-intl";
-import {CheckCircleIcon, WarningCircleIcon} from "@phosphor-icons/react/ssr";
+import {CheckCircleIcon, HourglassMediumIcon, WarningCircleIcon} from "@phosphor-icons/react/ssr";
 import styles from "./DeclarationPage.module.scss";
 
 export type DeclarationStatusKind = "unavailable" | "expired" | "closed" | "error";
@@ -48,6 +48,21 @@ export function FinalScreen() {
             <p className={styles.statusBody}>{t("lead")}</p>
             <h2 className={styles.cardTitle}>{t("probationTitle")}</h2>
             <p className={styles.statusBody}>{t("probationBody")}</p>
+            <p className={styles.statusBody}>{tContact("contactHint")}</p>
+        </div>
+    </section>;
+}
+
+export function PendingScreen() {
+    const t = useTranslations("recruitmentDeclaration.pending");
+    const tContact = useTranslations("recruitmentDeclaration.status");
+    return <section className={styles.card}>
+        <div className={styles.statusBlock}>
+            <span className={`${styles.statusIcon} ${styles.statusIconSuccess}`} aria-hidden>
+                <HourglassMediumIcon weight="fill"/>
+            </span>
+            <h1 className={styles.statusTitle}>{t("title")}</h1>
+            <p className={styles.statusBody}>{t("lead")}</p>
             <p className={styles.statusBody}>{tContact("contactHint")}</p>
         </div>
     </section>;
