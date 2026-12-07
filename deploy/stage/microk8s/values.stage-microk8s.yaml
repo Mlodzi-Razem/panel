@@ -32,6 +32,10 @@ panel:
     audience: '59865501255'
     mode: ADDON
     endpointUrl: 'https://dev.panel.mlodzirazem.org/chat/events'
+  googleProvisioning:
+    enabled: true
+    dryRun: true
+    orgUnitPath: /
   mailbox:
     enabled: true
     push:
