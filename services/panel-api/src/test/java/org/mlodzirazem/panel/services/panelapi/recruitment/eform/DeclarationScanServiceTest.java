@@ -389,7 +389,7 @@ class DeclarationScanServiceTest extends DomainTestSupport {
         long submissionId = submissionOf(candidateCase.getId());
 
         jdbc.update("UPDATE recruitment_cases SET status = 'REJECTED', rejection_reason = 'OTHER',"
-            + " closed_at = CURRENT_DATE WHERE id = ?", candidateCase.getId());
+            + " rejection_note = 'Test', closed_at = CURRENT_DATE WHERE id = ?", candidateCase.getId());
 
         assertThatThrownBy(() -> scans.accept(candidateCase.getId(), submissionId, actor))
             .isInstanceOf(ConflictException.class).extracting("code").isEqualTo("CASE_NOT_OPEN");
