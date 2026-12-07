@@ -71,6 +71,32 @@ public final class RecruitmentEformRules {
             && content[3] == 'F';
     }
 
+    public static final String PDF_PATH_PREFIX = "/public/declaration-form/";
+
+    public static final String MEDIA_PDF = "application/pdf";
+    public static final String MEDIA_JPEG = "image/jpeg";
+    public static final String MEDIA_PNG = "image/png";
+
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+
+    public static java.util.Optional<String> scanMediaType(byte[] content) {
+        if (isPdf(content)) {
+            return java.util.Optional.of(MEDIA_PDF);
+        }
+
+        if (content.length > 3
+            && content[0] == (byte) 0xFF && content[1] == (byte) 0xD8 && content[2] == (byte) 0xFF) {
+            return java.util.Optional.of(MEDIA_JPEG);
+        }
+
+        if (content.length > PNG_SIGNATURE.length
+            && java.util.Arrays.equals(java.util.Arrays.copyOf(content, PNG_SIGNATURE.length), PNG_SIGNATURE)) {
+            return java.util.Optional.of(MEDIA_PNG);
+        }
+
+        return java.util.Optional.empty();
+    }
+
     public static void assertAdmissionAge(LocalDate birthDate, LocalDate declarationDate) {
         MemberRules.validateAdmissionAge(birthDate, MembershipType.ORDINARY, declarationDate);
     }

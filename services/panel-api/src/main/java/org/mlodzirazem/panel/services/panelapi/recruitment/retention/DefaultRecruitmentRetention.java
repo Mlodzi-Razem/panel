@@ -23,6 +23,7 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.Re
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.RecruitmentCaseStatus;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationArtifact;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationArtifactRepository;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationScanSubmissionRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentCase;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentCaseEvent;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentCaseEventRepository;
@@ -65,6 +66,7 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
     private final TDeclarationArtifactRepository artifacts;
     private final TRecruitmentCaseEventRepository caseEvents;
     private final TRecruitmentDecisionRepository decisions;
+    private final TDeclarationScanSubmissionRepository scanSubmissions;
     private final DeclarationArtifactStore artifactStore;
     private final AuditLog auditLog;
     private final ApplicationEventPublisher publisher;
@@ -78,6 +80,7 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         TDeclarationArtifactRepository artifacts,
         TRecruitmentCaseEventRepository caseEvents,
         TRecruitmentDecisionRepository decisions,
+        TDeclarationScanSubmissionRepository scanSubmissions,
         DeclarationArtifactStore artifactStore,
         AuditLog auditLog,
         ApplicationEventPublisher publisher,
@@ -90,6 +93,7 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
         this.artifacts = artifacts;
         this.caseEvents = caseEvents;
         this.decisions = decisions;
+        this.scanSubmissions = scanSubmissions;
         this.artifactStore = artifactStore;
         this.auditLog = auditLog;
         this.publisher = publisher;
@@ -193,6 +197,7 @@ class DefaultRecruitmentRetention implements RecruitmentRetention {
 
         int redactedCorrections = caseEvents.redactCorrectionReasons(caseId);
         int clearedDecisionNotes = decisions.clearNotes(caseId);
+        scanSubmissions.clearReasons(caseId);
 
         candidateCase.setCandidateFirstName(null);
         candidateCase.setCandidateLastName(null);

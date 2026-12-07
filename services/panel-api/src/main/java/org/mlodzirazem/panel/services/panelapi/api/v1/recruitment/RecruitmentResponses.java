@@ -60,8 +60,12 @@ public final class RecruitmentResponses {
         @Nullable LocalDate anonymizationDueOn,
         @Nullable String candidateDisplayFirstName,
         @Nullable String candidateDisplayLastName,
-        RecruitmentCandidateNames.Source candidateNameSource
+        RecruitmentCandidateNames.Source candidateNameSource,
+        boolean declarationScanPending
     ) {
+    }
+
+    public record PendingScanResponse(long id, String mediaType, ZonedDateTime uploadedAt) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -111,7 +115,8 @@ public final class RecruitmentResponses {
         @Nullable String candidateDisplayLastName,
         RecruitmentCandidateNames.Source candidateNameSource,
         RecruitmentCandidateNames.Comparison candidateNameComparison,
-        List<DuplicateWarningResponse> duplicateWarnings
+        List<DuplicateWarningResponse> duplicateWarnings,
+        @Nullable PendingScanResponse pendingScan
     ) {
     }
 

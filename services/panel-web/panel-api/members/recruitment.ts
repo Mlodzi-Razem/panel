@@ -16,6 +16,8 @@
  */
 
 import * as z from "zod";
+import { getPanelServerSession } from "@/auth/authOptions";
+import FetchPanelApiClient from "@/panel-api/FetchPanelApiClient";
 import { apiCall, apiMultipartCall } from "@/panel-api/members/client";
 import { ApiResult } from "@/panel-api/members/types";
 
@@ -45,6 +47,7 @@ export const caseEventTypeSchema = z.enum([
     'DECLARATION_RECORDED', 'DECLARATION_LINK_CREATED', 'RECOMMENDATION_SENT', 'VOTE_STARTED',
     'DECISION_RECORDED', 'CASE_CLOSED', 'NOTE_ADDED', 'CANDIDATE_DATA_CORRECTED', 'DECLARATION_BLOCKED',
     'ARTIFACTS_PURGED', 'CASE_ANONYMIZED',
+    'DECLARATION_SCAN_UPLOADED', 'DECLARATION_SCAN_ACCEPTED', 'DECLARATION_SCAN_REJECTED',
 ]);
 
 export const declarationFormSchema = z.enum(['SCAN', 'ELECTRONIC']);
@@ -93,6 +96,7 @@ export const caseSummarySchema = z.object({
     rejectionReason: rejectionReasonSchema.nullish(),
     anonymizedAt: z.string().nullish(),
     anonymizationDueOn: z.string().nullish(),
+    declarationScanPending: z.boolean().default(false),
 });
 
 export const casePageSchema = z.object({
@@ -162,6 +166,11 @@ export const caseDetailSchema = z.object({
     artifactsDueOn: z.string().nullish(),
     anonymizationDueOn: z.string().nullish(),
     duplicateWarnings: z.array(duplicateWarningSchema).default([]),
+    pendingScan: z.object({
+        id: z.number(),
+        mediaType: z.string(),
+        uploadedAt: z.string(),
+    }).nullish(),
 });
 
 export const caseTransitionSchema = z.object({
@@ -322,6 +331,44 @@ export const declarationScanResultSchema = z.object({status: z.string()});
 
 export function uploadDeclarationScan(id: number, body: FormData): Promise<ApiResult<{ status: string }>> {
     return apiMultipartCall(`/recruitment-cases/${id}/declaration-scan`, body, declarationScanResultSchema);
+}
+
+export async function fetchDeclarationScanFile(caseId: number, submissionId: number): Promise<Response> {
+    const session = await getPanelServerSession();
+    if (!session?.user?.id) {
+        return new Response(null, {status: 401});
+    }
+    try {
+        return await new FetchPanelApiClient().callApi({
+            url: `/recruitment-cases/${caseId}/declaration-scans/${submissionId}/file`,
+            method: 'GET',
+            headers: {'Accept': '*/*'},
+        }, {user: session.user, cache: 'no-store'});
+    } catch {
+        return new Response(null, {status: 503});
+    }
+}
+
+export const scanRejectionSchema = z.object({emailDispatch: z.string()});
+
+export function acceptDeclarationScan(caseId: number, submissionId: number): Promise<ApiResult<null>> {
+    return apiCall({
+        method: 'POST',
+        path: `/recruitment-cases/${caseId}/declaration-scans/${submissionId}/accept`,
+        body: {},
+    }, z.null());
+}
+
+export function rejectDeclarationScan(
+    caseId: number,
+    submissionId: number,
+    reason: string,
+): Promise<ApiResult<z.infer<typeof scanRejectionSchema>>> {
+    return apiCall({
+        method: 'POST',
+        path: `/recruitment-cases/${caseId}/declaration-scans/${submissionId}/reject`,
+        body: {reason},
+    }, scanRejectionSchema);
 }
 
 export type CandidateDataCorrectionInput = {

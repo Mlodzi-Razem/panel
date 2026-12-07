@@ -73,6 +73,10 @@ public interface RecruitmentEformService {
     }
 
     record DeclarationForm(String status, @Nullable ZonedDateTime expiresAt, @Nullable String greeting,
-                           @Nullable String pdfUrl) {
+                           @Nullable String pdfUrl, @Nullable String scanState) {
+        public DeclarationForm(String status, @Nullable ZonedDateTime expiresAt, @Nullable String greeting,
+                               @Nullable String pdfUrl) {
+            this(status, expiresAt, greeting, pdfUrl, null);
+        }
     }
 }

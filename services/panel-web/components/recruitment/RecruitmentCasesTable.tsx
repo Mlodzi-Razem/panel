@@ -67,6 +67,9 @@ export default function RecruitmentCasesTable({page}: { page: CasePage }) {
                     {item.rejectionReason && <div className={styles.reason}>
                         {tEnums(`recruitmentRejectionReason.${item.rejectionReason}`)}
                     </div>}
+                    {item.declarationScanPending && <div className={styles.reason}>
+                        <Badge tone="warning">{t("scanPendingBadge")}</Badge>
+                    </div>}
                     {item.anonymizedAt && <div className={styles.reason}>
                         <Badge tone="neutral">{t("anonymizedBadge")}</Badge>
                     </div>}

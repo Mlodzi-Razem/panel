@@ -213,6 +213,14 @@ spec:
             - name: PANEL_CHATCLIENT_ENABLED
               value: {{ .enabled | default false | quote }}
             {{- end }}
+            {{- with .Values.panel.googleProvisioning }}
+            - name: PANEL_GOOGLE_PROVISIONING_ENABLED
+              value: {{ .enabled | default false | quote }}
+            - name: PANEL_GOOGLE_PROVISIONING_DRY_RUN
+              value: {{ dig "dryRun" true . | quote }}
+            - name: PANEL_GOOGLE_PROVISIONING_ORG_UNIT_PATH
+              value: {{ .orgUnitPath | default "/" | quote }}
+            {{- end }}
             {{- with .Values.panel.mailbox }}
             - name: PANEL_GOOGLE_OAUTH_ENABLED
               value: {{ .enabled | quote }}

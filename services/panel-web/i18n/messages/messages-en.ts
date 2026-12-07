@@ -19,6 +19,7 @@ import commonEn, { electionErrorsEn } from "@/i18n/messages/elections/common-en"
 import kkwEn from "@/i18n/messages/elections/kkw-en";
 import candidaciesEn from "@/i18n/messages/elections/candidacies-en";
 import trusteesEn from "@/i18n/messages/elections/trustees-en";
+import accountsEn from "@/i18n/messages/accounts-en";
 
 const enMessages = {
     start: {
@@ -597,6 +598,9 @@ const enMessages = {
         FORMAL_DATA_PRESENT: "The case already has the formal data. Change it through \"Correct data\" with a reason.",
         FORMAL_DATA_MISSING: "The case has no formal data yet — there is nothing to correct.",
         CORRECTION_REQUIRES_REASON: "A correction needs a reason (1 to 500 characters).",
+        REJECTION_REQUIRES_REASON: "A rejection needs a reason (1 to 500 characters).",
+        SCAN_ALREADY_DECIDED: "This uploaded declaration has already been reviewed.",
+        ARTIFACT_PURGED: "The file was removed after the retention period.",
         BODY_CARDINALITY: "A body of this kind already exists — the statute allows only one.",
         BODY_IS_SEEDED: "This body comes from the migration catalogue and cannot be deleted.",
         BODY_HAS_CHILD_BODIES: "The body has subordinate bodies — deal with them first.",
@@ -865,10 +869,14 @@ const enMessages = {
             NOTE_ADDED: "Note added",
             CANDIDATE_DATA_CORRECTED: "Candidate data corrected",
             DECLARATION_BLOCKED: "Declaration blocked",
+            DECLARATION_SCAN_UPLOADED: "Candidate uploaded the declaration",
+            DECLARATION_SCAN_ACCEPTED: "Uploaded declaration accepted",
+            DECLARATION_SCAN_REJECTED: "Uploaded declaration rejected",
             ARTIFACTS_PURGED: "Declaration files deleted",
             CASE_ANONYMIZED: "Case anonymised",
         },
     },
+    accounts: accountsEn,
     elections: {
         ...commonEn,
         kkw: kkwEn,
@@ -1269,6 +1277,7 @@ const enMessages = {
         openedAt: "Opened",
         closedOn: "Closed:",
         anonymizedBadge: "Anonymized",
+        scanPendingBadge: "Declaration to review",
         anonymizedOn: "Anonymized:",
         artifactsPurgedOn: "declaration files removed:",
         anonymizationDue: "Anonymization due:",
@@ -1447,6 +1456,20 @@ const enMessages = {
             consentSpecial: "Consent to processing of special-category data (required to accept the declaration)",
             consentImage: "Consent to recording and publishing the image",
             submit: "Upload scan",
+            cancel: "Cancel",
+        },
+        scanReview: {
+            title: "Declaration to review",
+            uploadedAt: "Uploaded:",
+            previewTitle: "Preview of the uploaded declaration",
+            openFile: "Open in a new tab",
+            accept: "Accept",
+            acceptAria: "Accept the uploaded declaration",
+            reject: "Reject",
+            rejectAria: "Reject the uploaded declaration",
+            rejectTitle: "Reject the declaration",
+            reason: "Reason",
+            submitReject: "Reject and ask for a correction",
             cancel: "Cancel",
         },
         correction: {
@@ -2289,6 +2312,19 @@ const enMessages = {
             sendLabel: "Send the signed declaration",
             uploading: "Verifying the signature and uploading…",
             removeFile: "Remove",
+            handSignTitle: "I will sign by hand",
+            handSignDownload: "Download the PDF to print",
+            scanDropLabel: "Drag a photo or scan of the signed declaration here or choose a file from your device.",
+            scanChoose: "Choose a photo or scan",
+            scanSend: "Send for review",
+            scanUploading: "Sending…",
+            scanSentOk: "The file was sent to the district board.",
+            errScanType: "We accept PDF, JPG or PNG files.",
+            errScanPending: "The previous version is waiting for the district board's review.",
+        },
+        pending: {
+            title: "Declaration awaiting review",
+            lead: "The district board has been notified and will check your file. If a correction is needed, we will email you.",
         },
         status: {
             linkTitle: "Link unavailable",

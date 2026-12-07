@@ -25,6 +25,7 @@ import org.mlodzirazem.panel.services.panelapi.notifications.NotificationPublish
 import org.mlodzirazem.panel.services.panelapi.notifications.NotificationRequest;
 import org.mlodzirazem.panel.services.panelapi.notifications.OrganPost;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
+import org.mlodzirazem.panel.services.panelapi.recruitment.DeclarationScanUploaded;
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCaseStatusChanged;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -61,6 +62,20 @@ class RecruitmentNotificationSource {
             }
         } catch (RuntimeException e) {
             log.warn("recruitment notification for case {} failed: {}", event.caseId(), e.getClass().getSimpleName());
+        }
+    }
+
+    @EventListener
+    void onScanUploaded(DeclarationScanUploaded event) {
+        try {
+            Audience zo = Audience.WithPermission.districtBoard(PermissionType.RECRUITMENT_MANAGE, event.districtBodyId());
+
+            notifications.publish(new NotificationRequest(NotificationKind.RECRUITMENT_DECLARATION_SCAN_UPLOADED, zo,
+                event.caseId(), Map.of("number", Long.toString(event.caseId())),
+                Long.toString(event.submissionId())));
+        } catch (RuntimeException e) {
+            log.warn("declaration scan notification for case {} failed: {}", event.caseId(),
+                e.getClass().getSimpleName());
         }
     }
 

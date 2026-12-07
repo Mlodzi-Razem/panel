@@ -42,6 +42,11 @@ panel:
     profile-sync:
       enabled: ${PANEL_GOOGLE_PROFILE_SYNC_ENABLED:false}
       dry-run: ${PANEL_GOOGLE_PROFILE_SYNC_DRY_RUN:true}
+    provisioning:
+      enabled: ${PANEL_GOOGLE_PROVISIONING_ENABLED:false}
+      dry-run: ${PANEL_GOOGLE_PROVISIONING_DRY_RUN:true}
+      org-unit-path: ${PANEL_GOOGLE_PROVISIONING_ORG_UNIT_PATH:/}
+      web-url: ${PANEL_WEB_URL:http://localhost:3000}
   api:
     recruitment:
       declaration:

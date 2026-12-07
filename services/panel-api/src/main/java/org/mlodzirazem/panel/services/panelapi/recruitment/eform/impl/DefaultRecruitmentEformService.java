@@ -38,7 +38,9 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.Re
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.RecruitmentConsentKind;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TAdmissionBanRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationArtifact;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.DeclarationScanStatus;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationArtifactRepository;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationScanSubmissionRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationFormSession;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TDeclarationFormSessionRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.recruitment.TRecruitmentCase;
@@ -91,7 +93,7 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
 
     private static final int MAX_CORRECTION_REASON = 500;
 
-    private static final String PDF_PATH_PREFIX = "/public/declaration-form/";
+    private static final String PDF_PATH_PREFIX = RecruitmentEformRules.PDF_PATH_PREFIX;
 
     private static final String CODE_TOKEN_INVALID = "TOKEN_INVALID";
     private static final String CODE_TOKEN_EXPIRED = "TOKEN_EXPIRED";
@@ -106,6 +108,7 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
     private final TRecruitmentCaseRepository cases;
     private final TDeclarationFormSessionRepository sessions;
     private final TDeclarationArtifactRepository artifacts;
+    private final TDeclarationScanSubmissionRepository scanSubmissions;
     private final TRecruitmentConsentRepository consents;
     private final TRecruitmentCaseEventRepository caseEvents;
     private final TAdmissionBanRepository bans;
@@ -743,8 +746,13 @@ class DefaultRecruitmentEformService implements RecruitmentEformService {
             || session.getStatus() == DeclarationFormSessionStatus.SIGNED;
         String pdfUrl = filled ? PDF_PATH_PREFIX + token + "/pdf" : null;
 
+        String scanState = scanSubmissions.findFirstBySessionIdOrderByIdDesc(session.getId())
+            .map(submission -> submission.getStatus().name())
+            .filter(state -> !DeclarationScanStatus.ACCEPTED.name().equals(state))
+            .orElse(null);
+
         return new DeclarationForm(session.getStatus().name(), session.getExpiresAt(),
-            greeting(session.getRecruitmentCase(), filled), pdfUrl);
+            greeting(session.getRecruitmentCase(), filled), pdfUrl, scanState);
     }
 
     private void requireLive(TDeclarationFormSession session, TRecruitmentCase candidateCase) {

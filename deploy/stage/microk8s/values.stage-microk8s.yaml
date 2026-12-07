@@ -4,7 +4,7 @@ panel:
   google:
     directory:
       enabled: true
-      writeEnabled: false
+      writeEnabled: true
     groupSync:
       enabled: true
       dryRun: true
@@ -32,6 +32,10 @@ panel:
     audience: '59865501255'
     mode: ADDON
     endpointUrl: 'https://dev.panel.mlodzirazem.org/chat/events'
+  googleProvisioning:
+    enabled: true
+    dryRun: false
+    orgUnitPath: /
   mail:
     enabled: true
     provider: gmail

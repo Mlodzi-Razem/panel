@@ -25,6 +25,7 @@ import org.mlodzirazem.panel.services.panelapi.audit.AuditPayload;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException;
+import org.mlodzirazem.panel.services.panelapi.members.MemberAdmitted;
 import org.mlodzirazem.panel.services.panelapi.members.MemberField;
 import org.mlodzirazem.panel.services.panelapi.members.MemberRules;
 import org.mlodzirazem.panel.services.panelapi.members.MemberService;
@@ -43,6 +44,7 @@ import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentAdmissionS
 import org.mlodzirazem.panel.services.panelapi.recruitment.RecruitmentCandidateNames;
 import org.mlodzirazem.panel.services.panelapi.recruitment.eform.RecruitmentEformRules;
 import org.mlodzirazem.panel.services.panelapi.recruitment.workflow.RecruitmentWorkflowService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +66,7 @@ class DefaultRecruitmentAdmissionService implements RecruitmentAdmissionService 
     private final PermissionService permissions;
     private final AuditLog auditLog;
     private final EntityManager entityManager;
+    private final ApplicationEventPublisher events;
 
     @Override
     @Transactional
@@ -119,6 +122,8 @@ class DefaultRecruitmentAdmissionService implements RecruitmentAdmissionService 
             AuditPayload.of("caseId", caseId)
                         .withId("memberId", member.getId())
                         .withFields(values.keySet().stream().map(MemberField::propertyName).toList()));
+
+        events.publishEvent(new MemberAdmitted(member.getId()));
 
         return new Admission(accepted, member);
     }

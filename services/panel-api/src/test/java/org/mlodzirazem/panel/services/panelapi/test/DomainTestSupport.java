@@ -74,6 +74,7 @@ public abstract class DomainTestSupport {
         jdbc.execute("DELETE FROM recruitment_intakes");
         jdbc.execute("DELETE FROM recruitment_notifications");
         jdbc.execute("DELETE FROM recruitment_consents");
+        jdbc.execute("DELETE FROM declaration_scan_submissions");
         jdbc.execute("DELETE FROM declaration_artifacts");
         jdbc.execute("DELETE FROM declaration_form_sessions");
         jdbc.execute("DELETE FROM recruitment_case_events");

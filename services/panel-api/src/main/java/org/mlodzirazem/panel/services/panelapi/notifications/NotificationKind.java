@@ -35,6 +35,8 @@ public enum NotificationKind {
         "Nowe zgłoszenie rekrutacyjne nr {number} w Twoim okręgu", "/rekrutacja/{objectId}"),
     RECRUITMENT_DECLARATION_RECEIVED(NotificationCategory.RECRUITMENT, "recruitment-case",
         "Sprawa rekrutacyjna nr {number}: odebrano deklarację", "/rekrutacja/{objectId}"),
+    RECRUITMENT_DECLARATION_SCAN_UPLOADED(NotificationCategory.RECRUITMENT, "recruitment-case",
+        "Sprawa rekrutacyjna nr {number}: kandydat wgrał deklarację do oceny", "/rekrutacja/{objectId}"),
     RECRUITMENT_ZO_RECOMMENDATION(NotificationCategory.RECRUITMENT, "recruitment-case",
         "Sprawa rekrutacyjna nr {number}: rekomendacja ZO czeka na głosowanie ZK", "/rekrutacja/{objectId}"),
     RECRUITMENT_ZK_VOTING(NotificationCategory.RECRUITMENT, "recruitment-case",
