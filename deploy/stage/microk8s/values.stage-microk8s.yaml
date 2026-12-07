@@ -32,6 +32,10 @@ panel:
     audience: '59865501255'
     mode: ADDON
     endpointUrl: 'https://dev.panel.mlodzirazem.org/chat/events'
+  mail:
+    enabled: true
+    provider: gmail
+    sender: panel@mlodzirazem.org
   mailbox:
     enabled: true
     push:
