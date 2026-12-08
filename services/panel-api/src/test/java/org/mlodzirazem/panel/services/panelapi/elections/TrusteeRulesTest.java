@@ -109,10 +109,21 @@ class TrusteeRulesTest {
             seat(2, false, true, false), seat(3, false, false, false), seat(4, false, false, true),
             seat(5, false, false, false)));
 
-        assertThat(appointment.trustees()).containsExactly(1L, 2L, 3L, 5L);
+        assertThat(appointment.trustees()).containsExactly(1L, 2L, 3L);
         assertThat(appointment.excluded()).containsExactly(4L);
         assertThat(appointment.credentialAuthority()).isEqualTo(1);
-        assertThat(appointment.threshold()).isEqualTo(3);
+        assertThat(appointment.threshold()).isEqualTo(2);
+    }
+
+    @Test
+    void aFiveMemberCommissionGivesThreeTrusteesWithTheIssuerAmongThem() {
+        TrusteeRules.Appointment appointment = TrusteeRules.appoint(List.of(seat(1, false, false, false),
+            seat(2, false, false, false), seat(3, false, false, false), seat(4, false, true, false),
+            seat(5, true, false, false)));
+
+        assertThat(appointment.trustees()).containsExactly(1L, 4L, 5L);
+        assertThat(appointment.credentialAuthority()).isEqualTo(5);
+        assertThat(appointment.threshold()).isEqualTo(TrusteeRules.THRESHOLD);
     }
 
     @Test
@@ -120,6 +131,7 @@ class TrusteeRulesTest {
         TrusteeRules.Appointment appointment = TrusteeRules.appoint(List.of(seat(1, true, false, true),
             seat(2, false, true, false), seat(3, false, false, false), seat(4, false, false, false)));
 
+        assertThat(appointment.trustees()).containsExactly(2L, 3L, 4L);
         assertThat(appointment.credentialAuthority()).isEqualTo(2);
         assertThat(appointment.excluded()).containsExactly(1L);
         assertThat(appointment.threshold()).isEqualTo(2);
