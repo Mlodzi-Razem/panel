@@ -27,6 +27,7 @@ import {
     ArrowUUpLeftIcon,
     CaretLeftIcon,
     EnvelopeSimpleIcon,
+    PencilSimpleIcon,
     StarIcon,
     TrashIcon,
 } from "@phosphor-icons/react/ssr";
@@ -37,13 +38,14 @@ import styles from "./Mailbox.module.scss";
 
 export type ThreadAction = 'archive' | 'trash' | 'restore' | 'markUnread' | 'star';
 
-export default function ReadingPane({thread, inTrash, imagesShown, onBack, onAction, onCompose, onShowImages}: {
+export default function ReadingPane({thread, inTrash, imagesShown, onBack, onAction, onCompose, onEditDraft, onShowImages}: {
     thread: MailThread;
     inTrash: boolean;
     imagesShown: boolean;
     onBack: () => void;
     onAction: (action: ThreadAction) => void;
     onCompose: (mode: ComposeMode) => void;
+    onEditDraft: () => void;
     onShowImages: () => void;
 }) {
     const t = useTranslations('mailbox');
@@ -65,6 +67,8 @@ export default function ReadingPane({thread, inTrash, imagesShown, onBack, onAct
             <h2 className={styles.subject}>{thread.subject || t('noSubject')}</h2>
         </div>
         <div className={styles.actionBar} role="toolbar" aria-label={t('actions.label')}>
+            {thread.labelIds.includes('DRAFT')
+                && button(t('actions.editDraft'), <PencilSimpleIcon aria-hidden/>, onEditDraft)}
             {button(t('actions.reply'), <ArrowBendUpLeftIcon aria-hidden/>, () => onCompose('reply'))}
             {button(t('actions.replyAll'), <ArrowBendDoubleUpLeftIcon aria-hidden/>, () => onCompose('replyAll'))}
             {button(t('actions.forward'), <ArrowBendUpRightIcon aria-hidden/>, () => onCompose('forward'))}

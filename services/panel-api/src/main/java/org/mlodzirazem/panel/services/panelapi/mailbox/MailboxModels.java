@@ -104,8 +104,18 @@ public final class MailboxModels {
         @Nullable String threadId,
         @Nullable String inReplyTo,
         @Nullable String references,
-        @Nullable String draftId
+        @Nullable String draftId,
+        @Nullable List<AttachmentRef> keep
     ) {
+        public SendRequest(@Nullable List<String> to, @Nullable List<String> cc, @Nullable List<String> bcc,
+                           @Nullable String subject, @Nullable String html, @Nullable String text,
+                           @Nullable String threadId, @Nullable String inReplyTo, @Nullable String references,
+                           @Nullable String draftId) {
+            this(to, cc, bcc, subject, html, text, threadId, inReplyTo, references, draftId, null);
+        }
+    }
+
+    public record AttachmentRef(String messageId, String attachmentId) {
     }
 
     public record OutgoingAttachment(String filename, String contentType, byte[] data) {
@@ -114,7 +124,8 @@ public final class MailboxModels {
     public record SendResult(String id, String threadId) {
     }
 
-    public record DraftResult(String id, String messageId, String threadId) {
+    public record DraftResult(String id, String messageId, String threadId, List<AttachmentView> attachments,
+                              List<String> bcc) {
     }
 
     public record Unread(int inbox) {

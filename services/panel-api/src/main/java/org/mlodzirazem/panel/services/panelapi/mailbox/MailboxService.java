@@ -59,6 +59,8 @@ public interface MailboxService {
 
     void deleteDraft(long memberId, String draftId);
 
+    DraftResult draftOfMessage(long memberId, String messageId);
+
     Unread unread(long memberId);
 
     List<Contact> contacts(long memberId, @Nullable String query);

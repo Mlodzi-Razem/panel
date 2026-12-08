@@ -77,6 +77,12 @@ export function buildCompose(
             subject: prefixed(thread.subject, 'Fwd'),
             bodyHtml: quote(plainBody(last), header),
             threadId: thread.id,
+            kept: last.attachments.filter(attachment => !attachment.inline).map(attachment => ({
+                messageId: last.id,
+                attachmentId: attachment.id,
+                filename: attachment.filename,
+                size: attachment.size,
+            })),
         };
     }
 

@@ -180,6 +180,11 @@ public class MailboxController {
         return mailbox.updateDraft(callers.require().id(), id, message, List.of());
     }
 
+    @GetMapping("/drafts/by-message/{messageId}")
+    public DraftResult draftOfMessage(@PathVariable("messageId") String messageId) {
+        return mailbox.draftOfMessage(callers.require().id(), messageId);
+    }
+
     @DeleteMapping("/drafts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDraft(@PathVariable("id") String id) {

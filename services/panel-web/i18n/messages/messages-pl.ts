@@ -136,6 +136,7 @@ const plMessages: typeof enMessages = {
             reply: "Odpowiedz",
             replyAll: "Odpowiedz wszystkim",
             forward: "Przekaż dalej",
+            editDraft: "Edytuj wersję roboczą",
             archive: "Archiwizuj",
             delete: "Usuń",
             restore: "Przywróć",

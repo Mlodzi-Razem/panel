@@ -47,6 +47,7 @@ export type ComposePayload = {
     inReplyTo?: string;
     references?: string;
     draftId?: string;
+    keep?: { messageId: string; attachmentId: string }[];
 };
 
 const BASE = '/api/poczta';
@@ -123,6 +124,9 @@ export const saveDraft = (payload: ComposePayload, draftId: string | null) =>
     draftId
         ? request<DraftResult>(`/drafts/${encodeURIComponent(draftId)}`, json('PUT', payload))
         : request<DraftResult>('/drafts', json('POST', payload));
+
+export const fetchDraftOfMessage = (messageId: string) =>
+    request<DraftResult>(`/drafts/by-message/${encodeURIComponent(messageId)}`);
 
 export const discardDraft = (draftId: string) =>
     request<void>(`/drafts/${encodeURIComponent(draftId)}`, {method: 'DELETE'});
