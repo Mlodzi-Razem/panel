@@ -220,7 +220,7 @@ export function ParametersForm({election, bodies}: { election: Election; bodies:
                        disabled={locked}
                        defaultValue={p ? String(p.seatsToFill) : ''} required/>
             <TextField name="seatsFull" label={t("kkw.parameters.seatsFull")} type="text"
-                       defaultValue={p ? String(p.seatsFull) : ''} required/>
+                       defaultValue={p ? String(p.seatsFull) : ''}/>
             <TextField name="rollDate" label={t("kkw.parameters.rollDate")} type="date"
                        defaultValue={p?.rollDate ?? ''} required/>
             <SelectField name="tieRule"
