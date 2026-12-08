@@ -53,6 +53,8 @@ public interface ElectionService {
 
     boolean isVoter(long electionId, long memberId);
 
+    List<Long> electorate(long electionId);
+
     Election setParameters(long electionId, SetParameters command, long actorMemberId);
 
     RollSummary freezeRoll(long electionId, String decisionReference, long actorMemberId);

@@ -18,8 +18,8 @@
 @NullMarked
 @ApplicationModule(
     displayName = "Notifications",
-    allowedDependencies = {"persistence::*", "members", "bodies", "announcements", "fees", "community", "mail::api",
-        "core::error"}
+    allowedDependencies = {"persistence::*", "members", "bodies", "announcements", "fees", "community", "elections",
+        "mail::api", "core::error"}
 )
 package org.mlodzirazem.panel.services.panelapi.notifications;
 

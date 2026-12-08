@@ -26,7 +26,8 @@ public enum NotificationCategory {
     FEES_SUMMARY("Podsumowanie składek okręgu", false, DeliveryMode.OFF, DeliveryMode.DIGEST),
     ANNOUNCEMENTS("Ogłoszenia", false, DeliveryMode.OFF, DeliveryMode.DIGEST),
     GOOGLE_SYNC("Błędy synchronizacji z Google", false, DeliveryMode.INSTANT, DeliveryMode.DIGEST),
-    MENTIONS("Wzmianki", false, DeliveryMode.INSTANT, DeliveryMode.DIGEST);
+    MENTIONS("Wzmianki", false, DeliveryMode.INSTANT, DeliveryMode.DIGEST),
+    ELECTIONS("Wybory", false, DeliveryMode.INSTANT, DeliveryMode.INSTANT);
 
     private final String label;
     private final boolean mandatory;

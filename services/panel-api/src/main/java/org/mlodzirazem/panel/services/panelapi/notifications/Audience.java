@@ -42,6 +42,12 @@ public sealed interface Audience {
         }
     }
 
+    record Members(Set<Long> memberIds) implements Audience {
+        public Members {
+            memberIds = Set.copyOf(memberIds);
+        }
+    }
+
     record AllMembers() implements Audience {
     }
 }
