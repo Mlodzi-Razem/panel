@@ -66,8 +66,8 @@ export function formatTime(value: string | null | undefined, locale: string): st
     const now = new Date();
     const sameDay = date.toDateString() === now.toDateString();
     return sameDay
-        ? date.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit'})
-        : date.toLocaleString(locale, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+        ? date.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw'})
+        : date.toLocaleString(locale, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw'});
 }
 
 export function formatListTime(value: string | null | undefined, locale: string): string {
@@ -77,8 +77,8 @@ export function formatListTime(value: string | null | undefined, locale: string)
     }
     const date = new Date(time);
     return date.toDateString() === new Date().toDateString()
-        ? date.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit'})
-        : date.toLocaleDateString(locale, {day: 'numeric', month: 'short'});
+        ? date.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw'})
+        : date.toLocaleDateString(locale, {day: 'numeric', month: 'short', timeZone: 'Europe/Warsaw'});
 }
 
 export function groupMessages(messages: ChatMessage[]): MessageGroup[] {
