@@ -44,7 +44,7 @@ import java.util.Set;
 class HttpBeleniosAdminClient implements BeleniosAdminClient {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Duration TOKEN_MARGIN = Duration.ofSeconds(60);
-    private static final Set<String> NESTED_ERRORS = Set.of("ValidationError", "VoterListError", "CastError");
+    private static final Set<String> NESTED_ERRORS = Set.of("ValidationError", "VoterListError", "CastError", "Invalid");
 
     private final RestClient restClient;
     private final String apiRoot;
@@ -54,6 +54,7 @@ class HttpBeleniosAdminClient implements BeleniosAdminClient {
     private final Clock clock;
 
     private @Nullable AuthToken cached;
+    private @Nullable Long accountId;
 
     HttpBeleniosAdminClient(BeleniosProperties properties) {
         this(RestClient.builder().requestFactory(timeouts()).build(), properties, Clock.systemUTC());
@@ -81,13 +82,42 @@ class HttpBeleniosAdminClient implements BeleniosAdminClient {
 
     @Override
     public String createDraft(JsonNode draft) {
-        JsonNode node = parse("createDraft", authorized("createDraft", HttpMethod.POST, "/elections", write(draft), null));
+        JsonNode owned = withOwner(draft);
+        JsonNode node = parse("createDraft", authorized("createDraft", HttpMethod.POST, "/elections", write(owned), null));
 
         if (!node.isString()) {
             throw malformed("createDraft");
         }
 
         return node.asString();
+    }
+
+    private JsonNode withOwner(JsonNode draft) {
+        if (!(draft instanceof ObjectNode object) || (object.path("owners").isArray() && !object.path("owners").isEmpty())) {
+            return draft;
+        }
+
+        ObjectNode copy = object.deepCopy();
+        copy.putArray("owners").add(accountId());
+
+        return copy;
+    }
+
+    private synchronized long accountId() {
+        Long id = accountId;
+
+        if (id == null) {
+            JsonNode account = parse("account", authorized("account", HttpMethod.GET, "/account", null, null));
+
+            if (!account.path("id").isIntegralNumber()) {
+                throw malformed("account");
+            }
+
+            id = account.path("id").asLong();
+            accountId = id;
+        }
+
+        return id;
     }
 
     @Override
