@@ -82,6 +82,7 @@ class DefaultChatClientService implements ChatClientService {
     private final ChatApiClient client;
     private final AuditLog auditLog;
     private final Cache<Key, String> names;
+    private final Cache<Key, Boolean> denied;
     private final Cache<Long, String> selves;
     private final Cache<Key, UnreadMark> unreadMarks;
 
@@ -93,6 +94,7 @@ class DefaultChatClientService implements ChatClientService {
         this.client = client;
         this.auditLog = auditLog;
         this.names = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofSeconds(Math.max(cacheSeconds, 600))).build();
+        this.denied = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofMinutes(10)).build();
         this.unreadMarks = Caffeine.newBuilder().maximumSize(20000).expireAfterWrite(Duration.ofSeconds(60)).build();
         this.selves = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofMinutes(30)).build();
     }
@@ -307,20 +309,27 @@ class DefaultChatClientService implements ChatClientService {
             return mark.unread();
         }
 
-        boolean fresh = fetchUnread(access, space, lastActive);
+        boolean fresh = fetchUnread(key, access, space, lastActive);
         unreadMarks.put(key, new UnreadMark(lastActive, fresh));
 
         return fresh;
     }
 
-    private boolean fetchUnread(GoogleAccess access, String space, String lastActive) {
+    private boolean fetchUnread(Key key, GoogleAccess access, String space, String lastActive) {
         JsonNode state;
+        if (denied.getIfPresent(key) != null) {
+            return false;
+        }
 
         try {
             state = client.readState(access, space);
         } catch (ChatClientException e) {
             if (e.getKind() == ChatClientException.Kind.GRANT_REQUIRED) {
                 throw e;
+            }
+
+            if (e.getKind() == ChatClientException.Kind.FORBIDDEN) {
+                denied.put(key, Boolean.TRUE);
             }
 
             return false;
@@ -355,6 +364,10 @@ class DefaultChatClientService implements ChatClientService {
         } catch (ChatClientException e) {
             if (e.getKind() == ChatClientException.Kind.GRANT_REQUIRED) {
                 throw e;
+            }
+
+            if (e.getKind() == ChatClientException.Kind.FORBIDDEN) {
+                names.put(key, "");
             }
 
             return "";
