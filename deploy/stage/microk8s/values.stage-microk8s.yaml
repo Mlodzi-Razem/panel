@@ -66,6 +66,8 @@ panel:
       returnPath: wybory@mlodzirazem.org
       name: Młodzi Razem - wybory
       encodeRecipient: false
+    testGuards:
+      configMap: stage-election-test-guards
   jaeger:
     enabled: false
     gateway:

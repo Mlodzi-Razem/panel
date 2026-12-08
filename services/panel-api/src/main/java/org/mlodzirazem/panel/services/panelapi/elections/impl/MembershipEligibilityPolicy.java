@@ -27,6 +27,7 @@ import org.mlodzirazem.panel.services.panelapi.members.ElectoralRightsService;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.TMember;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -36,16 +37,18 @@ import java.util.Locale;
 
 @Component
 @RequiredArgsConstructor
+@EnableConfigurationProperties(ElectionRollProperties.class)
 class MembershipEligibilityPolicy implements EligibilityPolicy {
     static final String CODE = "ORDINARY_ACTIVE_V1";
 
     private final ElectoralRightsService rights;
     private final TBodyRepository bodies;
     private final Clock clock;
+    private final ElectionRollProperties roll;
 
     @Override
     public String code() {
-        return CODE;
+        return roll.rollAllowlist().isEmpty() ? CODE : CODE + "_ALLOWLIST";
     }
 
     @Override
@@ -57,11 +60,17 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
         Long district = districtOf(election);
         List<TMember> electorate = district == null ? rights.nationalElectorate() : rights.districtElectorate(district);
 
-        return electorate.stream().map(member -> new EligibleVoter(member.getId(), login(member), district)).toList();
+        return allowed(electorate).stream()
+                                  .map(member -> new EligibleVoter(member.getId(), login(member), district))
+                                  .toList();
     }
 
     @Override
     public boolean isEligible(Election election, long memberId, LocalDate asOf) {
+        if (!roll.rollAllowlist().isEmpty() || roll.rollAllowlistRequired()) {
+            return eligibleVoters(election, LocalDate.now(clock)).stream().anyMatch(v -> v.memberId() == memberId);
+        }
+
         Long district = districtOf(election);
         var memberRights = rights.rightsOf(memberId);
 
@@ -88,6 +97,20 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
         TBody parent = target.getParentBody();
 
         return target.isDistrict() ? target.getId() : parent == null ? null : parent.getId();
+    }
+
+    private List<TMember> allowed(List<TMember> electorate) {
+        if (roll.rollAllowlist().isEmpty()) {
+            if (roll.rollAllowlistRequired()) {
+                throw new RuleViolationException("ROLL_ALLOWLIST_MISSING",
+                    "This environment only freezes rolls limited to an allowlist, and the allowlist is empty");
+            }
+
+            return electorate;
+        }
+
+        var allowlist = roll.allowlist();
+        return electorate.stream().filter(m -> m.getMemberId() != null && allowlist.contains(m.getMemberId())).toList();
     }
 
     private static @Nullable String login(TMember member) {

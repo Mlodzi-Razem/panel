@@ -48,7 +48,7 @@ spec:
       initContainers:
         - name: data-permissions
           image: {{ tpl $b.image . }}
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: {{ if regexMatch ":sha-[0-9a-f]+$" (tpl $b.image .) }}IfNotPresent{{ else }}Always{{ end }}
           command: ["/bin/sh", "-c", "chown 10002:10002 {{ $dataPath }} && chmod 700 {{ $dataPath }}"]
           volumeMounts:
             - mountPath: {{ $dataPath }}
@@ -69,7 +69,7 @@ spec:
       containers:
         - name: belenios
           image: {{ tpl $b.image . }}
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: {{ if regexMatch ":sha-[0-9a-f]+$" (tpl $b.image .) }}IfNotPresent{{ else }}Always{{ end }}
           ports:
             - containerPort: 8001
               name: http
@@ -110,6 +110,17 @@ spec:
             {{- if $b.tosUri }}
             - name: BELENIOS_TOS_URI
               value: {{ $b.tosUri | quote }}
+            {{- end }}
+            {{- with $b.testGuards }}
+            {{- if .configMap }}
+            - name: BELENIOS_MAIL_REDIRECT_REQUIRED
+              value: "true"
+            - name: BELENIOS_MAIL_REDIRECT_TO
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ .configMap | quote }}
+                  key: belenios-mail-redirect-to
+            {{- end }}
             {{- end }}
             - name: BELENIOS_SMTP_HOST
               valueFrom:
