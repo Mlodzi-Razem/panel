@@ -59,12 +59,12 @@ export function formatListDate(value: string | null | undefined, locale: string)
     }
     const now = new Date();
     if (date.toDateString() === now.toDateString()) {
-        return date.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit'});
+        return date.toLocaleTimeString(locale, {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw'});
     }
     if (date.getFullYear() === now.getFullYear()) {
-        return date.toLocaleDateString(locale, {day: 'numeric', month: 'short'});
+        return date.toLocaleDateString(locale, {day: 'numeric', month: 'short', timeZone: 'Europe/Warsaw'});
     }
-    return date.toLocaleDateString(locale, {day: '2-digit', month: '2-digit', year: 'numeric'});
+    return date.toLocaleDateString(locale, {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Warsaw'});
 }
 
 export function formatFullDate(value: string | null | undefined, locale: string): string {
@@ -75,7 +75,7 @@ export function formatFullDate(value: string | null | undefined, locale: string)
     if (Number.isNaN(date.getTime())) {
         return '';
     }
-    return date.toLocaleString(locale, {dateStyle: 'medium', timeStyle: 'short'});
+    return date.toLocaleString(locale, {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw'});
 }
 
 export function formatSize(bytes: number): string {
