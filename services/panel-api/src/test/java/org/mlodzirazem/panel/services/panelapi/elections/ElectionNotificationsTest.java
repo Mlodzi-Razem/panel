@@ -90,6 +90,7 @@ class ElectionNotificationsTest extends ElectionTestBase {
         assertThat(of(chair, NotificationKind.ELECTION_CANDIDACY_SUBMITTED)).hasSize(1);
         assertThat(of(kandydat, NotificationKind.ELECTION_CANDIDACY_SUBMITTED)).isEmpty();
 
+        elections.recordConsent(election.id(), candidacy.id(), kandydat.getId());
         move(election.id(), ElectionState.VERIFICATION);
         elections.verifyCandidacy(election.id(), candidacy.id(),
             new VerifyCandidacy(VerificationDecision.ACCEPTED, "KKW/7/2026", null), chair.getId());
