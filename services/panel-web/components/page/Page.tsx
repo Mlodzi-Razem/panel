@@ -83,6 +83,10 @@ export function DescriptionList({children}: React.PropsWithChildren<object>) {
     return <dl className={styles.dl}>{children}</dl>;
 }
 
+export function DownloadButton({href, children}: React.PropsWithChildren<{ href: string }>) {
+    return <a href={href} className={styles.linkButton} download>{children}</a>;
+}
+
 export function LinkButton({href, primary = false, children}: React.PropsWithChildren<{
     href: string;
     primary?: boolean;

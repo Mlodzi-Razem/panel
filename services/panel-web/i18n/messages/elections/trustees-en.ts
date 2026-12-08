@@ -67,6 +67,7 @@ const trusteesEn = {
         ballotModes: {PLURALITY: "Standard", ACCEPTANCE: "Acceptance"},
         seats: "Seats to fill",
         unfilled: "Unfilled seats",
+        protocol: "Protocol PDF",
         blankVotes: "Blank votes",
         voted: "Votes cast",
         rollSize: "Eligible",

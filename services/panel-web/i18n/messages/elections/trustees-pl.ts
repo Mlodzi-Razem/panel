@@ -69,6 +69,7 @@ const trusteesPl: typeof trusteesEn = {
         ballotModes: {PLURALITY: "Zwykła", ACCEPTANCE: "Akceptacyjna"},
         seats: "Miejsca do obsadzenia",
         unfilled: "Nieobsadzone miejsca",
+        protocol: "Protokół PDF",
         blankVotes: "Głosy puste",
         voted: "Oddane głosy",
         rollSize: "Uprawnionych",

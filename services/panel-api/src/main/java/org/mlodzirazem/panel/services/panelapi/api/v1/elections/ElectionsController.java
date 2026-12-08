@@ -21,9 +21,9 @@ import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.ApiException;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.Caller;
 import org.mlodzirazem.panel.services.panelapi.api.v1.common.CallerResolver;
+import org.mlodzirazem.panel.services.panelapi.bodies.FunctionWarning;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
-import org.mlodzirazem.panel.services.panelapi.bodies.FunctionWarning;
 import org.mlodzirazem.panel.services.panelapi.elections.ApproveResult;
 import org.mlodzirazem.panel.services.panelapi.elections.Candidacy;
 import org.mlodzirazem.panel.services.panelapi.elections.Election;
@@ -31,6 +31,7 @@ import org.mlodzirazem.panel.services.panelapi.elections.ElectionBeleniosService
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionEvent;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionKind;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionPlanning;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionProtocolService;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionQuestion;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionResult;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionResultService;
@@ -41,10 +42,11 @@ import org.mlodzirazem.panel.services.panelapi.elections.ElectionTransition;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionTrustee;
 import org.mlodzirazem.panel.services.panelapi.elections.MandateParity;
 import org.mlodzirazem.panel.services.panelapi.elections.NewCandidacy;
+import org.mlodzirazem.panel.services.panelapi.elections.NewElection;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityGroup;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityOverview;
-import org.mlodzirazem.panel.services.panelapi.elections.NewElection;
 import org.mlodzirazem.panel.services.panelapi.elections.ResolveTie;
+import org.mlodzirazem.panel.services.panelapi.elections.ResultStatus;
 import org.mlodzirazem.panel.services.panelapi.elections.RollSummary;
 import org.mlodzirazem.panel.services.panelapi.elections.ScheduleChange;
 import org.mlodzirazem.panel.services.panelapi.elections.SetParameters;
@@ -53,7 +55,11 @@ import org.mlodzirazem.panel.services.panelapi.elections.UpdateElection;
 import org.mlodzirazem.panel.services.panelapi.elections.VerificationDecision;
 import org.mlodzirazem.panel.services.panelapi.elections.VerifyCandidacy;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -80,6 +86,7 @@ public class ElectionsController {
     private final ElectionService elections;
     private final ElectionResultService results;
     private final ElectionBeleniosService belenios;
+    private final ElectionProtocolService protocols;
 
     public record CreateElectionRequest(
         @Nullable String title,
@@ -411,6 +418,27 @@ public class ElectionsController {
         voterReadable(caller, electionId);
 
         return results.result(electionId);
+    }
+
+    @GetMapping(value = "/elections/{id}/protocol", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> protocol(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        Election election = voterReadable(caller, electionId);
+
+        if (!canRead(caller, election)) {
+            ElectionResult result = results.result(electionId);
+
+            if (result == null || result.status() != ResultStatus.APPROVED) {
+                throw new ConflictException("TALLY_NOT_READY", "The result of the election is not published yet");
+            }
+        }
+
+        return ResponseEntity.ok()
+                             .header(HttpHeaders.CONTENT_DISPOSITION,
+                                 ContentDisposition.attachment().filename("protokol-wyborow-" + electionId + ".pdf")
+                                                   .build().toString())
+                             .contentType(MediaType.APPLICATION_PDF)
+                             .body(protocols.protocol(electionId));
     }
 
     @PostMapping("/elections/{id}/result/tie-resolution")

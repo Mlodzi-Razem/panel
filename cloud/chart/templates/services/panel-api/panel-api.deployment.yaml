@@ -272,6 +272,8 @@ spec:
             {{- if .enabled }}
             - name: PANEL_ELECTIONS_BELENIOS_BASEURL
               value: "http://panel-belenios:8001"
+            - name: PANEL_ELECTIONS_PROTOCOL_VOTINGSITEURL
+              value: {{ print "https://" .host | quote }}
             - name: PANEL_ELECTIONS_BELENIOS_ADMINUSERNAME
               value: {{ dig "admin" "username" "panel" . | quote }}
             - name: PANEL_ELECTIONS_BELENIOS_ADMINPASSWORD

@@ -24,7 +24,7 @@ import type { CommissionMember } from "@/components/elections/trustees/TrusteesF
 import type { ElectionTabProps } from "@/components/elections/tabProps";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { FormattedDate } from "@/components/members/format";
-import { Badge, Card, DescriptionList, Muted, TableWrap } from "@/components/page/Page";
+import { Badge, Card, DescriptionList, DownloadButton, Muted, TableWrap } from "@/components/page/Page";
 import type { Tone } from "@/components/page/Page";
 import { getElectionResult, getBeleniosTurnout } from "@/panel-api/elections/elections";
 import type { ElectionResult, ResultStatus } from "@/panel-api/elections/types";
@@ -178,6 +178,9 @@ async function ResultCard({election, access, result}: {
         </>}
         {access.canManage && closed && result.status === 'COMPUTED'
             && <ApprovalDialog electionId={election.id} disabled={!result.quorumMet}/>}
+        {(access.commission || result.status === 'APPROVED') && <p>
+            <DownloadButton href={`/api/wybory/${election.id}/protokol`}>{t("result.protocol")}</DownloadButton>
+        </p>}
     </Card>;
 }
 
