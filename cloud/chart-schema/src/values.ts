@@ -258,6 +258,9 @@ const PanelBelenios = z.object({
     networkPolicy: z.object({
         enabled: z.boolean(),
     }),
+    testGuards: z.object({
+        configMap: z.string().regex(/^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$/),
+    }).optional(),
 }).refine(v => !v.enabled || (v.host.trim() !== "" && v.admin.email.trim() !== "" && v.server.mail.trim() !== ""), {
     message: "panel.belenios.host, panel.belenios.admin.email and panel.belenios.server.mail are required when enabled",
 });

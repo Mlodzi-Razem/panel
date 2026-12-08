@@ -258,6 +258,17 @@ spec:
             {{- with .Values.panel.belenios }}
             - name: PANEL_ELECTIONS_BELENIOS_ENABLED
               value: {{ .enabled | default false | quote }}
+            {{- with .testGuards }}
+            {{- if .configMap }}
+            - name: PANEL_ELECTIONS_ROLLALLOWLISTREQUIRED
+              value: "true"
+            - name: PANEL_ELECTIONS_ROLLALLOWLIST
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ .configMap | quote }}
+                  key: elections-roll-member-ids
+            {{- end }}
+            {{- end }}
             {{- if .enabled }}
             - name: PANEL_ELECTIONS_BELENIOS_BASEURL
               value: "http://panel-belenios:8001"
