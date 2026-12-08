@@ -16,6 +16,8 @@
  */
 
 import * as z from "zod";
+import { getPanelServerSession } from "@/auth/authOptions";
+import FetchPanelApiClient from "@/panel-api/FetchPanelApiClient";
 import { apiCall } from "@/panel-api/members/client";
 import type { ApiResult } from "@/panel-api/members/types";
 import {
@@ -131,3 +133,19 @@ export const beleniosResult = (id: number): Promise<ApiResult<ElectionResult>> =
 
 export const getBeleniosTurnout = (id: number): Promise<ApiResult<Turnout>> =>
     apiCall({method: 'GET', path: `${base(id)}/belenios/turnout`}, turnoutSchema);
+
+export async function fetchElectionProtocol(electionId: number): Promise<Response> {
+    const session = await getPanelServerSession();
+    if (!session?.user?.id) {
+        return new Response(null, {status: 401});
+    }
+    try {
+        return await new FetchPanelApiClient().callApi({
+            url: `/elections/${electionId}/protocol`,
+            method: 'GET',
+            headers: {'Accept': 'application/pdf'},
+        }, {user: session.user, cache: 'no-store'});
+    } catch {
+        return new Response(null, {status: 503});
+    }
+}
