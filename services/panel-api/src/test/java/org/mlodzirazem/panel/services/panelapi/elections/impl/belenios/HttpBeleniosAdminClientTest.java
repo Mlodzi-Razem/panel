@@ -27,6 +27,7 @@ import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -208,6 +209,32 @@ class HttpBeleniosAdminClientTest {
 
         assertThatThrownBy(() -> client().putDraft(UUID, BeleniosFixtures.json("draft.json"), "stale"))
             .isInstanceOfSatisfying(BeleniosApiException.class, e -> assertThat(e.status()).isEqualTo(412));
+    }
+
+    @Test
+    void aDraftWithoutOwnersIsOwnedByTheAdministratorAccount() {
+        server.stubFor(get(urlEqualTo("/api/account")).willReturn(okJson("{\"id\":706,\"name\":\"panel\"}")));
+        server.stubFor(post(urlEqualTo("/api/elections")).willReturn(okJson("\"uuid-abc\"")));
+        HttpBeleniosAdminClient client = client();
+        JsonNode draft = JsonMapper.builder().build().readTree("{\"version\":1,\"owners\":[],\"booth\":2}");
+
+        assertThat(client.createDraft(draft)).isEqualTo("uuid-abc");
+        assertThat(client.createDraft(draft)).isEqualTo("uuid-abc");
+
+        server.verify(2, postRequestedFor(urlEqualTo("/api/elections"))
+            .withRequestBody(equalToJson("{\"version\":1,\"owners\":[706],\"booth\":2}")));
+        server.verify(1, getRequestedFor(urlEqualTo("/api/account")));
+        assertThat(draft.path("owners").isEmpty()).isTrue();
+    }
+
+    @Test
+    void anInvalidFieldIsNamedInTheErrorCode() {
+        server.stubFor(post(urlEqualTo("/api/elections")).willReturn(aResponse().withStatus(400)
+            .withHeader("Content-Type", "application/json")
+            .withBody("{\"code\":400,\"status\":\"Bad Request\",\"error\":[\"Invalid\",\"owners\"]}")));
+
+        assertThatThrownBy(() -> client().createDraft(BeleniosFixtures.json("draft.json")))
+            .isInstanceOfSatisfying(BeleniosApiException.class, e -> assertThat(e.errorCode()).isEqualTo("Invalid:owners"));
     }
 
     @Test
