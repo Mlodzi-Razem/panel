@@ -123,6 +123,12 @@ spec:
               value: {{ tpl .Values.panel.web.url . | quote }}
             - name: PANEL_CONFIG_FILE_PATH
               value: {{ $configMountPath }}/panel-pod-config.yaml
+            {{- if not .Values.panel.jaeger.enabled }}
+            - name: MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED
+              value: "false"
+            - name: MANAGEMENT_TRACING_EXPORT_OTLP_ENABLED
+              value: "false"
+            {{- end }}
             - name: PANEL_API_AUTH_SECRET
               valueFrom:
                 secretKeyRef:
