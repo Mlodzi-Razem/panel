@@ -261,15 +261,15 @@ class ElectionServiceTest extends ElectionTestBase {
     }
 
     @Test
-    void trusteesAreAppointedFromTheCommissionWithAMajorityThreshold() {
+    void threeTrusteesAreAppointedFromAFiveMemberCommissionWithTwoOfThree() {
         TMember fifth = newMember("Ewa", "Piata", "mazowieckie");
         grant(fifth, kkw, "MEMBER");
         Election election = preparedDraft();
 
         List<ElectionTrustee> trustees = elections.appointTrustees(election.id(), chair.getId());
 
-        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.TRUSTEE)).hasSize(5);
-        assertThat(elections.get(election.id()).trusteeThreshold()).isEqualTo(3);
+        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.TRUSTEE)).hasSize(3);
+        assertThat(elections.get(election.id()).trusteeThreshold()).isEqualTo(2);
         assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY)
                            .map(ElectionTrustee::memberId)).containsExactly(chair.getId());
         assertThat(move(election.id(), ElectionState.NOMINATIONS_OPEN).state())

@@ -100,14 +100,19 @@ public final class TrusteeRules {
             }
         }
 
-        int threshold = threshold(serving.size());
+        threshold(serving.size());
 
         Member authority = serving.stream().filter(Member::chair).findFirst()
                                   .or(() -> serving.stream().filter(Member::viceChair).findFirst())
                                   .orElseThrow(() -> new RuleViolationException("CREDENTIAL_AUTHORITY_UNAVAILABLE",
                                       "Neither the chair nor the vice-chair of the commission can issue the credentials"));
 
-        return new Appointment(serving.stream().map(Member::memberId).toList(), authority.memberId(), threshold,
-            List.copyOf(excluded));
+        List<Member> chosen = new ArrayList<>(List.of(authority));
+        serving.stream().filter(m -> m != authority && (m.chair() || m.viceChair())).forEach(chosen::add);
+        serving.stream().filter(m -> !m.chair() && !m.viceChair()).forEach(chosen::add);
+
+        List<Long> trustees = chosen.stream().limit(TRUSTEE_COUNT).map(Member::memberId).sorted().toList();
+
+        return new Appointment(trustees, authority.memberId(), threshold(trustees.size()), List.copyOf(excluded));
     }
 }
