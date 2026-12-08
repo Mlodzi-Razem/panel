@@ -18,7 +18,9 @@ package org.mlodzirazem.panel.services.panelapi.elections.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionEventRecorded;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionEventType;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -32,6 +34,7 @@ import java.util.TreeSet;
 @RequiredArgsConstructor
 class ElectionEventLog {
     private final JdbcClient jdbc;
+    private final ApplicationEventPublisher events;
 
     void log(
         long electionId,
@@ -53,6 +56,8 @@ class ElectionEventLog {
             .param("reason", reason, Types.VARCHAR)
             .param("reference", decisionReference, Types.VARCHAR)
             .update();
+
+        events.publishEvent(new ElectionEventRecorded(electionId, type, ids));
     }
 
     boolean exists(long electionId, ElectionEventType type) {

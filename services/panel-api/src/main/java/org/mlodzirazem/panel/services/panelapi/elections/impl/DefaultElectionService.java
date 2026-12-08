@@ -685,6 +685,29 @@ class DefaultElectionService implements ElectionService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Long> electorate(long electionId) {
+        Election election = load(electionId, false);
+
+        if (roll(electionId) != null) {
+            return jdbc.sql("""
+                       SELECT r.member_id FROM election_roll_entries r
+                       JOIN election_roll_snapshots s ON s.id = r.snapshot_id
+                       WHERE s.election_id = :election
+                       ORDER BY r.member_id
+                       """)
+                       .param("election", electionId)
+                       .query(Long.class)
+                       .list();
+        }
+
+        return eligibility.eligibleVoters(election, LocalDate.now(clock)).stream()
+                          .map(EligibleVoter::memberId)
+                          .sorted()
+                          .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean isCommissionMember(long electionId, long memberId) {
         return isCommissionMember(load(electionId, false), memberId);
     }

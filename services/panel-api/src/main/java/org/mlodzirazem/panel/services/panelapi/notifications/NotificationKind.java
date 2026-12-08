@@ -62,9 +62,25 @@ public enum NotificationKind {
     SYNC_ERROR(NotificationCategory.GOOGLE_SYNC, "body",
         "Synchronizacja z Google organu {organ} zakończyła się błędem ({code})", "/ustawienia/organy"),
     MENTION(NotificationCategory.MENTIONS, "thread",
-        "Ktoś wspomniał o Tobie w wątku w Kawiarni", "/kawiarnia");
+        "Ktoś wspomniał o Tobie w wątku w Kawiarni", "/kawiarnia"),
+    ELECTION_NOMINATIONS_OPENED(NotificationCategory.ELECTIONS, "election",
+        "Rozpisano wybory „{election}”: kandydatury można zgłaszać do {dueDate}", "/wybory/{objectId}"),
+    ELECTION_NOMINATIONS_CLOSING(NotificationCategory.ELECTIONS, "election",
+        "Wybory „{election}”: zgłaszanie kandydatur kończy się {dueDate}", "/wybory/{objectId}"),
+    ELECTION_CANDIDACY_SUBMITTED(NotificationCategory.ELECTIONS, "election",
+        "Wybory „{election}”: nowa kandydatura czeka na weryfikację komisji", "/wybory/{objectId}"),
+    ELECTION_CANDIDACY_DECIDED(NotificationCategory.ELECTIONS, "election",
+        "Wybory „{election}”: komisja rozpatrzyła Twoją kandydaturę", "/wybory/{objectId}"),
+    ELECTION_VOTING_OPENED(NotificationCategory.ELECTIONS, "election",
+        "Wybory „{election}”: głosowanie jest otwarte do {dueDate}", "/wybory/{objectId}"),
+    ELECTION_VOTING_CLOSING(NotificationCategory.ELECTIONS, "election",
+        "Wybory „{election}”: głosowanie kończy się {dueDate}", "/wybory/{objectId}"),
+    ELECTION_RESULTS(NotificationCategory.ELECTIONS, "election",
+        "Wybory „{election}”: ogłoszono wyniki", "/wybory/{objectId}"),
+    ELECTION_CANCELLED(NotificationCategory.ELECTIONS, "election",
+        "Wybory „{election}” zostały odwołane", "/wybory/{objectId}");
 
-    public static final Set<String> ALLOWED_PARAMETERS = Set.of("number", "count", "dueDate", "organ", "code");
+    public static final Set<String> ALLOWED_PARAMETERS = Set.of("number", "count", "dueDate", "organ", "code", "election");
 
     private static final class Placeholders {
         static final Pattern PATTERN = Pattern.compile("\\{([a-zA-Z]+)}");

@@ -43,6 +43,7 @@ class AudienceResolver {
 
         switch (audience) {
             case Audience.OfMember of -> result.addAll(notRemoved(List.of(of.memberId())));
+            case Audience.Members members -> result.addAll(notRemoved(List.copyOf(members.memberIds())));
             case Audience.AllMembers ignored -> result.addAll(jdbc.sql(
                 "SELECT id FROM members WHERE status::text <> 'REMOVED' ORDER BY id").query(Long.class).list());
             case Audience.BodyMembers body -> result.addAll(notRemoved(jdbc.sql(
