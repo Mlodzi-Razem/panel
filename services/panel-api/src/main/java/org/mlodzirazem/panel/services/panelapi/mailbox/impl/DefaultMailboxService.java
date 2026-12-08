@@ -28,6 +28,8 @@ import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxException;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Address;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.AttachmentContent;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.AttachmentRef;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.AttachmentView;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Contact;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.DraftResult;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ImageContent;
@@ -64,6 +66,8 @@ class DefaultMailboxService implements MailboxService {
     private static final int SHORT_CACHE_SECONDS = 30;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
     private static final Pattern ATTACHMENT_ID = Pattern.compile("[A-Za-z0-9_.:-]{1,2048}");
+    private static final int MAX_DRAFT_PAGES = 10;
+    private static final int MAX_ATTACHMENTS = 25;
     private static final Set<String> SCOPES = Set.of(GoogleScopes.GMAIL_MODIFY);
 
     private record Key(long memberId, String value) {
@@ -281,9 +285,12 @@ class DefaultMailboxService implements MailboxService {
 
     @Override
     public AttachmentContent attachment(long memberId, String messageId, String attachmentId) {
+        return attachment(access(memberId), messageId, attachmentId);
+    }
+
+    private AttachmentContent attachment(GoogleAccess access, String messageId, String attachmentId) {
         check(messageId, ID);
         check(attachmentId, ATTACHMENT_ID);
-        GoogleAccess access = access(memberId);
         JsonNode message = client.messageFull(access, messageId);
 
         if (attachmentId.startsWith(GmailMessageParser.PART_PREFIX)) {
@@ -314,7 +321,8 @@ class DefaultMailboxService implements MailboxService {
         String threadId = optional(request.threadId());
         String draftId = optional(request.draftId());
         GoogleAccess access = access(memberId);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, attachments, true);
+        List<OutgoingAttachment> all = withKept(access, request, attachments);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, all, true);
         JsonNode sent = client.send(access, composed.bytes(), threadId);
 
         if (draftId != null) {
@@ -335,11 +343,12 @@ class DefaultMailboxService implements MailboxService {
     public DraftResult createDraft(long memberId, SendRequest request, List<OutgoingAttachment> attachments) {
         String threadId = optional(request.threadId());
         GoogleAccess access = access(memberId);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, attachments, false);
+        List<OutgoingAttachment> all = withKept(access, request, attachments);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, all, false);
         JsonNode draft = client.createDraft(access, composed.bytes(), threadId);
         forget(memberId);
 
-        return draftResult(draft);
+        return draftResult(access, draft, !all.isEmpty());
     }
 
     @Override
@@ -347,11 +356,12 @@ class DefaultMailboxService implements MailboxService {
         check(draftId, ID);
         String threadId = optional(request.threadId());
         GoogleAccess access = access(memberId);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, attachments, false);
+        List<OutgoingAttachment> all = withKept(access, request, attachments);
+        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, all, false);
         JsonNode draft = client.updateDraft(access, draftId, composed.bytes(), threadId);
         forget(memberId);
 
-        return draftResult(draft);
+        return draftResult(access, draft, !all.isEmpty());
     }
 
     @Override
@@ -359,6 +369,31 @@ class DefaultMailboxService implements MailboxService {
         check(draftId, ID);
         client.deleteDraft(access(memberId), draftId);
         forget(memberId);
+    }
+
+    @Override
+    public DraftResult draftOfMessage(long memberId, String messageId) {
+        check(messageId, ID);
+        GoogleAccess access = access(memberId);
+        String pageToken = null;
+
+        for (int page = 0; page < MAX_DRAFT_PAGES; page++) {
+            JsonNode drafts = client.drafts(access, pageToken);
+
+            for (JsonNode draft : drafts.path("drafts")) {
+                if (draft.path("message").path("id").asString("").equals(messageId)) {
+                    return draftResult(access, draft, true);
+                }
+            }
+
+            pageToken = drafts.path("nextPageToken").asString("");
+
+            if (pageToken.isEmpty()) {
+                break;
+            }
+        }
+
+        throw notFound();
     }
 
     @Override
@@ -403,11 +438,47 @@ class DefaultMailboxService implements MailboxService {
         labelCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
     }
 
-    private static DraftResult draftResult(JsonNode draft) {
+    private DraftResult draftResult(GoogleAccess access, JsonNode draft, boolean withContent) {
         JsonNode message = draft.path("message");
+        String messageId = message.path("id").asString("");
+        List<AttachmentView> attachments = List.of();
+        List<String> bcc = List.of();
 
-        return new DraftResult(draft.path("id").asString(""), message.path("id").asString(""),
-            message.path("threadId").asString(""));
+        if (withContent && !messageId.isEmpty()) {
+            JsonNode full = client.messageFull(access, messageId);
+            attachments = GmailMessageParser.body(full.path("payload"), (mid, aid) -> client.attachment(access, mid, aid),
+                    messageId).attachments().stream()
+                .filter(attachment -> !attachment.inline())
+                .toList();
+            bcc = GmailMessageParser.addresses(full.path("payload"), "Bcc").stream()
+                .map(Address::email)
+                .filter(email -> !email.isBlank())
+                .toList();
+        }
+
+        return new DraftResult(draft.path("id").asString(""), messageId, message.path("threadId").asString(""),
+            attachments, bcc);
+    }
+
+    private List<OutgoingAttachment> withKept(GoogleAccess access, SendRequest request, List<OutgoingAttachment> files) {
+        List<AttachmentRef> keep = request.keep() == null ? List.of() : request.keep();
+
+        if (keep.isEmpty()) {
+            return files;
+        }
+
+        if (keep.size() + files.size() > MAX_ATTACHMENTS) {
+            throw new MailboxException(MailboxException.Kind.TOO_LARGE, "ATTACHMENTS_TOO_LARGE", "Too many attachments");
+        }
+
+        List<OutgoingAttachment> all = new ArrayList<>(files);
+
+        for (AttachmentRef ref : keep) {
+            AttachmentContent content = attachment(access, ref.messageId(), ref.attachmentId());
+            all.add(new OutgoingAttachment(content.filename(), content.mimeType(), content.data()));
+        }
+
+        return all;
     }
 
     private static AttachmentContent content(JsonNode part, byte[] data) {

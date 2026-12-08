@@ -100,6 +100,8 @@ export const draftResultSchema = z.object({
     id: z.string(),
     messageId: z.string().nullish(),
     threadId: z.string().nullish(),
+    attachments: z.array(attachmentSchema).default([]),
+    bcc: z.array(z.string()).default([]),
 });
 
 export const contactSchema = z.object({
@@ -131,6 +133,10 @@ export const composeBodySchema = z.object({
     inReplyTo: z.string().max(998).optional(),
     references: z.string().max(8000).optional(),
     draftId: z.string().max(128).optional(),
+    keep: z.array(z.object({
+        messageId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+        attachmentId: z.string().regex(/^[A-Za-z0-9_.:-]{1,2048}$/),
+    })).max(25).optional(),
 });
 
 export const modifyBodySchema = z.object({

@@ -163,6 +163,17 @@ class GmailClient {
         return draft(access, HttpMethod.PUT, "/drafts/" + draftId, draftId, rfc822, threadId);
     }
 
+    JsonNode drafts(GoogleAccess access, @Nullable String pageToken) {
+        List<String[]> params = new ArrayList<>();
+        params.add(new String[]{"maxResults", "100"});
+
+        if (pageToken != null && !pageToken.isBlank()) {
+            params.add(new String[]{"pageToken", pageToken});
+        }
+
+        return json(access, HttpMethod.GET, API + "/drafts", params, null);
+    }
+
     void deleteDraft(GoogleAccess access, String draftId) {
         json(access, HttpMethod.DELETE, API + "/drafts/{id}", List.of(), null, draftId);
     }

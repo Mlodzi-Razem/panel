@@ -34,6 +34,13 @@ import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT } from "@/panel-api/mailbox/
 import { holdReload } from "@/components/pwa/reloadGuard";
 import styles from "./Mailbox.module.scss";
 
+export type KeptAttachment = {
+    messageId: string;
+    attachmentId: string;
+    filename: string;
+    size: number;
+};
+
 export type ComposeInit = {
     mode: 'new' | 'reply' | 'replyAll' | 'forward';
     to: string[];
@@ -45,6 +52,7 @@ export type ComposeInit = {
     references?: string;
     bcc?: string[];
     draftId?: string;
+    kept?: KeptAttachment[];
 };
 
 const AUTOSAVE_MS = 10_000;
@@ -80,6 +88,7 @@ export default function MailComposer({init, onClose, onSent}: {
     const [showBcc, setShowBcc] = useState((init.bcc ?? []).length > 0);
     const [subject, setSubject] = useState(init.subject);
     const [files, setFiles] = useState<File[]>([]);
+    const [kept, setKept] = useState<KeptAttachment[]>(init.kept ?? []);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const [saved, setSaved] = useState(false);
@@ -89,10 +98,10 @@ export default function MailComposer({init, onClose, onSent}: {
     const dirty = useRef(false);
     const busy = useRef(false);
     const finished = useRef(false);
-    const latest = useRef({to, cc, bcc, subject});
+    const latest = useRef({to, cc, bcc, subject, kept});
 
     useEffect(() => {
-        latest.current = {to, cc, bcc, subject};
+        latest.current = {to, cc, bcc, subject, kept};
     });
 
     const payload = (): ComposePayload => {
@@ -109,6 +118,9 @@ export default function MailComposer({init, onClose, onSent}: {
             ...(init.inReplyTo ? {inReplyTo: init.inReplyTo} : {}),
             ...(init.references ? {references: init.references} : {}),
             ...(draftId.current ? {draftId: draftId.current} : {}),
+            ...(state.kept.length > 0
+                ? {keep: state.kept.map(({messageId, attachmentId}) => ({messageId, attachmentId}))}
+                : {}),
         };
     };
 
@@ -126,8 +138,18 @@ export default function MailComposer({init, onClose, onSent}: {
         busy.current = true;
         dirty.current = false;
         try {
+            const keptAtSave = latest.current.kept;
             const result = await saveDraft(payload(), draftId.current);
             draftId.current = result.id;
+            if (keptAtSave.length > 0 && result.messageId && latest.current.kept === keptAtSave) {
+                const messageId = result.messageId;
+                setKept(result.attachments.map(attachment => ({
+                    messageId,
+                    attachmentId: attachment.id,
+                    filename: attachment.filename,
+                    size: attachment.size,
+                })));
+            }
             setSaved(true);
         } catch {
             dirty.current = true;
@@ -151,6 +173,7 @@ export default function MailComposer({init, onClose, onSent}: {
             bcc: state.bcc,
             subject: state.subject,
             bodyHtml: editor.current?.innerHTML ?? init.bodyHtml,
+            kept: state.kept,
             ...(draftId.current ? {draftId: draftId.current} : {}),
         };
         try {
@@ -198,8 +221,8 @@ export default function MailComposer({init, onClose, onSent}: {
             return;
         }
         const next = [...files, ...Array.from(picked)];
-        const total = next.reduce((sum, file) => sum + file.size, 0);
-        if (total > MAX_ATTACHMENT_BYTES || next.length > MAX_ATTACHMENT_COUNT) {
+        const total = next.reduce((sum, file) => sum + file.size, 0) + kept.reduce((sum, item) => sum + item.size, 0);
+        if (total > MAX_ATTACHMENT_BYTES || next.length + kept.length > MAX_ATTACHMENT_COUNT) {
             setError(t('errTooLarge'));
             return;
         }
@@ -312,7 +335,19 @@ export default function MailComposer({init, onClose, onSent}: {
                             link: t('link'),
                             linkPrompt: t('linkPrompt'),
                         }}/>
-            {files.length > 0 && <ul className={styles.fileList}>
+            {files.length + kept.length > 0 && <ul className={styles.fileList}>
+                {kept.map((item, index) => <li key={`${item.messageId}-${item.attachmentId}`}>
+                    <PaperclipIcon aria-hidden/>
+                    <span>{item.filename}</span>
+                    <small>{formatSize(item.size)}</small>
+                    <button type="button" aria-label={t('removeAttachment', {name: item.filename})}
+                            onClick={() => {
+                                setKept(kept.filter((_, i) => i !== index));
+                                touch();
+                            }}>
+                        <XIcon aria-hidden/>
+                    </button>
+                </li>)}
                 {files.map((file, index) => <li key={`${file.name}-${index}`}>
                     <PaperclipIcon aria-hidden/>
                     <span>{file.name}</span>

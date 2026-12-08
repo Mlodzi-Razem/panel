@@ -65,6 +65,9 @@ export const createDraft = (body: ComposeBody) =>
 export const updateDraft = (id: string, body: ComposeBody) =>
     apiCall({method: 'PUT', path: `/mailbox/drafts/${encodeURIComponent(id)}`, body}, draftResultSchema);
 
+export const getDraftOfMessage = (messageId: string) =>
+    apiCall({method: 'GET', path: `/mailbox/drafts/by-message/${encodeURIComponent(messageId)}`}, draftResultSchema);
+
 export const deleteDraft = (id: string) =>
     apiCall({method: 'DELETE', path: `/mailbox/drafts/${encodeURIComponent(id)}`}, z.unknown());
 

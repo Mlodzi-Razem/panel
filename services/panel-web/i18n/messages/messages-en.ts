@@ -135,6 +135,7 @@ const enMessages = {
             reply: "Reply",
             replyAll: "Reply all",
             forward: "Forward",
+            editDraft: "Edit draft",
             archive: "Archive",
             delete: "Delete",
             restore: "Restore",

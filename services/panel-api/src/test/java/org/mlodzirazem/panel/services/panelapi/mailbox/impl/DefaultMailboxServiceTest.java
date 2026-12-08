@@ -328,4 +328,45 @@ class DefaultMailboxServiceTest {
         service.unread(7);
         GMAIL.verify(2, com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(urlPathEqualTo(API + "/labels/INBOX")));
     }
+
+    private static void stubMessageWithAttachment() {
+        GMAIL.stubFor(get(urlPathEqualTo(API + "/messages/m1")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/json").withBody(JSON.writeValueAsString(
+                JSON.readTree(threadJson()).path("messages").get(0)))));
+        GMAIL.stubFor(get(urlPathEqualTo(API + "/messages/m1/attachments/AT2")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/json").withBody("{\"size\":3,\"data\":\""
+                + Base64.getUrlEncoder().encodeToString(new byte[]{9, 8, 7}) + "\"}")));
+    }
+
+    @Test
+    void aForwardKeepsTheAttachmentsOfTheOriginalMessage() throws Exception {
+        stubMessageWithAttachment();
+        GMAIL.stubFor(post(urlPathEqualTo(API + "/messages/send")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/json").withBody("{\"id\":\"m5\",\"threadId\":\"t5\"}")));
+        SendRequest request = new SendRequest(List.of("jan@example.org"), null, null, "Fwd: umowa", null, "w załączniku",
+            null, null, null, null, List.of(new org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.AttachmentRef(
+                "m1", "AT2")));
+
+        service.send(7, request, List.of());
+
+        LoggedRequest sent = GMAIL.findAll(postRequestedFor(urlPathEqualTo(API + "/messages/send"))).getFirst();
+        String raw = new String(Base64.getUrlDecoder().decode(JSON.readTree(sent.getBodyAsString()).path("raw").asString()),
+            StandardCharsets.ISO_8859_1);
+        assertThat(raw).contains("umowa.pdf").contains("application/pdf");
+    }
+
+    @Test
+    void aDraftIsFoundByItsMessageWithItsAttachments() {
+        stubMessageWithAttachment();
+        GMAIL.stubFor(get(urlPathEqualTo(API + "/drafts")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/json")
+            .withBody("{\"drafts\":[{\"id\":\"d0\",\"message\":{\"id\":\"m0\",\"threadId\":\"t0\"}},"
+                + "{\"id\":\"d1\",\"message\":{\"id\":\"m1\",\"threadId\":\"t1\"}}]}")));
+
+        var draft = service.draftOfMessage(7, "m1");
+
+        assertThat(draft.id()).isEqualTo("d1");
+        assertThat(draft.threadId()).isEqualTo("t1");
+        assertThat(draft.attachments()).extracting(a -> a.filename()).containsExactly("umowa.pdf");
+    }
 }

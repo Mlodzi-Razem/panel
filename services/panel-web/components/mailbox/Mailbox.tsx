@@ -32,8 +32,9 @@ import MailComposer, { ComposeInit, readComposeBackup } from "@/components/mailb
 import ReadingPane, { ThreadAction } from "@/components/mailbox/ReadingPane";
 import ThreadList from "@/components/mailbox/ThreadList";
 import { buildCompose, ComposeMode } from "@/components/mailbox/compose";
-import { sortedLabels } from "@/components/mailbox/format";
+import { sortedLabels, textToHtml } from "@/components/mailbox/format";
 import {
+    fetchDraftOfMessage,
     fetchLabels,
     fetchThread,
     fetchThreads,
@@ -317,6 +318,43 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
         }));
     };
 
+    const editDraft = async () => {
+        if (!thread) {
+            return;
+        }
+        for (const message of [...thread.messages].reverse()) {
+            try {
+                const draft = await fetchDraftOfMessage(message.id);
+                const messageId = draft.messageId ?? message.id;
+                openCompose({
+                    mode: 'new',
+                    to: message.to.map(address => address.email),
+                    cc: message.cc.map(address => address.email),
+                    bcc: draft.bcc,
+                    subject: thread.subject,
+                    bodyHtml: message.html ?? textToHtml(message.text ?? ''),
+                    draftId: draft.id,
+                    ...(draft.threadId ? {threadId: draft.threadId} : {}),
+                    ...(message.headers.inReplyTo ? {inReplyTo: message.headers.inReplyTo} : {}),
+                    ...(message.headers.references ? {references: message.headers.references} : {}),
+                    kept: draft.attachments.map(attachment => ({
+                        messageId,
+                        attachmentId: attachment.id,
+                        filename: attachment.filename,
+                        size: attachment.size,
+                    })),
+                });
+                return;
+            } catch (failure) {
+                if (!(failure instanceof MailError && failure.status === 404)) {
+                    flash(t('errors.generic'));
+                    return;
+                }
+            }
+        }
+        flash(t('errors.generic'));
+    };
+
     const newMessage = () => openCompose({mode: 'new', to: [], cc: [], subject: '', bodyHtml: ''});
 
     if (problem === 'grant') {
@@ -379,6 +417,7 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
                                onBack={() => setView('list')}
                                onAction={act}
                                onCompose={startCompose}
+                               onEditDraft={() => void editDraft()}
                                onShowImages={() => setImagesFor(thread.id)}/>
                 : <div className={styles.placeholder}>
                     {selectedId && !threadFailed
