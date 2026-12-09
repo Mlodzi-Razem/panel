@@ -30,13 +30,17 @@ import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
@@ -105,9 +109,22 @@ class ChatApiClient {
         return json(access, HttpMethod.GET, API + "/" + name, List.of(), null);
     }
 
-    JsonNode post(GoogleAccess access, String space, String text, @Nullable String thread) {
+    JsonNode post(GoogleAccess access, String space, String text, @Nullable String thread,
+                  @Nullable Map<String, Object> quote, List<JsonNode> attachments) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("text", text);
+
+        if (!text.isEmpty()) {
+            body.put("text", text);
+        }
+
+        if (quote != null) {
+            body.put("quotedMessageMetadata", quote);
+        }
+
+        if (!attachments.isEmpty()) {
+            body.put("attachment", attachments.stream().map(ref -> Map.of("attachmentDataRef", ref)).toList());
+        }
+
         List<String[]> params = new ArrayList<>();
 
         if (thread != null) {
@@ -116,6 +133,33 @@ class ChatApiClient {
         }
 
         return json(access, HttpMethod.POST, API + "/" + space + "/messages", params, body);
+    }
+
+    JsonNode upload(GoogleAccess access, String space, String filename, String mimeType, byte[] data) {
+        String boundary = "panel" + UUID.randomUUID().toString().replace("-", "");
+        ByteArrayOutputStream out = new ByteArrayOutputStream(data.length + 512);
+        String path = "/upload" + API + "/" + space + "/attachments:upload";
+
+        try {
+            out.write(("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
+                + JSON.writeValueAsString(Map.of("filename", filename)) + "\r\n--" + boundary + "\r\nContent-Type: "
+                + mimeType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.write(data);
+            out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+
+            return parse(restClient.post()
+                .uri(baseUrl + path + "?uploadType=multipart")
+                .header("Authorization", "Bearer " + access.accessToken())
+                .contentType(MediaType.parseMediaType("multipart/related; boundary=" + boundary))
+                .body(out.toByteArray())
+                .retrieve()
+                .body(String.class)).path("attachmentDataRef");
+        } catch (RestClientResponseException e) {
+            throw map(HttpMethod.POST, path, e);
+        } catch (RestClientException | IOException e) {
+            log.warn("Chat API POST {} unreachable: {}", operation(path), e.getClass().getSimpleName());
+            throw ChatClientException.upstream();
+        }
     }
 
     JsonNode edit(GoogleAccess access, String message, String text) {

@@ -35,9 +35,10 @@ import {
     removeMessage,
     removeReaction,
     sendMessage,
+    type SendOptions,
 } from "@/components/chat/chatClient";
 import { applyReaction, formatTime, groupMessages, mergeFirstPage, mergeOlder, timeOf } from "@/components/chat/format";
-import type { ChatMessage, ChatSpace } from "@/panel-api/chat/types";
+import { MAX_CHAT_BYTES, MAX_CHAT_FILES, type ChatMessage, type ChatSpace } from "@/panel-api/chat/types";
 import styles from "./Chat.module.scss";
 
 const POLL_MS = 10_000;
@@ -77,6 +78,9 @@ export default function Conversation({space, team, channelName, onRead, onProble
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [text, setText] = useState('');
     const [sending, setSending] = useState(false);
+    const [files, setFiles] = useState<File[]>([]);
+    const [replyFiles, setReplyFiles] = useState<File[]>([]);
+    const [quote, setQuote] = useState<ChatMessage | null>(null);
     const [replyText, setReplyText] = useState('');
     const [replying, setReplying] = useState(false);
     const [openKey, setOpenKey] = useState<string | null>(null);
@@ -216,8 +220,8 @@ export default function Conversation({space, team, channelName, onRead, onProble
             .finally(() => setLoadingOlder(false));
     };
 
-    const post = (body: string, thread: string | undefined, done: () => void, finish: () => void) => {
-        sendMessage(space.name, body, thread)
+    const post = (body: string, options: SendOptions, done: () => void, finish: () => void) => {
+        sendMessage(space.name, body, options)
             .then(sent => {
                 known.current.add(sent.name);
                 setMessages(current => (current.some(item => item.name === sent.name) ? current : [...current, sent]));
@@ -226,7 +230,9 @@ export default function Conversation({space, team, channelName, onRead, onProble
             })
             .catch(error => {
                 const problem = problemOf(error);
-                if (problem === 'error') {
+                if (error instanceof ChatError && error.status === 413) {
+                    flash(t('errors.tooLarge'));
+                } else if (problem === 'error') {
                     flash(t('errors.send'));
                 } else {
                     onProblem(problem);
@@ -235,15 +241,24 @@ export default function Conversation({space, team, channelName, onRead, onProble
             .finally(finish);
     };
 
+    const tooLarge = (list: File[]) => list.length > MAX_CHAT_FILES
+        || list.reduce((sum, file) => sum + file.size, 0) > MAX_CHAT_BYTES;
+
     const submit = () => {
         const body = text.trim();
-        if (!body || sending) {
+        if ((!body && files.length === 0) || sending) {
+            return;
+        }
+        if (tooLarge(files)) {
+            flash(t('errors.tooLarge'));
             return;
         }
         setSending(true);
-        post(body, undefined, () => {
+        post(body, {files, quote: quote?.name}, () => {
             stick.current = true;
             setText('');
+            setFiles([]);
+            setQuote(null);
             if (isChannel && scroller.current) {
                 scroller.current.scrollTop = 0;
             }
@@ -252,14 +267,28 @@ export default function Conversation({space, team, channelName, onRead, onProble
 
     const submitReply = () => {
         const body = replyText.trim();
-        if (!body || replying || !openGroup) {
+        if ((!body && replyFiles.length === 0) || replying || !openGroup) {
+            return;
+        }
+        if (tooLarge(replyFiles)) {
+            flash(t('errors.tooLarge'));
             return;
         }
         setReplying(true);
-        post(body, openGroup.root.thread || undefined, () => setReplyText(''), () => setReplying(false));
+        post(body, {thread: openGroup.root.thread || undefined, files: replyFiles}, () => {
+            setReplyText('');
+            setReplyFiles([]);
+        }, () => setReplying(false));
     };
 
     const handlers: MessageHandlers = {
+        onReply: message => {
+            if (isChannel) {
+                setOpenKey(message.thread || message.name);
+            } else {
+                setQuote(message);
+            }
+        },
         onEdit: async (message, body) => {
             try {
                 const updated = await editMessage(message.name, body);
@@ -346,7 +375,10 @@ export default function Conversation({space, team, channelName, onRead, onProble
             </div>
             {notice && <p className={styles.toast} role="status">{notice}</p>}
             <Composer value={text} onChange={setText} onSubmit={submit} sending={sending}
-                      placeholder={t('placeholder')} sendLabel={t('send')}/>
+                      placeholder={t('placeholder')} sendLabel={t('send')}
+                      files={files} onFiles={setFiles} attachLabel={t('attach')} removeLabel={t('removeFile')}
+                      replyLabel={quote ? t('replyTo', {name: quote.sender.displayName || t('unknownSender')}) : null}
+                      cancelReplyLabel={t('cancelReply')} onCancelReply={() => setQuote(null)}/>
         </div>;
     }
 
@@ -409,7 +441,8 @@ export default function Conversation({space, team, channelName, onRead, onProble
                 </div>
                 {notice && <p className={styles.toast} role="status">{notice}</p>}
                 <Composer value={text} onChange={setText} onSubmit={submit} sending={sending}
-                          placeholder={newThread} sendLabel={t('send')}/>
+                          placeholder={newThread} sendLabel={t('send')}
+                          files={files} onFiles={setFiles} attachLabel={t('attach')} removeLabel={t('removeFile')}/>
             </div>
             {openGroup && <aside className={styles.threadPanel} aria-label={t('channel.threadTitle')}>
                 <div className={styles.threadPanelHead}>
@@ -428,7 +461,9 @@ export default function Conversation({space, team, channelName, onRead, onProble
                     {openGroup.replies.map(reply => <MessageItem key={reply.name} message={reply} handlers={handlers}/>)}
                 </div>
                 <Composer value={replyText} onChange={setReplyText} onSubmit={submitReply} sending={replying}
-                          placeholder={t('channel.replyPlaceholder')} sendLabel={t('send')}/>
+                          placeholder={t('channel.replyPlaceholder')} sendLabel={t('send')}
+                          files={replyFiles} onFiles={setReplyFiles} attachLabel={t('attach')}
+                          removeLabel={t('removeFile')}/>
             </aside>}
         </div>
     </div>;

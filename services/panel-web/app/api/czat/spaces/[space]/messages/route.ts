@@ -16,9 +16,9 @@
  */
 
 import { errorResponse, guard, queryOf, readJson, resultResponse } from "@/panel-api/mailbox/bff";
-import { listMessages, postMessage } from "@/panel-api/chat/chat";
+import { listMessages, postMessage, postMessageWithFiles } from "@/panel-api/chat/chat";
 import { validRef, validThread } from "@/panel-api/chat/refs";
-import { postBodySchema } from "@/panel-api/chat/types";
+import { MAX_CHAT_BYTES, MAX_CHAT_FILES, postBodySchema, postWithFilesBodySchema } from "@/panel-api/chat/types";
 
 export const dynamic = "force-dynamic";
 
@@ -54,12 +54,55 @@ export async function POST(request: Request, context: { params: Promise<{ space:
     if (!validRef(space)) {
         return errorResponse(404, "NOT_FOUND");
     }
+    if ((request.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+        return postWithFiles(request, space);
+    }
     const body = await readJson(request, postBodySchema);
     if (body instanceof Response) {
         return body;
     }
     try {
         return resultResponse(await postMessage(space, body));
+    } catch {
+        return errorResponse(502, "BAD_GATEWAY");
+    }
+}
+
+async function postWithFiles(request: Request, space: string): Promise<Response> {
+    let incoming: FormData;
+    try {
+        incoming = await request.formData();
+    } catch {
+        return errorResponse(400, "BAD_REQUEST");
+    }
+    const rawMessage = incoming.get("message");
+    if (typeof rawMessage !== "string") {
+        return errorResponse(422, "INVALID_VALUE");
+    }
+    let message;
+    try {
+        message = postWithFilesBodySchema.safeParse(JSON.parse(rawMessage));
+    } catch {
+        return errorResponse(400, "BAD_REQUEST");
+    }
+    if (!message.success) {
+        return errorResponse(422, "INVALID_VALUE");
+    }
+    const files = incoming.getAll("files").filter((value): value is File => value instanceof File && value.size > 0);
+    if (files.length === 0 && !message.data.text.trim()) {
+        return errorResponse(422, "INVALID_VALUE");
+    }
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    if (files.length > MAX_CHAT_FILES || total > MAX_CHAT_BYTES) {
+        return errorResponse(413, "CHAT_ATTACHMENT_TOO_LARGE");
+    }
+    const outgoing = new FormData();
+    outgoing.set("message", new Blob([JSON.stringify(message.data)], {type: "application/json"}));
+    for (const file of files) {
+        outgoing.append("files", file, file.name);
+    }
+    try {
+        return resultResponse(await postMessageWithFiles(space, outgoing));
     } catch {
         return errorResponse(502, "BAD_GATEWAY");
     }

@@ -80,7 +80,13 @@ public final class ChatClientModels {
     public record MessagePage(List<MessageView> messages, @Nullable String nextPageToken) {
     }
 
-    public record PostRequest(String text, @Nullable String thread) {
+    public record PostRequest(@Nullable String text, @Nullable String thread, @Nullable String quote) {
+        public PostRequest(@Nullable String text, @Nullable String thread) {
+            this(text, thread, null);
+        }
+    }
+
+    public record UploadFile(String filename, String mimeType, byte[] data) {
     }
 
     public record EditRequest(String text) {

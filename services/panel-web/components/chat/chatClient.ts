@@ -74,8 +74,25 @@ export const fetchMessages = (space: string, pageToken?: string | null, signal?:
     request<ChatMessagePage>(
         `/spaces/${toRef(space)}/messages${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`, {signal});
 
-export const sendMessage = (space: string, text: string, thread?: string) =>
-    request<ChatMessage>(`/spaces/${toRef(space)}/messages`, json('POST', thread ? {text, thread} : {text}));
+export type SendOptions = {
+    thread?: string;
+    quote?: string;
+    files?: File[];
+};
+
+export function sendMessage(space: string, text: string, options: SendOptions = {}): Promise<ChatMessage> {
+    const {thread, quote, files} = options;
+    const payload = {text, ...(thread ? {thread} : {}), ...(quote ? {quote} : {})};
+    if (!files || files.length === 0) {
+        return request<ChatMessage>(`/spaces/${toRef(space)}/messages`, json('POST', payload));
+    }
+    const form = new FormData();
+    form.set('message', new Blob([JSON.stringify(payload)], {type: 'application/json'}));
+    for (const file of files) {
+        form.append('files', file, file.name);
+    }
+    return request<ChatMessage>(`/spaces/${toRef(space)}/messages`, {method: 'POST', body: form});
+}
 
 export const editMessage = (message: string, text: string) =>
     request<ChatMessage>(`/messages/${toRef(message)}`, json('PATCH', {text}));

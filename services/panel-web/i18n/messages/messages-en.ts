@@ -2516,6 +2516,8 @@ const enMessages = {
         you: "You",
         someone: "Someone",
         attachment: "Attachment",
+        attach: "Attach files",
+        removeFile: "Remove file",
         confirmDelete: "Delete this message?",
         grant: {
             title: "Connect your Google account to use chat",
@@ -2527,6 +2529,7 @@ const enMessages = {
             action: "The action failed.",
             react: "The reaction was not saved.",
             send: "The message could not be sent.",
+            tooLarge: "The files are too large or there are too many.",
             direct: "Could not open the conversation.",
         },
     },

@@ -116,6 +116,16 @@ export const directResultSchema = z.object({space: z.string()});
 export const postBodySchema = z.object({
     text: z.string().min(1).max(32000),
     thread: z.string().max(300).regex(/^spaces\/[A-Za-z0-9_-]{1,128}\/threads\/[A-Za-z0-9_.-]{1,256}$/).optional(),
+    quote: z.string().max(400).regex(/^spaces\/[A-Za-z0-9_-]{1,128}\/messages\/[A-Za-z0-9_.-]{1,256}$/).optional(),
+});
+
+export const MAX_CHAT_FILES = 10;
+export const MAX_CHAT_BYTES = 25 * 1024 * 1024;
+
+export const postWithFilesBodySchema = z.object({
+    text: z.string().max(32000).default(''),
+    thread: postBodySchema.shape.thread,
+    quote: postBodySchema.shape.quote,
 });
 
 export const editBodySchema = z.object({
