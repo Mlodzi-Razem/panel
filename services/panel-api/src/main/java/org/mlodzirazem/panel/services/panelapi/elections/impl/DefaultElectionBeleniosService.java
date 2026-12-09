@@ -46,6 +46,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -76,6 +77,7 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final ElectionProtocolProperties site;
+    private final Clock clock;
 
     @Override
     public Election setup(long electionId, long actorMemberId) {
@@ -264,6 +266,12 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         }
 
         BeleniosAdminClient.ElectionPhase phase = belenios.electionStatus(uuid).value().phase();
+
+        if (phase == BeleniosAdminClient.ElectionPhase.CLOSED && election.state() == ElectionState.READY
+            && notOpenedYet(uuid)) {
+            return election;
+        }
+
         boolean started = phase != BeleniosAdminClient.ElectionPhase.DRAFT;
         boolean finished = phase != BeleniosAdminClient.ElectionPhase.DRAFT
             && phase != BeleniosAdminClient.ElectionPhase.OPEN;
@@ -281,6 +289,12 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         }
 
         return elections.get(electionId);
+    }
+
+    private boolean notOpenedYet(String uuid) {
+        Instant open = belenios.autoDates(uuid).value().open();
+
+        return open != null && clock.instant().isBefore(open);
     }
 
     @Override

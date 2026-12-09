@@ -30,6 +30,7 @@ import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -173,6 +174,22 @@ class ElectionBeleniosTest extends ElectionTestBase {
         belenios.setup(election.id(), chair.getId());
 
         assertThat(belenios.votingUrl(elections.get(election.id()))).isEqualTo("https://wybory.test/elections/u1/");
+    }
+
+    @Test
+    void anElectionClosedBeforeItsOpeningDateIsNotTreatedAsFinished() {
+        Election election = readyElection();
+        belenios.setup(election.id(), chair.getId());
+        when(CLIENT.autoDates(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.AutoDates(Instant.now().plusSeconds(3600), Instant.now().plusSeconds(7200), null,
+                null), "a2"));
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.CLOSED, false, null, null), "s1"));
+
+        belenios.syncOpenElections();
+
+        assertThat(elections.get(election.id()).state()).isEqualTo(ElectionState.READY);
+        assertThat(types(election.id())).doesNotContain("OPENED", "CLOSED");
     }
 
     @Test
