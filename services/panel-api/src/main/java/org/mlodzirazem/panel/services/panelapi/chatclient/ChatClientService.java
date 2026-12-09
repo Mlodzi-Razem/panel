@@ -25,6 +25,7 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.Messa
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostRequest;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionDetail;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.UploadFile;
 
 import java.util.List;
 
@@ -33,7 +34,11 @@ public interface ChatClientService {
 
     MessagePage messages(long memberId, String space, @Nullable String pageToken, @Nullable String thread);
 
-    MessageView post(long memberId, String space, PostRequest request);
+    default MessageView post(long memberId, String space, PostRequest request) {
+        return post(memberId, space, request, List.of());
+    }
+
+    MessageView post(long memberId, String space, PostRequest request, List<UploadFile> files);
 
     MessageView edit(long memberId, String message, String text);
 

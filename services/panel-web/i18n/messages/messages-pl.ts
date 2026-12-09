@@ -2517,6 +2517,8 @@ const plMessages: typeof enMessages = {
         you: "Ty",
         someone: "Ktoś",
         attachment: "Załącznik",
+        attach: "Dodaj załącznik",
+        removeFile: "Usuń plik",
         confirmDelete: "Usunąć tę wiadomość?",
         grant: {
             title: "Połącz konto Google, aby korzystać z czatu",
@@ -2528,6 +2530,7 @@ const plMessages: typeof enMessages = {
             action: "Nie udało się wykonać akcji.",
             react: "Nie udało się zapisać reakcji.",
             send: "Nie udało się wysłać wiadomości.",
+            tooLarge: "Pliki są za duże albo jest ich za dużo.",
             direct: "Nie udało się otworzyć rozmowy.",
         },
     },

@@ -35,10 +35,12 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.React
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceSummary;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceType;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.UploadFile;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientService;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleScopes;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
+import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 
 import java.nio.charset.StandardCharsets;
@@ -65,6 +67,8 @@ class DefaultChatClientService implements ChatClientService {
     static final int CHAT_CONCURRENCY = 6;
     static final int PAGE_SIZE = 50;
     static final int MAX_TEXT_BYTES = 32000;
+    static final int MAX_UPLOAD_FILES = 10;
+    static final long MAX_UPLOAD_BYTES = 25L * 1024 * 1024;
     private static final String SPACE_PATTERN = "spaces/[A-Za-z0-9_-]{1,128}";
     private static final Pattern SPACE = Pattern.compile(SPACE_PATTERN);
     private static final Pattern MESSAGE = Pattern.compile(SPACE_PATTERN + "/messages/[A-Za-z0-9_.-]{1,256}");
@@ -147,20 +151,103 @@ class DefaultChatClientService implements ChatClientService {
     }
 
     @Override
-    public MessageView post(long memberId, String space, PostRequest request) {
+    public MessageView post(long memberId, String space, PostRequest request, List<UploadFile> files) {
         String spaceName = resource(space, SPACE);
-        String text = text(request.text());
+        List<UploadFile> uploads = files == null ? List.of() : files;
+        checkUploads(uploads);
+        String text = uploads.isEmpty() || (request.text() != null && !request.text().isBlank())
+            ? text(request.text()) : "";
         String thread = request.thread() == null || request.thread().isBlank() ? null : resource(request.thread(), THREAD);
+        String quote = request.quote() == null || request.quote().isBlank() ? null : resource(request.quote(), MESSAGE);
 
-        if (thread != null && !thread.startsWith(spaceName + "/")) {
+        if ((thread != null && !thread.startsWith(spaceName + "/")) || (quote != null && !quote.startsWith(spaceName + "/"))) {
             throw ChatClientException.invalid("INVALID_ID", "The identifier is not valid");
         }
 
         GoogleAccess access = access(memberId, MESSAGES_SCOPES);
-        JsonNode created = client.post(access, spaceName, text, thread);
+        List<JsonNode> refs = new ArrayList<>();
+
+        for (UploadFile file : uploads) {
+            refs.add(client.upload(access, spaceName, safeFilename(file.filename()), safeType(file.mimeType()), file.data()));
+        }
+
+        JsonNode created = createMessage(access, spaceName, text, thread, quote, refs);
         auditLog.record("CHAT_MESSAGE_SENT", AuditPayload.of("memberId", memberId));
 
         return ChatMessageParser.message(created, true);
+    }
+
+    private JsonNode createMessage(GoogleAccess access, String space, String text, @Nullable String thread,
+                                   @Nullable String quote, List<JsonNode> refs) {
+        if (quote == null) {
+            return client.post(access, space, text, thread, null, refs);
+        }
+
+        try {
+            JsonNode original = client.message(access, quote);
+            String updated = original.path("lastUpdateTime").asString(original.path("createTime").asString(""));
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("name", quote);
+
+            if (!updated.isEmpty()) {
+                metadata.put("lastUpdateTime", updated);
+            }
+
+            return client.post(access, space, text, thread, metadata, refs);
+        } catch (ChatClientException e) {
+            if (e.getKind() != ChatClientException.Kind.INVALID && e.getKind() != ChatClientException.Kind.NOT_FOUND) {
+                throw e;
+            }
+
+            log.info("Chat quote rejected ({}), sending without the quote", e.getCode());
+
+            return client.post(access, space, text, thread, null, refs);
+        }
+    }
+
+    private static void checkUploads(List<UploadFile> files) {
+        if (files.size() > MAX_UPLOAD_FILES) {
+            throw new ChatClientException(ChatClientException.Kind.TOO_LARGE, "CHAT_ATTACHMENT_TOO_LARGE",
+                "Too many attachments");
+        }
+
+        long total = 0;
+
+        for (UploadFile file : files) {
+            if (file.data().length == 0) {
+                throw ChatClientException.invalid("CHAT_ATTACHMENT_EMPTY", "The attachment is empty");
+            }
+
+            total += file.data().length;
+        }
+
+        if (total > MAX_UPLOAD_BYTES) {
+            throw new ChatClientException(ChatClientException.Kind.TOO_LARGE, "CHAT_ATTACHMENT_TOO_LARGE",
+                "The attachments are too large");
+        }
+    }
+
+    static String safeFilename(@Nullable String value) {
+        String name = value == null ? "" : value;
+        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1)
+            .replaceAll("\\p{Cntrl}", "").strip();
+
+        if (name.length() > 200) {
+            name = name.substring(0, 200);
+        }
+
+        return name.isEmpty() ? "attachment" : name;
+    }
+
+    static String safeType(@Nullable String value) {
+        try {
+            MediaType type = MediaType.parseMediaType(value == null ? "" : value.split(";", 2)[0].strip());
+
+            return type.isWildcardType() || type.isWildcardSubtype()
+                ? MediaType.APPLICATION_OCTET_STREAM_VALUE : type.getType() + "/" + type.getSubtype();
+        } catch (RuntimeException e) {
+            return MediaType.APPLICATION_OCTET_STREAM_VALUE;
+        }
     }
 
     @Override

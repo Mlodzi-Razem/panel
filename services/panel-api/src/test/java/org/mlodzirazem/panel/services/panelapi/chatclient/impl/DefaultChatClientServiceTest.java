@@ -33,6 +33,7 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostR
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionDetail;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceType;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.UploadFile;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mockito.ArgumentCaptor;
@@ -158,6 +159,75 @@ class DefaultChatClientServiceTest {
         Mockito.verify(audit).record(eq("CHAT_MESSAGE_SENT"), payload.capture());
         assertThat(payload.getValue().ids()).containsEntry("memberId", 7L);
         assertThat(payload.getValue().toString()).doesNotContain("Tajne");
+    }
+
+    @Test
+    void filesAreUploadedFirstAndAttachedByTheirDataRefs() {
+        json(post(urlPathEqualTo("/upload/v1/spaces/AAA/attachments:upload")),
+            "{\"attachmentDataRef\":{\"resourceName\":\"res1\",\"attachmentUploadToken\":\"tok1\"}}");
+        json(post(urlPathEqualTo("/v1/spaces/AAA/messages")), "{\"name\":\"spaces/AAA/messages/m9.m9\"}");
+
+        MessageView sent = service.post(7, "spaces~AAA", new PostRequest("", null),
+            List.of(new UploadFile("../plan.pdf", "application/pdf; charset=x", new byte[]{1, 2, 3})));
+
+        assertThat(sent.name()).isEqualTo("spaces/AAA/messages/m9.m9");
+        CHAT.verify(postRequestedFor(urlPathEqualTo("/upload/v1/spaces/AAA/attachments:upload"))
+            .withQueryParam("uploadType", equalTo("multipart"))
+            .withHeader("Content-Type", com.github.tomakehurst.wiremock.client.WireMock.containing("multipart/related"))
+            .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("\"filename\":\"plan.pdf\""))
+            .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("Content-Type: application/pdf\r\n")));
+        CHAT.verify(postRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages")).withRequestBody(equalToJson(
+            "{\"attachment\":[{\"attachmentDataRef\":{\"resourceName\":\"res1\",\"attachmentUploadToken\":\"tok1\"}}]}")));
+    }
+
+    @Test
+    void tooManyOrTooLargeOrEmptyFilesAreRejectedBeforeCallingGoogle() {
+        List<UploadFile> many = java.util.Collections.nCopies(11, new UploadFile("a.txt", "text/plain", new byte[]{1}));
+        UploadFile big = new UploadFile("b.bin", "application/octet-stream", new byte[26 * 1024 * 1024]);
+
+        assertThatThrownBy(() -> service.post(7, "spaces~AAA", new PostRequest("x", null), many))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getCode()).isEqualTo("CHAT_ATTACHMENT_TOO_LARGE"));
+        assertThatThrownBy(() -> service.post(7, "spaces~AAA", new PostRequest("x", null), List.of(big)))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getCode()).isEqualTo("CHAT_ATTACHMENT_TOO_LARGE"));
+        assertThatThrownBy(() -> service.post(7, "spaces~AAA", new PostRequest("x", null),
+            List.of(new UploadFile("c.txt", "text/plain", new byte[0]))))
+            .isInstanceOfSatisfying(ChatClientException.class, e -> assertThat(e.getCode()).isEqualTo("CHAT_ATTACHMENT_EMPTY"));
+        assertThat(CHAT.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void replyQuotesTheOriginalWithItsLastUpdateTime() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")),
+            "{\"name\":\"spaces/AAA/messages/m1.m1\",\"createTime\":\"2026-12-05T10:00:00Z\",\"lastUpdateTime\":\"2026-12-05T10:05:00Z\"}");
+        json(post(urlPathEqualTo("/v1/spaces/AAA/messages")), "{\"name\":\"spaces/AAA/messages/m9.m9\"}");
+
+        service.post(7, "spaces~AAA", new PostRequest("Odp", null, "spaces/AAA/messages/m1.m1"));
+
+        CHAT.verify(postRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages")).withRequestBody(equalToJson(
+            "{\"text\":\"Odp\",\"quotedMessageMetadata\":{\"name\":\"spaces/AAA/messages/m1.m1\",\"lastUpdateTime\":\"2026-12-05T10:05:00Z\"}}")));
+    }
+
+    @Test
+    void aRejectedQuoteFallsBackToAPlainMessage() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1")),
+            "{\"name\":\"spaces/AAA/messages/m1.m1\",\"createTime\":\"2026-12-05T10:00:00Z\"}");
+        json(post(urlPathEqualTo("/v1/spaces/AAA/messages")), "{\"name\":\"spaces/AAA/messages/m9.m9\"}");
+        CHAT.stubFor(post(urlPathEqualTo("/v1/spaces/AAA/messages"))
+            .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("quotedMessageMetadata"))
+            .willReturn(aResponse().withStatus(400)));
+
+        MessageView sent = service.post(7, "spaces~AAA", new PostRequest("Odp", null, "spaces/AAA/messages/m1.m1"));
+
+        assertThat(sent.name()).isEqualTo("spaces/AAA/messages/m9.m9");
+        CHAT.verify(postRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages"))
+            .withRequestBody(equalToJson("{\"text\":\"Odp\"}")));
+    }
+
+    @Test
+    void quoteFromAnotherSpaceIsRejected() {
+        assertThatThrownBy(() -> service.post(7, "spaces~AAA", new PostRequest("x", null, "spaces/BBB/messages/m1.m1")))
+            .isInstanceOf(ChatClientException.class);
+        assertThat(CHAT.getAllServeEvents()).isEmpty();
     }
 
     @Test

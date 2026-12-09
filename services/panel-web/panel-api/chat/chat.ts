@@ -16,7 +16,7 @@
  */
 
 import * as z from "zod";
-import { apiCall } from "@/panel-api/members/client";
+import { apiCall, apiMultipartCall } from "@/panel-api/members/client";
 import { contactsSchema } from "@/panel-api/mailbox/types";
 import {
     directResultSchema,
@@ -42,6 +42,9 @@ export const listMessages = (space: string, query: Record<string, string>) =>
 
 export const postMessage = (space: string, body: PostBody) =>
     apiCall({method: 'POST', path: `/chat/spaces/${encodeURIComponent(space)}/messages`, body}, messageSchema);
+
+export const postMessageWithFiles = (space: string, body: FormData) =>
+    apiMultipartCall(`/chat/spaces/${encodeURIComponent(space)}/messages`, body, messageSchema);
 
 export const editMessage = (message: string, body: EditBody) =>
     apiCall({method: 'PATCH', path: `/chat/messages/${encodeURIComponent(message)}`, body}, messageSchema);
