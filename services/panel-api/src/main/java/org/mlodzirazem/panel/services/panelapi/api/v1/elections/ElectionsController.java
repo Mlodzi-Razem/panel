@@ -189,7 +189,8 @@ public class ElectionsController {
         Access access,
         @Nullable RollSummary roll,
         ElectionPlanning.Timeline timeline,
-        List<String> setupSteps
+        List<String> setupSteps,
+        @Nullable String votingUrl
     ) {
     }
 
@@ -239,7 +240,8 @@ public class ElectionsController {
             new Access(true, canManage(caller, election), commission, participant),
             commission ? elections.roll(electionId) : null,
             ElectionPlanning.timeline(election.schedule()),
-            commission ? belenios.setupStatus(electionId) : List.of());
+            commission ? belenios.setupStatus(electionId) : List.of(),
+            belenios.votingUrl(election));
     }
 
     @PatchMapping("/elections/{id}")

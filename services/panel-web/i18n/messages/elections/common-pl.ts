@@ -102,6 +102,7 @@ export const electionErrorsPl: typeof electionErrorsEn = {
 const commonPl: typeof commonEn = {
     title: "Wybory",
     untitled: "Wybory bez nazwy",
+    vote: "Przejdź do głosowania",
     newElection: "Nowe wybory",
     empty: "Nie ma jeszcze żadnych wyborów.",
     columns: {

@@ -17,6 +17,7 @@
 package org.mlodzirazem.panel.services.panelapi.elections.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
 import org.mlodzirazem.panel.services.panelapi.elections.AcceptanceVotes;
@@ -387,6 +388,16 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         }
 
         return new Participation(progress, List.copyOf(tasks));
+    }
+
+    @Override
+    public @Nullable String votingUrl(Election election) {
+        if (election.beleniosUuid() == null || site.votingSiteUrl().isEmpty()
+            || (election.state() != ElectionState.READY && election.state() != ElectionState.VOTING)) {
+            return null;
+        }
+
+        return site.votingSiteUrl() + "/elections/" + election.beleniosUuid() + "/";
     }
 
     private String link(String page, String uuid, String token) {

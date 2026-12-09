@@ -100,6 +100,7 @@ export const electionErrorsEn = {
 const commonEn = {
     title: "Elections",
     untitled: "Election without a title",
+    vote: "Go to voting",
     newElection: "New election",
     empty: "There are no elections yet.",
     columns: {
