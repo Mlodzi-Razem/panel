@@ -23,7 +23,7 @@ import { CandidaciesTab } from "@/components/elections/candidacies";
 import { KkwOverviewTab, KkwRollTab, KkwTimelineTab } from "@/components/elections/kkw";
 import { TrusteesTab } from "@/components/elections/trustees";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
-import { Badge, Page } from "@/components/page/Page";
+import { Badge, ExternalButton, Page } from "@/components/page/Page";
 import { Tabs } from "@/components/ui/Blocks";
 import { getElection } from "@/panel-api/elections/elections";
 import { requireMe } from "@/panel-api/members/requireMe";
@@ -71,7 +71,11 @@ export default async function ElectionPage({params, searchParams}: {
     return <Page title={election.title || t("untitled")}
                  backHref="/wybory"
                  backLabel={t("title")}
-                 actions={<Badge tone={electionStateTone(election.state)}>{t(`states.${election.state}`)}</Badge>}>
+                 actions={<>
+                     {election.state === 'VOTING' && detail.votingUrl
+                         && <ExternalButton href={detail.votingUrl}>{t("vote")}</ExternalButton>}
+                     <Badge tone={electionStateTone(election.state)}>{t(`states.${election.state}`)}</Badge>
+                 </>}>
         <Tabs label={t("tabs.label")}
               items={TABS.map(key => ({
                   href: key === 'overview' ? `/wybory/${id}` : `/wybory/${id}?tab=${key}`,

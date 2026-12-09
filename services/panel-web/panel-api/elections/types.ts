@@ -170,6 +170,7 @@ export const electionDetailSchema = z.object({
     roll: rollSummarySchema.nullish(),
     timeline: timelineSchema,
     setupSteps: z.array(z.string()),
+    votingUrl: z.string().nullish(),
 });
 export type ElectionDetail = z.infer<typeof electionDetailSchema>;
 

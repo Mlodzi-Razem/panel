@@ -165,6 +165,17 @@ class ElectionBeleniosTest extends ElectionTestBase {
     }
 
     @Test
+    void theVotingLinkPointsAtTheElectionOnTheVotingSiteOnlyWhileItCanBeUsed() {
+        Election election = readyElection();
+
+        assertThat(belenios.votingUrl(elections.get(election.id()))).isNull();
+
+        belenios.setup(election.id(), chair.getId());
+
+        assertThat(belenios.votingUrl(elections.get(election.id()))).isEqualTo("https://wybory.test/elections/u1/");
+    }
+
+    @Test
     void eachParticipantSeesOnlyTheirOwnLinks() {
         Election election = readyElection();
         when(CLIENT.draftStatus(UUID)).thenReturn(status(false, false));

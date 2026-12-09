@@ -38,6 +38,8 @@ public interface ElectionBeleniosService {
 
     Participation participation(long electionId, long memberId, boolean commission);
 
+    @Nullable String votingUrl(Election election);
+
     enum ParticipantTaskKind {
         TRUSTEE_KEYS,
         CREDENTIALS,
