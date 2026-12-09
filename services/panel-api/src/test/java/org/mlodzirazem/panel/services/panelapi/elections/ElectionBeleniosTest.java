@@ -253,6 +253,9 @@ class ElectionBeleniosTest extends ElectionTestBase {
             "RESULT_COMPUTED", "SEATS_UNFILLED");
         assertThat(elections.events(election.id()).toString()).doesNotContain("ktos@example.org");
         assertThat(belenios.turnout(election.id()).voted()).isZero();
-        verify(CLIENT, times(1)).putDraftVoters(eq(UUID), any(), eq("v1"));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<BeleniosAdminClient.Voter>> voters = ArgumentCaptor.forClass(List.class);
+        verify(CLIENT, times(1)).putDraftVoters(eq(UUID), voters.capture(), eq("v1"));
+        assertThat(voters.getValue()).isNotEmpty().allSatisfy(v -> assertThat(v.login()).isNull());
     }
 }
