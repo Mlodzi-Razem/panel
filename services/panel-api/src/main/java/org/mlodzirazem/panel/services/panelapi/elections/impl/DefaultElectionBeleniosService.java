@@ -157,7 +157,7 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
                 BeleniosAdminClient.Versioned<List<BeleniosAdminClient.Voter>> current = belenios.draftVoters(draft);
 
                 belenios.putDraftVoters(draft, logins.stream()
-                                                     .map(l -> new BeleniosAdminClient.Voter(l, l, 1L))
+                                                     .map(l -> new BeleniosAdminClient.Voter(l, null, 1L))
                                                      .toList(), current.version());
             });
 
