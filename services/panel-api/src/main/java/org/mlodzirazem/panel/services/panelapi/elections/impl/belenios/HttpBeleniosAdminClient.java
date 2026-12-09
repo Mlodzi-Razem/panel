@@ -236,6 +236,7 @@ class HttpBeleniosAdminClient implements BeleniosAdminClient {
             node.path("trustees_ready").asBoolean(false),
             node.path("nh_and_weights_compatible").asBoolean(false),
             node.path("credential_authority_visited").asBoolean(false),
+            node.path("private_credentials_downloaded").asBoolean(false),
             node.path("voter_authentication_visited").asBoolean(false),
             node.path("trustees_setup_step").asInt(0),
             variantName(node.path("restricted_mode_error"))
@@ -243,16 +244,9 @@ class HttpBeleniosAdminClient implements BeleniosAdminClient {
     }
 
     @Override
-    public @Nullable String credentialAuthorityToken(String uuid) {
-        byte[] bytes = authorized("credentialAuthorityToken", HttpMethod.GET, "/elections/{uuid}/draft/credentials/token",
-            null, null, uuid);
-        String text = new String(bytes, StandardCharsets.UTF_8).strip();
-
-        if (text.startsWith("\"")) {
-            text = parse("credentialAuthorityToken", bytes).asString().strip();
-        }
-
-        return !"null".equals(text) && text.matches("[A-Za-z0-9_-]{1,200}") ? text : null;
+    public void generateCredentials(String uuid) {
+        authorized("generateCredentials", HttpMethod.POST, "/elections/{uuid}/draft/credentials/public",
+            write(JSON.createArrayNode()), null, uuid);
     }
 
     @Override

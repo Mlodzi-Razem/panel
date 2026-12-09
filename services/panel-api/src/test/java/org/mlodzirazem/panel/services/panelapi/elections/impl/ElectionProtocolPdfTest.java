@@ -47,10 +47,15 @@ class ElectionProtocolPdfTest {
     }
 
     private static String text(ElectionResult result) throws Exception {
+        return text(result, null);
+    }
+
+    private static String text(ElectionResult result, Instant credentialsVerifiedAt) throws Exception {
         byte[] pdf = ElectionProtocolPdf.render(new ElectionProtocolPdf.Data(7, "Wybory do KSK", ElectionKind.BODY,
             "KKW/1/2026", "Krajowa Komisja Wyborcza", "Krajowy Sąd Koleżeński",
             Instant.parse("2026-12-08T14:00:00Z"), Instant.parse("2026-12-08T14:30:00Z"), LocalDate.of(2026, 12, 8),
-            null, true, result, "https://wybory.example.org", "abc123", "fp", Instant.parse("2026-12-08T16:00:00Z")));
+            null, true, result, "https://wybory.example.org", "abc123", "fp", Instant.parse("2026-12-08T16:00:00Z"),
+            credentialsVerifiedAt));
 
         assertThat(new String(pdf, 0, 5, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
 
@@ -69,6 +74,15 @@ class ElectionProtocolPdfTest {
 
         assertThat(text).contains("Wybory do KSK", "wybrany(-a)", "KKW/2/2026", "75,0%", "16:00",
             "https://wybory.example.org/elections/abc123/").doesNotContain("PROJEKT");
+    }
+
+    @Test
+    void protocolStatesThatTheCredentialsStayedSecretOnlyWhenVerified() throws Exception {
+        ElectionResult result = result(ResultStatus.APPROVED, BallotMode.PLURALITY);
+
+        assertThat(text(result, Instant.parse("2026-12-08T12:15:00Z")).replaceAll("\\s+", " "))
+            .contains("nikt nie pobrał ich części prywatnej").contains("13:15");
+        assertThat(text(result)).doesNotContain("części prywatnej");
     }
 
     @Test

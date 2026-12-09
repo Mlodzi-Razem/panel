@@ -50,7 +50,7 @@ public interface BeleniosAdminClient {
 
     DraftStatus draftStatus(String uuid);
 
-    @Nullable String credentialAuthorityToken(String uuid);
+    void generateCredentials(String uuid);
 
     void validateDraft(String uuid, @Nullable String ifMatch);
 
@@ -113,6 +113,7 @@ public interface BeleniosAdminClient {
         boolean trusteesReady,
         boolean nhAndWeightsCompatible,
         boolean credentialAuthorityVisited,
+        boolean privateCredentialsDownloaded,
         boolean voterAuthenticationVisited,
         int trusteesSetupStep,
         @Nullable String restrictedModeError

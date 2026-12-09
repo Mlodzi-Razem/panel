@@ -66,7 +66,8 @@ final class ElectionProtocolPdf {
         @Nullable String votingSiteUrl,
         @Nullable String beleniosUuid,
         @Nullable String fingerprint,
-        Instant generatedAt
+        Instant generatedAt,
+        @Nullable Instant credentialsVerifiedAt
     ) {
     }
 
@@ -149,6 +150,11 @@ final class ElectionProtocolPdf {
             field(document, body, "Strona głosowania", site);
             field(document, body, "Identyfikator głosowania", data.beleniosUuid());
             field(document, body, "Odcisk wyborów", data.fingerprint());
+            if (data.credentialsVerifiedAt() != null) {
+                document.add(new Paragraph("Kody do głosowania wygenerował serwer głosowania; przed zatwierdzeniem nikt nie"
+                    + " pobrał ich części prywatnej (sprawdzono: " + DATE_TIME.format(data.credentialsVerifiedAt().atZone(ZONE))
+                    + ").", body));
+            }
             document.add(blank(body));
             document.add(blank(body));
 

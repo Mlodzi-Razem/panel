@@ -30,13 +30,12 @@ class BeleniosElectionMapperTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
-    void theDraftAsksForOneToKOfNWithGoogleAuthenticationAndACredentialAuthority() {
-        JsonNode draft = BeleniosElectionMapper.newDraft("Wybory", List.of("A", "B", "C"), true, 2, "Cezary");
+    void theDraftAsksForOneToKOfNWithGoogleAuthenticationAndServerCredentials() {
+        JsonNode draft = BeleniosElectionMapper.newDraft("Wybory", List.of("A", "B", "C"), true, 2);
 
         assertThat(draft.path("authentication").get(0).asString()).isEqualTo("Configured");
         assertThat(draft.path("authentication").get(1).asString()).isEqualTo("google");
-        assertThat(draft.path("questions").path("credential_authority").asString()).isEqualTo("Cezary");
-        assertThat(draft.path("questions").path("credential_authority").asString()).isNotEqualTo("server");
+        assertThat(draft.path("questions").path("credential_authority").asString()).isEqualTo("server");
 
         JsonNode question = draft.path("questions").path("questions").get(0);
 
@@ -48,7 +47,7 @@ class BeleniosElectionMapperTest {
 
     @Test
     void theMaximumNeverExceedsTheNumberOfAnswers() {
-        JsonNode draft = BeleniosElectionMapper.newDraft("Wybory", List.of("A"), false, 5, "Cezary");
+        JsonNode draft = BeleniosElectionMapper.newDraft("Wybory", List.of("A"), false, 5);
 
         assertThat(draft.path("questions").path("questions").get(0).path("max").asInt()).isEqualTo(1);
     }
@@ -57,7 +56,7 @@ class BeleniosElectionMapperTest {
     void anExistingDraftKeepsItsServerFieldsWhenTheContentIsReplaced() throws Exception {
         JsonNode current = JSON.readTree("{\"version\":1,\"owners\":[7],\"booth\":2,\"group\":\"X\",\"questions\":{}}");
 
-        JsonNode merged = BeleniosElectionMapper.withContent(current, "Wybory", List.of("A", "B"), false, 1, "Cezary");
+        JsonNode merged = BeleniosElectionMapper.withContent(current, "Wybory", List.of("A", "B"), false, 1);
 
         assertThat(merged.path("owners").get(0).asInt()).isEqualTo(7);
         assertThat(merged.path("booth").asInt()).isEqualTo(2);
@@ -94,8 +93,7 @@ class BeleniosElectionMapperTest {
 
     @Test
     void anAcceptanceBallotHasOneQuestionPerCandidateWithExactlyOneOfThreeAnswers() {
-        JsonNode draft = BeleniosElectionMapper.newAcceptanceDraft("Wybory", List.of("Alfa Pierwszy", "Beta Drugi"),
-            "Cezary");
+        JsonNode draft = BeleniosElectionMapper.newAcceptanceDraft("Wybory", List.of("Alfa Pierwszy", "Beta Drugi"));
         JsonNode questions = draft.path("questions").path("questions");
 
         assertThat(questions).hasSize(2);
@@ -112,7 +110,7 @@ class BeleniosElectionMapperTest {
             assertThat(question.path("max").asInt()).isEqualTo(1);
         }
 
-        assertThat(draft.path("questions").path("credential_authority").asString()).isEqualTo("Cezary");
+        assertThat(draft.path("questions").path("credential_authority").asString()).isEqualTo("server");
         assertThat(draft.path("authentication").get(1).asString()).isEqualTo("google");
     }
 
@@ -120,8 +118,7 @@ class BeleniosElectionMapperTest {
     void anExistingDraftKeepsItsServerFieldsWhenTheAcceptanceContentIsReplaced() throws Exception {
         JsonNode current = JSON.readTree("{\"version\":1,\"owners\":[7],\"booth\":2,\"questions\":{}}");
 
-        JsonNode merged = BeleniosElectionMapper.withAcceptanceContent(current, "Wybory", List.of("A", "B", "C"),
-            "Cezary");
+        JsonNode merged = BeleniosElectionMapper.withAcceptanceContent(current, "Wybory", List.of("A", "B", "C"));
 
         assertThat(merged.path("owners").get(0).asInt()).isEqualTo(7);
         assertThat(merged.path("questions").path("questions")).hasSize(3);

@@ -44,7 +44,6 @@ public interface ElectionBeleniosService {
 
     enum ParticipantTaskKind {
         TRUSTEE_KEYS,
-        CREDENTIALS,
         TRUSTEE_DECRYPTION
     }
 

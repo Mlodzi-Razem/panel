@@ -144,21 +144,30 @@ class HttpBeleniosAdminClientTest {
     }
 
     @Test
-    void readsTheCredentialAuthorityTokenAsTextOrJsonString() {
-        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/credentials/token"))
-            .willReturn(aResponse().withStatus(200).withBody("AbC123token\n")));
+    void generatesTheCredentialsWithAnEmptyJsonArray() {
+        server.stubFor(post(urlEqualTo("/api/elections/u1/draft/credentials/public"))
+            .willReturn(okJson("{}")));
 
-        assertThat(client().credentialAuthorityToken(UUID)).isEqualTo("AbC123token");
+        client().generateCredentials(UUID);
 
-        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/credentials/token"))
-            .willReturn(okJson("\"Xyz789\"")));
+        server.verify(1, postRequestedFor(urlEqualTo("/api/elections/u1/draft/credentials/public"))
+            .withHeader("Authorization", equalTo("Bearer tok-1"))
+            .withRequestBody(equalToJson("[]")));
+    }
 
-        assertThat(client().credentialAuthorityToken(UUID)).isEqualTo("Xyz789");
+    @Test
+    void readsWhetherThePrivateCredentialsWereDownloaded() {
+        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/status"))
+            .willReturn(okJson(BeleniosFixtures.text("draft-status.json"))));
 
-        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/credentials/token"))
-            .willReturn(okJson("null")));
+        assertThat(client().draftStatus(UUID).privateCredentialsDownloaded()).isFalse();
 
-        assertThat(client().credentialAuthorityToken(UUID)).isNull();
+        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/status"))
+            .willReturn(okJson(BeleniosFixtures.text("draft-status.json")
+                                              .replace("\"private_credentials_downloaded\": false",
+                                                  "\"private_credentials_downloaded\": true"))));
+
+        assertThat(client().draftStatus(UUID).privateCredentialsDownloaded()).isTrue();
     }
 
     @Test

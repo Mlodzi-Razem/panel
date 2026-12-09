@@ -84,7 +84,12 @@ class ElectionBeleniosTest extends ElectionTestBase {
     }
 
     private static BeleniosAdminClient.DraftStatus status(boolean trustees, boolean credentials) {
-        return new BeleniosAdminClient.DraftStatus(1, credentials, null, trustees, true, false, false, 1, null);
+        return status(trustees, credentials, false);
+    }
+
+    private static BeleniosAdminClient.DraftStatus status(boolean trustees, boolean credentials, boolean downloaded) {
+        return new BeleniosAdminClient.DraftStatus(1, credentials, null, trustees, true, false, downloaded, false, 1,
+            null);
     }
 
     private static JsonNode goodTrustees() {
@@ -132,7 +137,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
 
         assertThat(verified.beleniosUuid()).isEqualTo(UUID);
         assertThat(types(election.id())).contains("BELENIOS_DRAFT_CREATED", "BELENIOS_QUESTIONS_SET",
-            "BELENIOS_VOTERS_SET", "BELENIOS_TRUSTEES_SET", "BELENIOS_DATES_SET", "BELENIOS_VALIDATED", "SETUP_VERIFIED");
+            "BELENIOS_VOTERS_SET", "BELENIOS_TRUSTEES_SET", "CREDENTIALS_SECRECY_VERIFIED", "BELENIOS_DATES_SET", "BELENIOS_VALIDATED", "SETUP_VERIFIED");
         verify(CLIENT).setTrusteesThreshold(UUID, 0, "t1");
         verify(CLIENT).setTrusteesThreshold(UUID, 2, "t1");
         verify(CLIENT, times(3)).addTrustee(eq(UUID), anyString(), anyString(), eq("t1"));
@@ -147,7 +152,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
     }
 
     @Test
-    void theSetupWaitsForTheTrusteesAndTheCredentialAuthority() {
+    void theSetupWaitsForTheTrustees() {
         Election election = readyElection();
         when(CLIENT.draftStatus(UUID)).thenReturn(status(false, true));
 
@@ -163,6 +168,41 @@ class ElectionBeleniosTest extends ElectionTestBase {
         assertThat(belenios.setup(election.id(), chair.getId()).beleniosUuid()).isEqualTo(UUID);
         assertThat(types(election.id())).contains("BELENIOS_VALIDATED", "SETUP_VERIFIED");
         verify(CLIENT, times(1)).createDraft(any());
+    }
+
+    @Test
+    void theCredentialsAreGeneratedOnceAndTheirSecrecyIsRecordedBeforeTheValidation() {
+        Election election = readyElection();
+        when(CLIENT.draftStatus(UUID)).thenReturn(status(true, false)).thenReturn(status(true, true));
+
+        belenios.setup(election.id(), chair.getId());
+        belenios.setup(election.id(), chair.getId());
+
+        verify(CLIENT, times(1)).generateCredentials(UUID);
+
+        List<String> order = types(election.id());
+
+        assertThat(order).containsOnlyOnce("BELENIOS_CREDENTIALS_GENERATED", "CREDENTIALS_SECRECY_VERIFIED");
+        assertThat(order.indexOf("BELENIOS_VOTERS_SET")).isLessThan(order.indexOf("BELENIOS_CREDENTIALS_GENERATED"));
+        assertThat(order.indexOf("CREDENTIALS_SECRECY_VERIFIED")).isLessThan(order.indexOf("BELENIOS_VALIDATED"));
+    }
+
+    @Test
+    void downloadedPrivateCredentialsBlockTheElectionAndTheValidation() {
+        Election election = readyElection();
+        when(CLIENT.draftStatus(UUID)).thenReturn(status(true, true, true));
+
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId()))
+            .isInstanceOf(RuleViolationException.class)
+            .hasFieldOrPropertyWithValue("code", "CREDENTIALS_EXPOSED");
+        assertThat(types(election.id())).contains("SETUP_FAILED")
+            .doesNotContain("BELENIOS_VALIDATED", "CREDENTIALS_SECRECY_VERIFIED");
+        verify(CLIENT, never()).validateDraft(anyString(), any());
+        verify(CLIENT, never()).generateCredentials(anyString());
+
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId()))
+            .isInstanceOf(ConflictException.class)
+            .hasFieldOrPropertyWithValue("code", "SETUP_DEFECTIVE");
     }
 
     @Test
@@ -243,11 +283,6 @@ class ElectionBeleniosTest extends ElectionTestBase {
             new BeleniosAdminClient.DraftTrustees(BeleniosAdminClient.TrusteesMode.THRESHOLD, 2, List.of(
                 new BeleniosAdminClient.DraftTrustee(chairAddress, "Cezary", "tokChair", 1),
                 new BeleniosAdminClient.DraftTrustee(viceAddress, "Wiktor", "tokVice", 1))), "t2"));
-        when(CLIENT.credentialAuthorityToken(UUID)).thenReturn("tokCred");
-
-        List<ElectionTrustee> roles = elections.trustees(election.id());
-        boolean chairIsAuthority = roles.stream().anyMatch(t -> t.memberId() == chair.getId()
-            && t.role() == TrusteeRole.CREDENTIAL_AUTHORITY);
 
         ElectionBeleniosService.Participation forChair = belenios.participation(election.id(), chair.getId(), true);
 
@@ -258,10 +293,8 @@ class ElectionBeleniosTest extends ElectionTestBase {
             assertThat(task.done()).isFalse();
         });
         assertThat(forChair.tasks().stream().anyMatch(t -> t.url().contains("tokVice"))).isFalse();
-        assertThat(forChair.tasks().stream()
-            .anyMatch(t -> t.url().equals("https://wybory.test/credauth#generate/u1/tokCred")))
-            .isEqualTo(chairIsAuthority);
-        assertThat(forChair.toString()).doesNotContain("tokChair", "tokCred");
+        assertThat(forChair.tasks()).hasSize(1);
+        assertThat(forChair.toString()).doesNotContain("tokChair");
 
         ElectionBeleniosService.Participation forCandidate = belenios.participation(election.id(), kandydat.getId(),
             false);

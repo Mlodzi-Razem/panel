@@ -273,7 +273,7 @@ export const turnoutSchema = z.object({
 });
 export type Turnout = z.infer<typeof turnoutSchema>;
 
-export const participantTaskKinds = ['TRUSTEE_KEYS', 'CREDENTIALS', 'TRUSTEE_DECRYPTION'] as const;
+export const participantTaskKinds = ['TRUSTEE_KEYS', 'TRUSTEE_DECRYPTION'] as const;
 
 export const participationSchema = z.object({
     progress: z.object({

@@ -34,7 +34,7 @@ public final class TrusteeRules {
     public record Candidate(long memberId, boolean commissionChair, boolean itProxy, boolean candidateInElection) {
     }
 
-    public static long credentialAuthority(List<Candidate> candidates) {
+    public static void validate(List<Candidate> candidates) {
         if (candidates.size() != TRUSTEE_COUNT) {
             throw new RuleViolationException("TRUSTEES_COUNT_INVALID",
                 "Exactly " + TRUSTEE_COUNT + " commission members are the trustees of an election");
@@ -57,15 +57,6 @@ public final class TrusteeRules {
                     "A candidate of the election cannot be its trustee");
             }
         }
-
-        List<Candidate> chairs = candidates.stream().filter(Candidate::commissionChair).toList();
-
-        if (chairs.size() != 1) {
-            throw new RuleViolationException("TRUSTEES_CHAIR_REQUIRED",
-                "Exactly one trustee must be the chair of the commission: the chair is the credential authority");
-        }
-
-        return chairs.getFirst().memberId();
     }
 
     public static int threshold(int trustees) {
@@ -80,7 +71,7 @@ public final class TrusteeRules {
     public record Member(long memberId, boolean chair, boolean viceChair, boolean candidate, boolean itProxy) {
     }
 
-    public record Appointment(List<Long> trustees, long credentialAuthority, int threshold, List<Long> excluded) {
+    public record Appointment(List<Long> trustees, int threshold, List<Long> excluded) {
     }
 
     public static Appointment appoint(List<Member> commission) {
@@ -102,17 +93,12 @@ public final class TrusteeRules {
 
         threshold(serving.size());
 
-        Member authority = serving.stream().filter(Member::chair).findFirst()
-                                  .or(() -> serving.stream().filter(Member::viceChair).findFirst())
-                                  .orElseThrow(() -> new RuleViolationException("CREDENTIAL_AUTHORITY_UNAVAILABLE",
-                                      "Neither the chair nor the vice-chair of the commission can issue the credentials"));
-
-        List<Member> chosen = new ArrayList<>(List.of(authority));
-        serving.stream().filter(m -> m != authority && (m.chair() || m.viceChair())).forEach(chosen::add);
+        List<Member> chosen = new ArrayList<>();
+        serving.stream().filter(m -> m.chair() || m.viceChair()).forEach(chosen::add);
         serving.stream().filter(m -> !m.chair() && !m.viceChair()).forEach(chosen::add);
 
         List<Long> trustees = chosen.stream().limit(TRUSTEE_COUNT).map(Member::memberId).sorted().toList();
 
-        return new Appointment(trustees, authority.memberId(), threshold(trustees.size()), List.copyOf(excluded));
+        return new Appointment(trustees, threshold(trustees.size()), List.copyOf(excluded));
     }
 }
