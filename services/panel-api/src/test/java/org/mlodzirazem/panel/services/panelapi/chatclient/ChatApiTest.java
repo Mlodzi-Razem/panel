@@ -102,6 +102,30 @@ class ChatApiTest extends ApiTestSupport {
     }
 
     @Test
+    void peopleComeFromTheMemberRegistryWithoutAGrant() {
+        var zofia = newMember("Zofia", "Rozmowna", "mazowieckie");
+        jdbc.update("UPDATE members SET status = 'ACTIVE' WHERE id = ?", zofia.getId());
+
+        Res res = get(member, "/chat/people?q=ROZMOWN");
+
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.body().size()).isEqualTo(1);
+        assertThat(res.body().path(0).path("email").asString()).isEqualTo(zofia.getDomainEmail());
+        assertThat(res.body().path(0).path("name").asString()).contains("Zofia");
+        assertThat(res.body().path(0).size()).isEqualTo(2);
+    }
+
+    @Test
+    void peopleIgnoreShortQueriesAndOrganAddresses() {
+        var board = board("mazowieckie");
+        jdbc.update("UPDATE bodies SET email = 'zo-czat@example.org' WHERE id = ?", board.getId());
+
+        assertThat(get(member, "/chat/people?q=r").body().size()).isZero();
+        assertThat(get(member, "/chat/people").body().size()).isZero();
+        assertThat(get(member, "/chat/people?q=zo-czat").body().size()).isZero();
+    }
+
+    @Test
     void messagesAreReturnedNewestFirst() {
         connect();
         json(WireMock.get(urlPathEqualTo("/v1/spaces/AAA/messages")), """

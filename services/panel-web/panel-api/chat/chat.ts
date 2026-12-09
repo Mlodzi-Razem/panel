@@ -17,6 +17,7 @@
 
 import * as z from "zod";
 import { apiCall } from "@/panel-api/members/client";
+import { contactsSchema } from "@/panel-api/mailbox/types";
 import {
     directResultSchema,
     messagePageSchema,
@@ -66,3 +67,6 @@ export const markSpaceRead = (space: string) =>
 
 export const openDirect = (body: DirectBody) =>
     apiCall({method: 'POST', path: '/chat/direct', body}, directResultSchema);
+
+export const listPeople = (q: string) =>
+    apiCall({method: 'GET', path: '/chat/people', query: {q}}, contactsSchema);

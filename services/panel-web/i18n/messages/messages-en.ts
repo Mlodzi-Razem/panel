@@ -2457,7 +2457,8 @@ const enMessages = {
         clearSearch: "Clear search",
         refresh: "Refresh",
         newChat: "New chat",
-        newChatEmail: "Email address",
+        newChatEmail: "To",
+        newChatPeople: "People",
         newChatOpen: "Open",
         otherChannels: "Other channels",
         tabs: {

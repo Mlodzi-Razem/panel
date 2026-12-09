@@ -663,6 +663,44 @@ $narrow: 900px;
     }
 }
 
+.personPicker {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+}
+
+.personList {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-2);
+
+    li {
+        display: flex;
+        flex-direction: column;
+        padding: var(--space-2) var(--space-3);
+        cursor: pointer;
+
+        span {
+            font-size: 0.8rem;
+            color: var(--color-text-muted);
+        }
+
+        &[data-active="true"] {
+            background: var(--color-background-deep);
+        }
+    }
+}
+
 .newChatForm {
     display: flex;
     gap: var(--space-2);

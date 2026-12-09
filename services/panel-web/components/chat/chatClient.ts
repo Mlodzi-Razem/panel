@@ -16,6 +16,7 @@
  */
 
 import type { ChatMessage, ChatMessagePage, ChatReactionDetail, ChatSpacePage, ChatTeams } from "@/panel-api/chat/types";
+import type { MailContact } from "@/panel-api/mailbox/types";
 import { toRef } from "@/panel-api/chat/refs";
 
 export class ChatError extends Error {
@@ -96,5 +97,8 @@ export const markRead = (space: string) =>
 
 export const openDirect = (email: string) =>
     request<{ space: string }>('/direct', json('POST', {email}));
+
+export const fetchPeople = (q: string, signal?: AbortSignal) =>
+    request<MailContact[]>(`/people?q=${encodeURIComponent(q)}`, {signal});
 
 export const attachmentUrl = (attachment: string) => `${BASE}/attachments/${toRef(attachment)}`;
