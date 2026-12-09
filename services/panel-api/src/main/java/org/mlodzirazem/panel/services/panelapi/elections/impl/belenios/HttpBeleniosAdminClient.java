@@ -29,6 +29,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.net.HttpRetryException;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
@@ -239,6 +240,19 @@ class HttpBeleniosAdminClient implements BeleniosAdminClient {
             node.path("trustees_setup_step").asInt(0),
             variantName(node.path("restricted_mode_error"))
         );
+    }
+
+    @Override
+    public @Nullable String credentialAuthorityToken(String uuid) {
+        byte[] bytes = authorized("credentialAuthorityToken", HttpMethod.GET, "/elections/{uuid}/draft/credentials/token",
+            null, null, uuid);
+        String text = new String(bytes, StandardCharsets.UTF_8).strip();
+
+        if (text.startsWith("\"")) {
+            text = parse("credentialAuthorityToken", bytes).asString().strip();
+        }
+
+        return !"null".equals(text) && text.matches("[A-Za-z0-9_-]{1,200}") ? text : null;
     }
 
     @Override

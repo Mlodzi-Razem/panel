@@ -721,6 +721,7 @@ const plMessages: typeof enMessages = {
         SEATS_FULL_REQUIRED: "Pełny skład organu jest wymagany.",
         SEATS_INVALID: "Liczba miejsc jest niespójna.",
         SETUP_DEFECTIVE: "Przygotowanie głosowania nie powiodło się i nie można go powtórzyć.",
+        SETUP_AWAITING_PARTICIPANTS: "Powiernicy i wydawca poświadczeń nie skończyli jeszcze swojej części w systemie głosowania.",
         SETUP_NOT_VERIFIED: "Przygotowanie głosowania nie zostało zweryfikowane.",
         TALLY_INVALID: "Liczba głosów nie może być ujemna.",
         TALLY_NOT_READY: "Wynik nie jest jeszcze opublikowany.",

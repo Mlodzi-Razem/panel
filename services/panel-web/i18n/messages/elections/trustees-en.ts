@@ -49,6 +49,12 @@ const trusteesEn = {
         tally: "Count the votes",
         tallyConfirm: "Counting is irreversible. Count the votes?",
         fetchResult: "Fetch the result",
+        progress: {trustees: "Trustee keys", credentials: "Voter credentials"},
+    },
+    tasks: {
+        title: "Your tasks in the voting system",
+        kinds: {TRUSTEE_KEYS: "Trustee key", CREDENTIALS: "Voter credentials", TRUSTEE_DECRYPTION: "Result decryption"},
+        open: "Open",
     },
     turnout: {
         title: "Turnout",

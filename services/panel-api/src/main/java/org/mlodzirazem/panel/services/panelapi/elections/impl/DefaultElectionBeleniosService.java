@@ -45,6 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -71,6 +72,7 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
     private final ElectionEventLog eventLog;
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
+    private final ElectionProtocolProperties site;
 
     @Override
     public Election setup(long electionId, long actorMemberId) {
@@ -183,6 +185,15 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
 
             belenios.putAutoDates(draft, new BeleniosAdminClient.AutoDates(open, close, null, null), current.version());
         });
+
+        if (!eventLog.exists(electionId, ElectionEventType.BELENIOS_VALIDATED)) {
+            BeleniosAdminClient.DraftStatus status = belenios.draftStatus(draft);
+
+            if (!status.trusteesReady() || !status.credentialsReady()) {
+                throw new ConflictException("SETUP_AWAITING_PARTICIPANTS",
+                    "The trustees and the credential authority have not finished their part on the voting server");
+            }
+        }
 
         step(electionId, ElectionEventType.BELENIOS_VALIDATED, actorMemberId, Map.of(),
             () -> belenios.validateDraft(draft, belenios.draft(draft).version()));
@@ -324,6 +335,62 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         }
 
         return results.record(electionId, new TallyInput(votes, parsed.blank(), turnout.voted()), actorMemberId);
+    }
+
+    @Override
+    public Participation participation(long electionId, long memberId, boolean commission) {
+        Election election = elections.get(electionId);
+        String uuid = election.beleniosUuid();
+        boolean preparing = uuid != null && election.state() == ElectionState.READY
+            && !eventLog.exists(electionId, ElectionEventType.BELENIOS_VALIDATED);
+        BeleniosAdminClient.DraftStatus status = preparing ? belenios.draftStatus(uuid) : null;
+        SetupProgress progress = commission && status != null
+            ? new SetupProgress(status.trusteesReady(), status.credentialsReady())
+            : null;
+        List<ElectionTrustee> mine = elections.trustees(electionId).stream()
+                                              .filter(t -> t.memberId() == memberId)
+                                              .toList();
+
+        if (uuid == null || mine.isEmpty() || site.votingSiteUrl().isEmpty()) {
+            return new Participation(progress, List.of());
+        }
+
+        boolean trustee = mine.stream().anyMatch(t -> t.role() == TrusteeRole.TRUSTEE);
+        boolean authority = mine.stream().anyMatch(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY);
+        String address = memberLogins(mine.subList(0, 1)).get(memberId);
+        List<ParticipantTask> tasks = new ArrayList<>();
+
+        if (status != null && trustee) {
+            belenios.draftTrustees(uuid).value().trustees().stream()
+                    .filter(t -> t.token() != null && address.equalsIgnoreCase(t.address()))
+                    .findFirst()
+                    .ifPresent(t -> tasks.add(new ParticipantTask(ParticipantTaskKind.TRUSTEE_KEYS,
+                        link("trustee#generate", uuid, t.token()), status.trusteesReady())));
+        }
+
+        if (status != null && authority) {
+            String token = belenios.credentialAuthorityToken(uuid);
+
+            if (token != null) {
+                tasks.add(new ParticipantTask(ParticipantTaskKind.CREDENTIALS, link("credauth#generate", uuid, token),
+                    status.credentialsReady()));
+            }
+        }
+
+        if (trustee && election.state() == ElectionState.VOTING_CLOSED
+            && belenios.electionStatus(uuid).value().phase() == BeleniosAdminClient.ElectionPhase.ENCRYPTED_TALLY) {
+            belenios.partialDecryptions(uuid).trustees().stream()
+                    .filter(t -> address.equalsIgnoreCase(t.address()))
+                    .findFirst()
+                    .ifPresent(t -> tasks.add(new ParticipantTask(ParticipantTaskKind.TRUSTEE_DECRYPTION,
+                        link("trustee#decrypt", uuid, t.token()), t.done())));
+        }
+
+        return new Participation(progress, List.copyOf(tasks));
+    }
+
+    private String link(String page, String uuid, String token) {
+        return site.votingSiteUrl() + "/" + page + "/" + uuid + "/" + token;
     }
 
     @Override

@@ -51,6 +51,12 @@ const trusteesPl: typeof trusteesEn = {
         tally: "Policz głosy",
         tallyConfirm: "Liczenia głosów nie można cofnąć. Policzyć głosy?",
         fetchResult: "Pobierz wynik",
+        progress: {trustees: "Klucze powierników", credentials: "Poświadczenia wyborców"},
+    },
+    tasks: {
+        title: "Twoje zadania w systemie głosowania",
+        kinds: {TRUSTEE_KEYS: "Klucz powiernika", CREDENTIALS: "Poświadczenia wyborców", TRUSTEE_DECRYPTION: "Odszyfrowanie wyniku"},
+        open: "Otwórz",
     },
     turnout: {
         title: "Frekwencja",

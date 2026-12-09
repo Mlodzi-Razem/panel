@@ -141,6 +141,7 @@ export const accessSchema = z.object({
     canRead: z.boolean(),
     canManage: z.boolean(),
     commission: z.boolean(),
+    participant: z.boolean().default(false),
 });
 export type Access = z.infer<typeof accessSchema>;
 
@@ -270,6 +271,21 @@ export const turnoutSchema = z.object({
     rollSize: z.number(),
 });
 export type Turnout = z.infer<typeof turnoutSchema>;
+
+export const participantTaskKinds = ['TRUSTEE_KEYS', 'CREDENTIALS', 'TRUSTEE_DECRYPTION'] as const;
+
+export const participationSchema = z.object({
+    progress: z.object({
+        trusteesReady: z.boolean(),
+        credentialsReady: z.boolean(),
+    }).nullish(),
+    tasks: z.array(z.object({
+        kind: z.enum(participantTaskKinds),
+        url: z.string(),
+        done: z.boolean(),
+    })),
+});
+export type Participation = z.infer<typeof participationSchema>;
 
 export type CreateElectionInput = {
     title?: string;

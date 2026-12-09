@@ -50,6 +50,8 @@ public interface BeleniosAdminClient {
 
     DraftStatus draftStatus(String uuid);
 
+    @Nullable String credentialAuthorityToken(String uuid);
+
     void validateDraft(String uuid, @Nullable String ifMatch);
 
     Versioned<AutoDates> autoDates(String uuid);

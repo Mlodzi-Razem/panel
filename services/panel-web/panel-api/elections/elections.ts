@@ -42,6 +42,8 @@ import {
     ParityDeclarationInput,
     ParityOverview,
     parityOverviewSchema,
+    Participation,
+    participationSchema,
     RollSummary,
     rollSummarySchema,
     ScheduleInput,
@@ -133,6 +135,9 @@ export const beleniosResult = (id: number): Promise<ApiResult<ElectionResult>> =
 
 export const getBeleniosTurnout = (id: number): Promise<ApiResult<Turnout>> =>
     apiCall({method: 'GET', path: `${base(id)}/belenios/turnout`}, turnoutSchema);
+
+export const getBeleniosParticipation = (id: number): Promise<ApiResult<Participation>> =>
+    apiCall({method: 'GET', path: `${base(id)}/belenios/participation`}, participationSchema);
 
 export async function fetchElectionProtocol(electionId: number): Promise<Response> {
     const session = await getPanelServerSession();

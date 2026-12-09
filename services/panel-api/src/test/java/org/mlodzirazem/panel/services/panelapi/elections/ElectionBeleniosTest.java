@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@TestPropertySource(properties = "panel.elections.protocol.voting-site-url=https://wybory.test/")
 class ElectionBeleniosTest extends ElectionTestBase {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String UUID = "u1";
@@ -77,6 +79,11 @@ class ElectionBeleniosTest extends ElectionTestBase {
         when(CLIENT.autoDates(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
             new BeleniosAdminClient.AutoDates(null, null, null, null), "a1"));
         when(CLIENT.trustees(UUID)).thenReturn(goodTrustees());
+        when(CLIENT.draftStatus(UUID)).thenReturn(status(true, true));
+    }
+
+    private static BeleniosAdminClient.DraftStatus status(boolean trustees, boolean credentials) {
+        return new BeleniosAdminClient.DraftStatus(1, credentials, null, trustees, true, false, false, 1, null);
     }
 
     private static JsonNode goodTrustees() {
@@ -136,6 +143,66 @@ class ElectionBeleniosTest extends ElectionTestBase {
 
         verify(CLIENT, times(1)).createDraft(any());
         verify(CLIENT, times(1)).validateDraft(anyString(), any());
+    }
+
+    @Test
+    void theSetupWaitsForTheTrusteesAndTheCredentialAuthority() {
+        Election election = readyElection();
+        when(CLIENT.draftStatus(UUID)).thenReturn(status(false, true));
+
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId()))
+            .isInstanceOf(ConflictException.class)
+            .hasFieldOrPropertyWithValue("code", "SETUP_AWAITING_PARTICIPANTS");
+        assertThat(types(election.id())).contains("BELENIOS_DATES_SET")
+            .doesNotContain("BELENIOS_VALIDATED", "SETUP_FAILED");
+        verify(CLIENT, never()).validateDraft(anyString(), any());
+
+        when(CLIENT.draftStatus(UUID)).thenReturn(status(true, true));
+
+        assertThat(belenios.setup(election.id(), chair.getId()).beleniosUuid()).isEqualTo(UUID);
+        assertThat(types(election.id())).contains("BELENIOS_VALIDATED", "SETUP_VERIFIED");
+        verify(CLIENT, times(1)).createDraft(any());
+    }
+
+    @Test
+    void eachParticipantSeesOnlyTheirOwnLinks() {
+        Election election = readyElection();
+        when(CLIENT.draftStatus(UUID)).thenReturn(status(false, false));
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId())).isInstanceOf(ConflictException.class);
+
+        String chairAddress = jdbc.queryForObject("SELECT lower(domain_email) FROM members WHERE id = ?", String.class,
+            chair.getId());
+        String viceAddress = jdbc.queryForObject("SELECT lower(domain_email) FROM members WHERE id = ?", String.class,
+            vice.getId());
+        when(CLIENT.draftTrustees(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.DraftTrustees(BeleniosAdminClient.TrusteesMode.THRESHOLD, 2, List.of(
+                new BeleniosAdminClient.DraftTrustee(chairAddress, "Cezary", "tokChair", 1),
+                new BeleniosAdminClient.DraftTrustee(viceAddress, "Wiktor", "tokVice", 1))), "t2"));
+        when(CLIENT.credentialAuthorityToken(UUID)).thenReturn("tokCred");
+
+        List<ElectionTrustee> roles = elections.trustees(election.id());
+        boolean chairIsAuthority = roles.stream().anyMatch(t -> t.memberId() == chair.getId()
+            && t.role() == TrusteeRole.CREDENTIAL_AUTHORITY);
+
+        ElectionBeleniosService.Participation forChair = belenios.participation(election.id(), chair.getId(), true);
+
+        assertThat(forChair.progress()).isEqualTo(new ElectionBeleniosService.SetupProgress(false, false));
+        assertThat(forChair.tasks()).anySatisfy(task -> {
+            assertThat(task.kind()).isEqualTo(ElectionBeleniosService.ParticipantTaskKind.TRUSTEE_KEYS);
+            assertThat(task.url()).isEqualTo("https://wybory.test/trustee#generate/u1/tokChair");
+            assertThat(task.done()).isFalse();
+        });
+        assertThat(forChair.tasks().stream().anyMatch(t -> t.url().contains("tokVice"))).isFalse();
+        assertThat(forChair.tasks().stream()
+            .anyMatch(t -> t.url().equals("https://wybory.test/credauth#generate/u1/tokCred")))
+            .isEqualTo(chairIsAuthority);
+        assertThat(forChair.toString()).doesNotContain("tokChair", "tokCred");
+
+        ElectionBeleniosService.Participation forCandidate = belenios.participation(election.id(), kandydat.getId(),
+            false);
+
+        assertThat(forCandidate.progress()).isNull();
+        assertThat(forCandidate.tasks()).isEmpty();
     }
 
     @Test

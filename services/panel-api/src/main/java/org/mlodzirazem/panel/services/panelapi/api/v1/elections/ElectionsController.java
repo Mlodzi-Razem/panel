@@ -55,6 +55,7 @@ import org.mlodzirazem.panel.services.panelapi.elections.UpdateElection;
 import org.mlodzirazem.panel.services.panelapi.elections.VerificationDecision;
 import org.mlodzirazem.panel.services.panelapi.elections.VerifyCandidacy;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.permission.PermissionType;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -178,7 +179,7 @@ public class ElectionsController {
     ) {
     }
 
-    public record Access(boolean canRead, boolean canManage, boolean commission) {
+    public record Access(boolean canRead, boolean canManage, boolean commission, boolean participant) {
     }
 
     public record ElectionDetail(
@@ -231,8 +232,11 @@ public class ElectionsController {
         Election election = voterReadable(caller, electionId);
         boolean commission = canRead(caller, election);
 
-        return new ElectionDetail(election, elections.questions(electionId), elections.trustees(electionId),
-            new Access(true, canManage(caller, election), commission),
+        List<ElectionTrustee> trustees = elections.trustees(electionId);
+        boolean participant = trustees.stream().anyMatch(t -> t.memberId() == caller.id());
+
+        return new ElectionDetail(election, elections.questions(electionId), trustees,
+            new Access(true, canManage(caller, election), commission, participant),
             commission ? elections.roll(electionId) : null,
             ElectionPlanning.timeline(election.schedule()),
             commission ? belenios.setupStatus(electionId) : List.of());
@@ -494,6 +498,24 @@ public class ElectionsController {
         manageable(caller, electionId);
 
         return belenios.fetchResult(electionId, caller.id());
+    }
+
+    @GetMapping("/elections/{id}/belenios/participation")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ResponseEntity<ElectionBeleniosService.Participation> beleniosParticipation(
+        @PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        Election election = elections.get(electionId);
+        boolean commission = canRead(caller, election);
+        boolean trustee = elections.trustees(electionId).stream().anyMatch(t -> t.memberId() == caller.id());
+
+        if (!commission && !trustee) {
+            throw new ForbiddenException("ELECTIONS_READ is required for this election");
+        }
+
+        return ResponseEntity.ok()
+                             .cacheControl(CacheControl.noStore())
+                             .body(belenios.participation(electionId, caller.id(), commission));
     }
 
     @GetMapping("/elections/{id}/belenios/turnout")
