@@ -87,6 +87,10 @@ export function DownloadButton({href, children}: React.PropsWithChildren<{ href:
     return <a href={href} className={styles.linkButton} download>{children}</a>;
 }
 
+export function ExternalButton({href, children}: React.PropsWithChildren<{ href: string }>) {
+    return <a href={href} className={styles.linkButton} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+
 export function LinkButton({href, primary = false, children}: React.PropsWithChildren<{
     href: string;
     primary?: boolean;

@@ -144,6 +144,24 @@ class HttpBeleniosAdminClientTest {
     }
 
     @Test
+    void readsTheCredentialAuthorityTokenAsTextOrJsonString() {
+        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/credentials/token"))
+            .willReturn(aResponse().withStatus(200).withBody("AbC123token\n")));
+
+        assertThat(client().credentialAuthorityToken(UUID)).isEqualTo("AbC123token");
+
+        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/credentials/token"))
+            .willReturn(okJson("\"Xyz789\"")));
+
+        assertThat(client().credentialAuthorityToken(UUID)).isEqualTo("Xyz789");
+
+        server.stubFor(get(urlEqualTo("/api/elections/u1/draft/credentials/token"))
+            .willReturn(okJson("null")));
+
+        assertThat(client().credentialAuthorityToken(UUID)).isNull();
+    }
+
+    @Test
     void persistent401FailsAfterOneRetryWithoutLeakingSecrets() {
         server.stubFor(get(urlEqualTo("/api/elections/u1/draft/status")).willReturn(aResponse().withStatus(401)));
 

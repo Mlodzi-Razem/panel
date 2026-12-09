@@ -24,9 +24,9 @@ import type { CommissionMember } from "@/components/elections/trustees/TrusteesF
 import type { ElectionTabProps } from "@/components/elections/tabProps";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { FormattedDate } from "@/components/members/format";
-import { Badge, Card, DescriptionList, DownloadButton, Muted, TableWrap } from "@/components/page/Page";
+import { Badge, Card, DescriptionList, DownloadButton, ExternalButton, Muted, TableWrap } from "@/components/page/Page";
 import type { Tone } from "@/components/page/Page";
-import { getElectionResult, getBeleniosTurnout } from "@/panel-api/elections/elections";
+import { getBeleniosParticipation, getElectionResult, getBeleniosTurnout } from "@/panel-api/elections/elections";
 import type { ElectionResult, ResultStatus } from "@/panel-api/elections/types";
 import { getBody } from "@/panel-api/members/bodies";
 
@@ -192,10 +192,16 @@ export async function TrusteesTab(props: ElectionTabProps): Promise<React.ReactN
     const showTurnout = hasVoting && (state === 'VOTING' || state === 'VOTING_CLOSED' || state === 'RESULT_PUBLISHED');
     const showResult = state === 'VOTING_CLOSED' || state === 'RESULT_PUBLISHED';
 
-    const [turnout, result] = await Promise.all([
+    const showParticipation = hasVoting && (state === 'READY' || state === 'VOTING_CLOSED')
+        && (access.commission || access.participant);
+
+    const [turnout, result, participation] = await Promise.all([
         showTurnout ? getBeleniosTurnout(election.id) : Promise.resolve(null),
         showResult ? getElectionResult(election.id) : Promise.resolve(null),
+        showParticipation ? getBeleniosParticipation(election.id) : Promise.resolve(null),
     ]);
+    const progress = participation?.ok ? participation.data.progress : null;
+    const tasks = participation?.ok ? participation.data.tasks : [];
 
     const done = new Set(detail.setupSteps);
     const showBelenios = access.commission && state === 'READY' || state === 'VOTING' || state === 'VOTING_CLOSED' || done.size > 0;
@@ -209,18 +215,50 @@ export async function TrusteesTab(props: ElectionTabProps): Promise<React.ReactN
                 </div>
             </DescriptionList>}
             <ul>
-                {BELENIOS_STEPS.map(step => <li key={step}>
+                {BELENIOS_STEPS.map(step => <React.Fragment key={step}>
+                    {step === 'BELENIOS_VALIDATED' && progress && <>
+                        <li>
+                            {t("belenios.progress.trustees")}{' '}
+                            <Badge tone={progress.trusteesReady ? 'success' : 'warning'}>
+                                {progress.trusteesReady ? t("belenios.stepDone") : t("belenios.stepPending")}
+                            </Badge>
+                        </li>
+                        <li>
+                            {t("belenios.progress.credentials")}{' '}
+                            <Badge tone={progress.credentialsReady ? 'success' : 'warning'}>
+                                {progress.credentialsReady ? t("belenios.stepDone") : t("belenios.stepPending")}
+                            </Badge>
+                        </li>
+                    </>}
+                    <li>
                     {t(`belenios.steps.${step}`)}{' '}
                     <Badge tone={done.has(step) ? 'success' : 'muted'}>
                         {done.has(step) ? t("belenios.stepDone") : t("belenios.stepPending")}
                     </Badge>
-                </li>)}
+                    </li>
+                </React.Fragment>)}
             </ul>
             {access.canManage && <BeleniosActions electionId={election.id}
                                                   canSetup={state === 'READY' && !done.has('BELENIOS_VALIDATED')}
                                                   canSync={hasVoting && (state === 'READY' || state === 'VOTING')}
                                                   canTally={hasVoting && state === 'VOTING_CLOSED'}
                                                   canFetch={hasVoting && state === 'VOTING_CLOSED'}/>}
+        </Card>}
+        {participation && !participation.ok && <ApiErrorNotice error={participation.error}/>}
+        {tasks.length > 0 && <Card title={t("tasks.title")}>
+            <TableWrap>
+                <tbody>
+                    {tasks.map(task => <tr key={task.kind}>
+                        <td>{t(`tasks.kinds.${task.kind}`)}</td>
+                        <td>
+                            <Badge tone={task.done ? 'success' : 'warning'}>
+                                {task.done ? t("belenios.stepDone") : t("belenios.stepPending")}
+                            </Badge>
+                        </td>
+                        <td>{!task.done && <ExternalButton href={task.url}>{t("tasks.open")}</ExternalButton>}</td>
+                    </tr>)}
+                </tbody>
+            </TableWrap>
         </Card>}
         {turnout && (turnout.ok
             ? <Card title={t("turnout.title")}>

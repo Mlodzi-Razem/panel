@@ -16,6 +16,8 @@
  */
 package org.mlodzirazem.panel.services.panelapi.elections;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 public interface ElectionBeleniosService {
@@ -32,5 +34,26 @@ public interface ElectionBeleniosService {
     List<String> setupStatus(long electionId);
 
     record Turnout(int voted, int rollSize) {
+    }
+
+    Participation participation(long electionId, long memberId, boolean commission);
+
+    enum ParticipantTaskKind {
+        TRUSTEE_KEYS,
+        CREDENTIALS,
+        TRUSTEE_DECRYPTION
+    }
+
+    record ParticipantTask(ParticipantTaskKind kind, String url, boolean done) {
+        @Override
+        public String toString() {
+            return "ParticipantTask[kind=" + kind + ", done=" + done + ", url=***]";
+        }
+    }
+
+    record SetupProgress(boolean trusteesReady, boolean credentialsReady) {
+    }
+
+    record Participation(@Nullable SetupProgress progress, List<ParticipantTask> tasks) {
     }
 }
