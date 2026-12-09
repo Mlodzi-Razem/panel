@@ -22,6 +22,8 @@ import {
     draftResultSchema,
     grantSchema,
     labelSchema,
+    senderSchema,
+    sharedMailboxSchema,
     sendResultSchema,
     threadPageSchema,
     threadSchema,
@@ -32,6 +34,12 @@ import {
 
 export const listLabels = () =>
     apiCall({method: 'GET', path: '/mailbox/labels'}, z.array(labelSchema));
+
+export const listSharedMailboxes = () =>
+    apiCall({method: 'GET', path: '/mailbox/shared'}, z.array(sharedMailboxSchema));
+
+export const listSenders = () =>
+    apiCall({method: 'GET', path: '/mailbox/senders'}, z.array(senderSchema));
 
 export const listThreads = (query: Record<string, string>) =>
     apiCall({method: 'GET', path: '/mailbox/threads', query}, threadPageSchema);

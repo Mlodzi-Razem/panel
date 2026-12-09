@@ -26,6 +26,8 @@ import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Label;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ModifyRequest;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.OutgoingAttachment;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendRequest;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Sender;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SharedMailbox;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendResult;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadDetail;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadPage;
@@ -64,6 +66,10 @@ public interface MailboxService {
     Unread unread(long memberId);
 
     List<Contact> contacts(long memberId, @Nullable String query);
+
+    List<SharedMailbox> sharedMailboxes(long memberId);
+
+    List<Sender> senders(long memberId);
 
     default void invalidate(long memberId) {
     }

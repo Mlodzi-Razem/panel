@@ -26,12 +26,13 @@ import {
     PaperPlaneTiltIcon,
     StarIcon,
     TagIcon,
+    UsersThreeIcon,
     TrashIcon,
     WarningOctagonIcon,
     WarningIcon,
 } from "@phosphor-icons/react/ssr";
-import { isSystemFolder, SystemFolder } from "@/components/mailbox/format";
-import type { MailLabel } from "@/panel-api/mailbox/types";
+import { isSystemFolder, SHARED_PREFIX, SystemFolder } from "@/components/mailbox/format";
+import type { MailLabel, SharedMailbox } from "@/panel-api/mailbox/types";
 import styles from "./Mailbox.module.scss";
 
 const ICONS: Record<SystemFolder, React.ReactNode> = {
@@ -44,9 +45,10 @@ const ICONS: Record<SystemFolder, React.ReactNode> = {
     TRASH: <TrashIcon aria-hidden/>,
 };
 
-export default function FolderList({system, user, selected, onSelect, onCompose}: {
+export default function FolderList({system, user, shared, selected, onSelect, onCompose}: {
     system: MailLabel[];
     user: MailLabel[];
+    shared: SharedMailbox[];
     selected: string;
     onSelect: (id: string) => void;
     onCompose: () => void;
@@ -72,6 +74,20 @@ export default function FolderList({system, user, selected, onSelect, onCompose}
             <PencilSimpleLineIcon aria-hidden/> {t('newMessage')}
         </button>
         <ul>{system.map(item)}</ul>
+        {shared.length > 0 && <>
+            <p className={styles.foldersHeading}>{t('sharedHeading')}</p>
+            <ul>{shared.map(box => {
+                const id = `${SHARED_PREFIX}${box.address}`;
+                return <li key={id}>
+                    <button type="button" className={styles.folder} title={box.address}
+                            aria-current={id === selected ? 'page' : undefined}
+                            onClick={() => onSelect(id)}>
+                        <UsersThreeIcon aria-hidden/>
+                        <span>{box.name}</span>
+                    </button>
+                </li>;
+            })}</ul>
+        </>}
         {user.length > 0 && <>
             <p className={styles.foldersHeading}>{t('labelsHeading')}</p>
             <ul>{user.map(item)}</ul>

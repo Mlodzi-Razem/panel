@@ -25,12 +25,14 @@ import RichEditor from "@/components/mailbox/RichEditor";
 import {
     ComposePayload,
     discardDraft,
+    fetchSenders,
     MailError,
     saveDraft,
     sendMail,
 } from "@/components/mailbox/mailClient";
 import { EMAIL_PATTERN, formatSize, htmlToText } from "@/components/mailbox/format";
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_COUNT } from "@/panel-api/mailbox/limits";
+import type { MailSender } from "@/panel-api/mailbox/types";
 import { holdReload } from "@/components/pwa/reloadGuard";
 import styles from "./Mailbox.module.scss";
 
@@ -52,6 +54,7 @@ export type ComposeInit = {
     references?: string;
     bcc?: string[];
     draftId?: string;
+    from?: string;
     kept?: KeptAttachment[];
 };
 
@@ -89,6 +92,8 @@ export default function MailComposer({init, onClose, onSent}: {
     const [subject, setSubject] = useState(init.subject);
     const [files, setFiles] = useState<File[]>([]);
     const [kept, setKept] = useState<KeptAttachment[]>(init.kept ?? []);
+    const [senders, setSenders] = useState<MailSender[]>([]);
+    const [from, setFrom] = useState(init.from ?? '');
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const [saved, setSaved] = useState(false);
@@ -98,11 +103,23 @@ export default function MailComposer({init, onClose, onSent}: {
     const dirty = useRef(false);
     const busy = useRef(false);
     const finished = useRef(false);
-    const latest = useRef({to, cc, bcc, subject, kept});
+    const latest = useRef({to, cc, bcc, subject, kept, from});
 
     useEffect(() => {
-        latest.current = {to, cc, bcc, subject, kept};
+        latest.current = {to, cc, bcc, subject, kept, from};
     });
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchSenders(controller.signal)
+            .then(list => {
+                setSenders(list);
+                setFrom(current => (list.some(sender => sender.email.toLowerCase() === current.toLowerCase()
+                    && !sender.primary) ? current : ''));
+            })
+            .catch(() => undefined);
+        return () => controller.abort();
+    }, []);
 
     const payload = (): ComposePayload => {
         const html = editor.current?.innerHTML ?? '';
@@ -118,6 +135,7 @@ export default function MailComposer({init, onClose, onSent}: {
             ...(init.inReplyTo ? {inReplyTo: init.inReplyTo} : {}),
             ...(init.references ? {references: init.references} : {}),
             ...(draftId.current ? {draftId: draftId.current} : {}),
+            ...(state.from ? {from: state.from} : {}),
             ...(state.kept.length > 0
                 ? {keep: state.kept.map(({messageId, attachmentId}) => ({messageId, attachmentId}))}
                 : {}),
@@ -174,6 +192,7 @@ export default function MailComposer({init, onClose, onSent}: {
             subject: state.subject,
             bodyHtml: editor.current?.innerHTML ?? init.bodyHtml,
             kept: state.kept,
+            ...(state.from ? {from: state.from} : {}),
             ...(draftId.current ? {draftId: draftId.current} : {}),
         };
         try {
@@ -295,6 +314,18 @@ export default function MailComposer({init, onClose, onSent}: {
             </button>
         </header>
         <div className={styles.composerBody}>
+            {senders.length > 1 && <label className={styles.senderRow}>
+                <span>{t('from')}</span>
+                <select value={from} onChange={event => {
+                    setFrom(event.target.value);
+                    touch();
+                }}>
+                    {senders.map(sender => <option key={sender.email}
+                                                   value={sender.primary ? '' : sender.email}>
+                        {sender.name ? `${sender.name} <${sender.email}>` : sender.email}
+                    </option>)}
+                </select>
+            </label>}
             <RecipientField label={t('to')} values={to} autoFocus={init.mode === 'new' || init.mode === 'forward'}
                             onChange={next => {
                                 setTo(next);

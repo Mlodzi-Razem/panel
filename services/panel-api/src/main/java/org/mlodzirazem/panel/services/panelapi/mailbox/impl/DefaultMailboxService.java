@@ -41,6 +41,8 @@ import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ModifyReque
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.OutgoingAttachment;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendRequest;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendResult;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Sender;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SharedMailbox;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadDetail;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadPage;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadSummary;
@@ -82,6 +84,7 @@ class DefaultMailboxService implements MailboxService {
     private final Cache<Key, List<Label>> labelCache;
     private final Cache<Key, ThreadPage> pageCache;
     private final Cache<Key, Unread> unreadCache;
+    private final Cache<Key, List<Sender>> senderCache;
 
     DefaultMailboxService(GoogleUserTokens tokens, GmailClient client, ImageProxy images, AuditLog auditLog,
                           int cacheSeconds) {
@@ -99,6 +102,7 @@ class DefaultMailboxService implements MailboxService {
         Duration shortTtl = Duration.ofSeconds(Math.min(cacheSeconds, SHORT_CACHE_SECONDS));
         this.pageCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(shortTtl).build();
         this.unreadCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(shortTtl).build();
+        this.senderCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
         this.labelCache = Caffeine.newBuilder().maximumSize(500).expireAfterWrite(Duration.ofSeconds(cacheSeconds)).build();
     }
 
@@ -144,6 +148,10 @@ class DefaultMailboxService implements MailboxService {
     @Override
     public ThreadPage threads(long memberId, @Nullable String label, @Nullable String query, @Nullable String pageToken,
                               int size) {
+        if (ALL_MAIL.equals(label)) {
+            label = null;
+        }
+
         if (label != null && !label.isBlank()) {
             check(label, ID);
         }
@@ -322,7 +330,8 @@ class DefaultMailboxService implements MailboxService {
         String draftId = optional(request.draftId());
         GoogleAccess access = access(memberId);
         List<OutgoingAttachment> all = withKept(access, request, attachments);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, all, true);
+        From from = from(memberId, access, request.from());
+        MimeComposer.Composed composed = MimeComposer.compose(from.email(), from.name(), request, all, true);
         JsonNode sent = client.send(access, composed.bytes(), threadId);
 
         if (draftId != null) {
@@ -344,7 +353,8 @@ class DefaultMailboxService implements MailboxService {
         String threadId = optional(request.threadId());
         GoogleAccess access = access(memberId);
         List<OutgoingAttachment> all = withKept(access, request, attachments);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, all, false);
+        From from = from(memberId, access, request.from());
+        MimeComposer.Composed composed = MimeComposer.compose(from.email(), from.name(), request, all, false);
         JsonNode draft = client.createDraft(access, composed.bytes(), threadId);
         forget(memberId);
 
@@ -357,7 +367,8 @@ class DefaultMailboxService implements MailboxService {
         String threadId = optional(request.threadId());
         GoogleAccess access = access(memberId);
         List<OutgoingAttachment> all = withKept(access, request, attachments);
-        MimeComposer.Composed composed = MimeComposer.compose(access.email(), directory.name(memberId).orElse(null), request, all, false);
+        From from = from(memberId, access, request.from());
+        MimeComposer.Composed composed = MimeComposer.compose(from.email(), from.name(), request, all, false);
         JsonNode draft = client.updateDraft(access, draftId, composed.bytes(), threadId);
         forget(memberId);
 
@@ -422,6 +433,64 @@ class DefaultMailboxService implements MailboxService {
         return directory.search(query, CONTACT_LIMIT);
     }
 
+    @Override
+    public List<SharedMailbox> sharedMailboxes(long memberId) {
+        access(memberId);
+
+        return directory.sharedMailboxes(memberId);
+    }
+
+    @Override
+    public List<Sender> senders(long memberId) {
+        Key key = new Key(memberId, "senders");
+        List<Sender> cached = senderCache.getIfPresent(key);
+
+        if (cached != null) {
+            return cached;
+        }
+
+        GoogleAccess access = access(memberId);
+        List<Sender> found = new ArrayList<>();
+
+        for (JsonNode item : client.sendAs(access).path("sendAs")) {
+            String email = item.path("sendAsEmail").asString("").strip();
+            String status = item.path("verificationStatus").asString("accepted");
+
+            if (email.isEmpty() || !(status.isEmpty() || status.equalsIgnoreCase("accepted"))) {
+                continue;
+            }
+
+            found.add(new Sender(email, item.path("displayName").asString("").strip(),
+                item.path("isPrimary").asBoolean(false)));
+        }
+
+        found.sort(Comparator.<Sender>comparingInt(sender -> sender.primary() ? 0 : 1)
+            .thenComparing(Sender::email, String.CASE_INSENSITIVE_ORDER));
+        List<Sender> immutable = List.copyOf(found);
+        senderCache.put(key, immutable);
+
+        return immutable;
+    }
+
+    private record From(String email, @Nullable String name) {
+    }
+
+    private From from(long memberId, GoogleAccess access, @Nullable String requested) {
+        String own = directory.name(memberId).orElse(null);
+
+        if (requested == null || requested.isBlank() || requested.strip().equalsIgnoreCase(access.email())) {
+            return new From(access.email(), own);
+        }
+
+        for (Sender sender : senders(memberId)) {
+            if (sender.email().equalsIgnoreCase(requested.strip())) {
+                return new From(sender.email(), sender.name().isBlank() ? own : sender.name());
+            }
+        }
+
+        throw MailboxException.invalid("SENDER_NOT_ALLOWED", "The sender is not one of the mailbox aliases");
+    }
+
     private GoogleAccess access(long memberId) {
         return tokens.access(memberId, SCOPES).orElseThrow(MailboxException::grantRequired);
     }
@@ -436,6 +505,7 @@ class DefaultMailboxService implements MailboxService {
         unreadCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
         summaries.asMap().keySet().removeIf(k -> k.memberId() == memberId);
         labelCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
+        senderCache.asMap().keySet().removeIf(k -> k.memberId() == memberId);
     }
 
     private DraftResult draftResult(GoogleAccess access, JsonNode draft, boolean withContent) {
@@ -532,6 +602,7 @@ class DefaultMailboxService implements MailboxService {
         return directory.nameByEmail(address.email()).map(name -> new Address(name, address.email())).orElse(address);
     }
 
+    static final String ALL_MAIL = "ALL";
     static final int CONTACT_LIMIT = 10;
     static final int GMAIL_CONCURRENCY = 6;
 

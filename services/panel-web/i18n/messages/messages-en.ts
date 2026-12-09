@@ -107,6 +107,7 @@ const enMessages = {
         newMessage: "New message",
         foldersLabel: "Folders",
         labelsHeading: "Labels",
+        sharedHeading: "Shared mailboxes",
         folders: {
             INBOX: "Inbox",
             SENT: "Sent",
@@ -146,6 +147,7 @@ const enMessages = {
             markUnread: "Mark as unread",
         },
         message: {
+            from: "From",
             to: "To",
             cc: "Cc",
             expand: "Expand message",

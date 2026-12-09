@@ -114,6 +114,18 @@ export const contactsSchema = z.union([
     z.object({contacts: z.array(contactSchema)}).transform(value => value.contacts),
 ]);
 
+export const sharedMailboxSchema = z.object({
+    bodyId: z.number(),
+    name: z.string(),
+    address: z.string(),
+});
+
+export const senderSchema = z.object({
+    email: z.string(),
+    name: z.string().nullish().transform(value => value ?? ''),
+    primary: z.boolean().default(false),
+});
+
 export const GRANT_STATUSES = ['MISSING', 'CONNECTED', 'REAUTH_REQUIRED', 'REVOKED'] as const;
 
 export const grantSchema = z.object({
@@ -133,6 +145,7 @@ export const composeBodySchema = z.object({
     inReplyTo: z.string().max(998).optional(),
     references: z.string().max(8000).optional(),
     draftId: z.string().max(128).optional(),
+    from: z.string().min(3).max(320).optional(),
     keep: z.array(z.object({
         messageId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
         attachmentId: z.string().regex(/^[A-Za-z0-9_.:-]{1,2048}$/),
@@ -152,6 +165,8 @@ export type MailAttachment = z.infer<typeof attachmentSchema>;
 export type MailMessage = z.infer<typeof messageSchema>;
 export type MailThread = z.infer<typeof threadSchema>;
 export type MailContact = z.infer<typeof contactSchema>;
+export type SharedMailbox = z.infer<typeof sharedMailboxSchema>;
+export type MailSender = z.infer<typeof senderSchema>;
 export type SendResult = z.infer<typeof sendResultSchema>;
 export type DraftResult = z.infer<typeof draftResultSchema>;
 export type GrantInfo = z.infer<typeof grantSchema>;

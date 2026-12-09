@@ -63,6 +63,10 @@ class GmailClient {
         return json(access, HttpMethod.GET, API + "/labels", List.of(), null);
     }
 
+    JsonNode sendAs(GoogleAccess access) {
+        return json(access, HttpMethod.GET, API + "/settings/sendAs", List.of(), null);
+    }
+
     JsonNode label(GoogleAccess access, String id) {
         return json(access, HttpMethod.GET, API + "/labels/{id}", List.of(), null, id);
     }

@@ -108,6 +108,7 @@ const plMessages: typeof enMessages = {
         newMessage: "Nowa wiadomość",
         foldersLabel: "Foldery",
         labelsHeading: "Etykiety",
+        sharedHeading: "Skrzynki wspólne",
         folders: {
             INBOX: "Skrzynka odbiorcza",
             SENT: "Wysłane",
@@ -147,6 +148,7 @@ const plMessages: typeof enMessages = {
             markUnread: "Oznacz jako nieprzeczytane",
         },
         message: {
+            from: "Od",
             to: "Do",
             cc: "DW",
             expand: "Rozwiń wiadomość",
