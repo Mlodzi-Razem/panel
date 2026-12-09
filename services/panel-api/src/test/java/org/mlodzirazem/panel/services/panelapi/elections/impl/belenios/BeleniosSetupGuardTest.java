@@ -18,6 +18,7 @@ package org.mlodzirazem.panel.services.panelapi.elections.impl.belenios;
 
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 
@@ -36,8 +37,28 @@ class BeleniosSetupGuardTest {
     }
 
     @Test
-    void rejectsServerAsMixedTrustee() {
-        assertThat(codes("trustees-server-mixed.json", 3, 2)).containsExactly(BeleniosSetupGuard.Code.SERVER_TRUSTEE);
+    void acceptsTheServerKeyThatBeleniosAddsNextToTheThresholdSet() {
+        assertThat(codes("trustees-server-mixed.json", 3, 2)).isEmpty();
+    }
+
+    @Test
+    void rejectsTheServerKeyWithoutTheThresholdSet() throws Exception {
+        JsonNode serverOnly = JsonMapper.builder().build()
+            .readTree("[[\"Single\",{\"public_key\":\"pk1\",\"name\":\"server\"}]]");
+
+        assertThat(BeleniosSetupGuard.check(serverOnly, 3, 2)).extracting(BeleniosSetupGuard.Violation::code)
+            .contains(BeleniosSetupGuard.Code.SERVER_TRUSTEE, BeleniosSetupGuard.Code.NO_THRESHOLD_MODE);
+    }
+
+    @Test
+    void rejectsTwoServerKeys() throws Exception {
+        String server = "[\"Single\",{\"public_key\":\"pk1\",\"name\":\"server\"}]";
+        JsonNode mixed = BeleniosFixtures.json("trustees-server-mixed.json");
+        JsonNode twice = JsonMapper.builder().build().readTree("[" + server + "," + mixed.get(1).toString() + ","
+            + server + "]");
+
+        assertThat(BeleniosSetupGuard.check(twice, 3, 2)).extracting(BeleniosSetupGuard.Violation::code)
+            .containsExactly(BeleniosSetupGuard.Code.SERVER_TRUSTEE);
     }
 
     @Test

@@ -51,6 +51,7 @@ public final class BeleniosSetupGuard {
         }
 
         int pedersenSets = 0;
+        int serverKeys = 0;
         boolean serverReported = false;
 
         for (JsonNode kind : trustees) {
@@ -59,7 +60,7 @@ public final class BeleniosSetupGuard {
 
             if ("Single".equals(type)) {
                 if (isServer(body.path("name"))) {
-                    serverReported = report(violations, serverReported);
+                    serverKeys++;
                 } else {
                     violations.add(new Violation(Code.BASIC_TRUSTEE_PRESENT,
                         "A single-key (basic mode) trustee is present"));
@@ -74,6 +75,10 @@ public final class BeleniosSetupGuard {
 
         if (pedersenSets == 0) {
             violations.add(new Violation(Code.NO_THRESHOLD_MODE, "Threshold mode is not used"));
+        }
+
+        if (serverKeys > 1 || (serverKeys == 1 && pedersenSets == 0)) {
+            report(violations, serverReported);
         }
 
         if (pedersenSets > 1) {
