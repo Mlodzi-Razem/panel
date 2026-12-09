@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import java.sql.Types;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -68,6 +69,15 @@ class ElectionEventLog {
                             .single();
 
         return count > 0;
+    }
+
+    @Nullable Instant firstOccurrence(long electionId, ElectionEventType type) {
+        return jdbc.sql("SELECT MIN(created_at) FROM election_events WHERE election_id = :election AND event_type = :type")
+                   .param("election", electionId)
+                   .param("type", type.name())
+                   .query(Instant.class)
+                   .optional()
+                   .orElse(null);
     }
 
     static String payload(Collection<String> fields, Map<String, Long> ids) {

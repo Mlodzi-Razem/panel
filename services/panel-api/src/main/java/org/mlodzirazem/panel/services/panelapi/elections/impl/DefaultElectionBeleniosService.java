@@ -64,6 +64,7 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         ElectionEventType.BELENIOS_DRAFT_CREATED,
         ElectionEventType.BELENIOS_QUESTIONS_SET,
         ElectionEventType.BELENIOS_VOTERS_SET,
+        ElectionEventType.BELENIOS_CREDENTIALS_GENERATED,
         ElectionEventType.BELENIOS_TRUSTEES_SET,
         ElectionEventType.BELENIOS_DATES_SET,
         ElectionEventType.BELENIOS_VALIDATED,
@@ -108,10 +109,6 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
 
         List<ElectionTrustee> trustees = elections.trustees(electionId);
         List<ElectionTrustee> serving = trustees.stream().filter(t -> t.role() == TrusteeRole.TRUSTEE).toList();
-        ElectionTrustee authority = trustees.stream().filter(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY)
-                                            .findFirst()
-                                            .orElseThrow(() -> new RuleViolationException("TRUSTEES_NOT_SET",
-                                                "The trustees of the election are not set"));
         int threshold = TrusteeRules.threshold(serving.size());
         ElectionQuestion question = elections.questions(electionId).stream()
                                              .filter(q -> Long.valueOf(parameters.targetBodyId()).equals(q.bodyId()))
@@ -130,9 +127,9 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
 
         if (uuid == null) {
             uuid = belenios.createDraft(mode == BallotMode.ACCEPTANCE
-                ? BeleniosElectionMapper.newAcceptanceDraft(election.title(), answers, authority.memberName())
+                ? BeleniosElectionMapper.newAcceptanceDraft(election.title(), answers)
                 : BeleniosElectionMapper.newDraft(election.title(), answers, parameters.blankVote(),
-                    parameters.seatsToFill(), authority.memberName()));
+                    parameters.seatsToFill()));
             String created = uuid;
 
             tx.executeWithoutResult(s -> {
@@ -151,10 +148,9 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
             BeleniosAdminClient.Versioned<JsonNode> current = belenios.draft(draft);
 
             belenios.putDraft(draft, mode == BallotMode.ACCEPTANCE
-                ? BeleniosElectionMapper.withAcceptanceContent(current.value(), election.title(), answers,
-                    authority.memberName())
+                ? BeleniosElectionMapper.withAcceptanceContent(current.value(), election.title(), answers)
                 : BeleniosElectionMapper.withContent(current.value(), election.title(), answers,
-                    parameters.blankVote(), parameters.seatsToFill(), authority.memberName()), current.version());
+                    parameters.blankVote(), parameters.seatsToFill()), current.version());
         });
 
         List<String> logins = rollLogins(electionId);
@@ -167,6 +163,12 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
                                                      .map(l -> new BeleniosAdminClient.Voter(l, null, 1L))
                                                      .toList(), current.version());
             });
+
+        step(electionId, ElectionEventType.BELENIOS_CREDENTIALS_GENERATED, actorMemberId, Map.of(), () -> {
+            if (!belenios.draftStatus(draft).credentialsReady()) {
+                belenios.generateCredentials(draft);
+            }
+        });
 
         Map<Long, String> addresses = memberLogins(serving);
 
@@ -194,10 +196,26 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         if (!eventLog.exists(electionId, ElectionEventType.BELENIOS_VALIDATED)) {
             BeleniosAdminClient.DraftStatus status = belenios.draftStatus(draft);
 
-            if (!status.trusteesReady() || !status.credentialsReady()) {
-                throw new ConflictException("SETUP_AWAITING_PARTICIPANTS",
-                    "The trustees and the credential authority have not finished their part on the voting server");
+            if (status.privateCredentialsDownloaded()) {
+                tx.executeWithoutResult(s -> eventLog.log(electionId, ElectionEventType.SETUP_FAILED, actorMemberId,
+                    List.of("CREDENTIALS_DOWNLOADED"), Map.of(), null, null));
+
+                throw new RuleViolationException("CREDENTIALS_EXPOSED",
+                    "The private credentials were downloaded from the voting server; cancel the election and create a new one");
             }
+
+            if (!status.trusteesReady()) {
+                throw new ConflictException("SETUP_AWAITING_PARTICIPANTS",
+                    "The trustees have not finished creating their keys on the voting server");
+            }
+
+            if (!status.credentialsReady()) {
+                throw new ConflictException("SETUP_AWAITING_PARTICIPANTS",
+                    "The voter credentials are not ready on the voting server");
+            }
+
+            tx.executeWithoutResult(s -> eventLog.log(electionId, ElectionEventType.CREDENTIALS_SECRECY_VERIFIED,
+                actorMemberId, List.of("privateCredentialsDownloaded"), Map.of(), null, null));
         }
 
         step(electionId, ElectionEventType.BELENIOS_VALIDATED, actorMemberId, Map.of(),
@@ -406,7 +424,6 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         }
 
         boolean trustee = mine.stream().anyMatch(t -> t.role() == TrusteeRole.TRUSTEE);
-        boolean authority = mine.stream().anyMatch(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY);
         String address = memberLogins(mine.subList(0, 1)).get(memberId);
         List<ParticipantTask> tasks = new ArrayList<>();
 
@@ -416,15 +433,6 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
                     .findFirst()
                     .ifPresent(t -> tasks.add(new ParticipantTask(ParticipantTaskKind.TRUSTEE_KEYS,
                         link("trustee#generate", uuid, t.token()), status.trusteesReady())));
-        }
-
-        if (status != null && authority) {
-            String token = belenios.credentialAuthorityToken(uuid);
-
-            if (token != null) {
-                tasks.add(new ParticipantTask(ParticipantTaskKind.CREDENTIALS, link("credauth#generate", uuid, token),
-                    status.credentialsReady()));
-            }
         }
 
         if (trustee && election.state() == ElectionState.VOTING_CLOSED

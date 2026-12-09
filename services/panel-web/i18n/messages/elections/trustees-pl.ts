@@ -40,6 +40,7 @@ const trusteesPl: typeof trusteesEn = {
             BELENIOS_DRAFT_CREATED: "Wybory utworzone",
             BELENIOS_QUESTIONS_SET: "Pytania ustawione",
             BELENIOS_VOTERS_SET: "Wyborcy ustawieni",
+            BELENIOS_CREDENTIALS_GENERATED: "Kody wyborców wygenerowane",
             BELENIOS_TRUSTEES_SET: "Powiernicy ustawieni",
             BELENIOS_DATES_SET: "Terminy ustawione",
             BELENIOS_VALIDATED: "Przygotowanie zatwierdzone",
@@ -55,7 +56,7 @@ const trusteesPl: typeof trusteesEn = {
     },
     tasks: {
         title: "Twoje zadania w systemie głosowania",
-        kinds: {TRUSTEE_KEYS: "Klucz powiernika", CREDENTIALS: "Poświadczenia wyborców", TRUSTEE_DECRYPTION: "Odszyfrowanie wyniku"},
+        kinds: {TRUSTEE_KEYS: "Klucz powiernika", TRUSTEE_DECRYPTION: "Odszyfrowanie wyniku"},
         open: "Otwórz",
     },
     turnout: {

@@ -147,10 +147,12 @@ const kkwEn = {
         BALLOT_MODE_SET: "Ballot type set",
         BELENIOS_QUESTIONS_SET: "Voting questions set",
         BELENIOS_VOTERS_SET: "Voting roll sent",
+        BELENIOS_CREDENTIALS_GENERATED: "Voting credentials generated",
         BELENIOS_TRUSTEES_SET: "Voting trustees set",
         BELENIOS_DATES_SET: "Voting dates set",
         BELENIOS_VALIDATED: "Voting setup validated",
         SETUP_FAILED: "Voting setup failed",
+        CREDENTIALS_SECRECY_VERIFIED: "Verified that nobody downloaded the private credentials",
         TALLY_RELEASED: "Tally released",
     },
 };

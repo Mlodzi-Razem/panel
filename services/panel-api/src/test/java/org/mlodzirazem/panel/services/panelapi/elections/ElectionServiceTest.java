@@ -179,31 +179,27 @@ class ElectionServiceTest extends ElectionTestBase {
     }
 
     @Test
-    void trusteesAreThreeCommissionMembersAndTheChairIsTheCredentialAuthority() {
+    void trusteesAreThreeCommissionMembersAndNobodyIsACredentialAuthority() {
         Election election = draft();
 
         assertCode(() -> elections.setTrustees(election.id(), List.of(chair.getId(), vice.getId()), chair.getId()),
             RuleViolationException.class, "TRUSTEES_COUNT_INVALID");
         assertCode(() -> elections.setTrustees(election.id(), List.of(chair.getId(), vice.getId(), kandydat.getId()),
             chair.getId()), RuleViolationException.class, "TRUSTEE_NOT_COMMISSION_MEMBER");
-        assertCode(() -> elections.setTrustees(election.id(),
-            List.of(vice.getId(), secretary.getId(), commissionMember.getId()), chair.getId()),
-            RuleViolationException.class, "TRUSTEES_CHAIR_REQUIRED");
 
         List<ElectionTrustee> trustees = elections.setTrustees(election.id(),
             List.of(secretary.getId(), chair.getId(), vice.getId()), chair.getId());
 
-        assertThat(trustees).hasSize(4);
+        assertThat(trustees).hasSize(3);
         assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.TRUSTEE).map(ElectionTrustee::memberId))
             .containsExactlyInAnyOrder(chair.getId(), vice.getId(), secretary.getId());
-        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY)
-                           .map(ElectionTrustee::memberId)).containsExactly(chair.getId());
+        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM election_trustees WHERE election_id = ?", Integer.class,
-            election.id())).isEqualTo(4);
+            election.id())).isEqualTo(3);
 
         elections.setTrustees(election.id(), List.of(chair.getId(), vice.getId(), commissionMember.getId()),
             chair.getId());
-        assertThat(elections.trustees(election.id())).hasSize(4);
+        assertThat(elections.trustees(election.id())).hasSize(3);
         assertThat(elections.trustees(election.id()).stream().map(ElectionTrustee::memberId))
             .doesNotContain(secretary.getId());
     }
@@ -270,8 +266,7 @@ class ElectionServiceTest extends ElectionTestBase {
 
         assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.TRUSTEE)).hasSize(3);
         assertThat(elections.get(election.id()).trusteeThreshold()).isEqualTo(2);
-        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY)
-                           .map(ElectionTrustee::memberId)).containsExactly(chair.getId());
+        assertThat(trustees.stream().filter(t -> t.role() == TrusteeRole.CREDENTIAL_AUTHORITY)).isEmpty();
         assertThat(move(election.id(), ElectionState.NOMINATIONS_OPEN).state())
             .isEqualTo(ElectionState.NOMINATIONS_OPEN);
     }

@@ -44,21 +44,20 @@ final class BeleniosElectionMapper {
     record Parsed(List<Integer> votes, @Nullable Integer blank) {
     }
 
-    static ObjectNode newDraft(String title, List<String> answers, boolean blank, int seats, String authority) {
-        return draft(template(title, answers, blank, seats, authority));
+    static ObjectNode newDraft(String title, List<String> answers, boolean blank, int seats) {
+        return draft(template(title, answers, blank, seats));
     }
 
-    static ObjectNode newAcceptanceDraft(String title, List<String> candidates, String authority) {
-        return draft(acceptanceTemplate(title, candidates, authority));
+    static ObjectNode newAcceptanceDraft(String title, List<String> candidates) {
+        return draft(acceptanceTemplate(title, candidates));
     }
 
-    static ObjectNode withContent(JsonNode current, String title, List<String> answers, boolean blank, int seats,
-                                  String authority) {
-        return withTemplate(current, template(title, answers, blank, seats, authority));
+    static ObjectNode withContent(JsonNode current, String title, List<String> answers, boolean blank, int seats) {
+        return withTemplate(current, template(title, answers, blank, seats));
     }
 
-    static ObjectNode withAcceptanceContent(JsonNode current, String title, List<String> candidates, String authority) {
-        return withTemplate(current, acceptanceTemplate(title, candidates, authority));
+    static ObjectNode withAcceptanceContent(JsonNode current, String title, List<String> candidates) {
+        return withTemplate(current, acceptanceTemplate(title, candidates));
     }
 
     private static ObjectNode draft(ObjectNode template) {
@@ -84,8 +83,8 @@ final class BeleniosElectionMapper {
         return draft;
     }
 
-    static ObjectNode template(String title, List<String> answers, boolean blank, int seats, String authority) {
-        ObjectNode template = shell(title, authority);
+    static ObjectNode template(String title, List<String> answers, boolean blank, int seats) {
+        ObjectNode template = shell(title);
 
         ObjectNode question = template.putArray("questions").addObject();
         ArrayNode list = question.putArray("answers");
@@ -99,8 +98,8 @@ final class BeleniosElectionMapper {
         return template;
     }
 
-    static ObjectNode acceptanceTemplate(String title, List<String> candidates, String authority) {
-        ObjectNode template = shell(title, authority);
+    static ObjectNode acceptanceTemplate(String title, List<String> candidates) {
+        ObjectNode template = shell(title);
         ArrayNode questions = template.putArray("questions");
 
         for (String candidate : candidates) {
@@ -117,12 +116,12 @@ final class BeleniosElectionMapper {
         return template;
     }
 
-    private static ObjectNode shell(String title, String authority) {
+    private static ObjectNode shell(String title) {
         ObjectNode template = JSON.createObjectNode();
         template.put("description", title);
         template.put("name", title);
         template.put("administrator", "Panel");
-        template.put("credential_authority", authority);
+        template.put("credential_authority", "server");
 
         return template;
     }

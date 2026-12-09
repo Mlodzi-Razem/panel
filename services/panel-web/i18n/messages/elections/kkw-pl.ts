@@ -149,10 +149,12 @@ const kkwPl: typeof kkwEn = {
         BALLOT_MODE_SET: "Ustalono rodzaj karty",
         BELENIOS_QUESTIONS_SET: "Przesłano pytania do głosowania",
         BELENIOS_VOTERS_SET: "Przesłano spis do głosowania",
+        BELENIOS_CREDENTIALS_GENERATED: "Wygenerowano kody do głosowania",
         BELENIOS_TRUSTEES_SET: "Przesłano powierników do głosowania",
         BELENIOS_DATES_SET: "Przesłano terminy głosowania",
         BELENIOS_VALIDATED: "Zatwierdzono konfigurację głosowania",
         SETUP_FAILED: "Konfiguracja głosowania nie powiodła się",
+        CREDENTIALS_SECRECY_VERIFIED: "Sprawdzono, że nikt nie pobrał prywatnych kodów",
         TALLY_RELEASED: "Udostępniono wyniki liczenia",
     },
 };

@@ -19,6 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.elections.impl;
 import lombok.RequiredArgsConstructor;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.elections.Election;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionEventType;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionParameters;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionProtocolService;
 import org.mlodzirazem.panel.services.panelapi.elections.ElectionResult;
@@ -40,6 +41,7 @@ class DefaultElectionProtocolService implements ElectionProtocolService {
     private final ElectionResultService results;
     private final TBodyRepository bodies;
     private final ElectionProtocolProperties properties;
+    private final ElectionEventLog eventLog;
     private final Clock clock;
 
     @Override
@@ -70,7 +72,8 @@ class DefaultElectionProtocolService implements ElectionProtocolService {
             properties.votingSiteUrl(),
             election.beleniosUuid(),
             election.electionFingerprint(),
-            clock.instant()));
+            clock.instant(),
+            eventLog.firstOccurrence(electionId, ElectionEventType.CREDENTIALS_SECRECY_VERIFIED)));
     }
 
     private String bodyName(long id) {

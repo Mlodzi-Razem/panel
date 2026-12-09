@@ -38,6 +38,7 @@ const trusteesEn = {
             BELENIOS_DRAFT_CREATED: "Election created",
             BELENIOS_QUESTIONS_SET: "Questions set",
             BELENIOS_VOTERS_SET: "Voters set",
+            BELENIOS_CREDENTIALS_GENERATED: "Voter credentials generated",
             BELENIOS_TRUSTEES_SET: "Trustees set",
             BELENIOS_DATES_SET: "Dates set",
             BELENIOS_VALIDATED: "Setup validated",
@@ -53,7 +54,7 @@ const trusteesEn = {
     },
     tasks: {
         title: "Your tasks in the voting system",
-        kinds: {TRUSTEE_KEYS: "Trustee key", CREDENTIALS: "Voter credentials", TRUSTEE_DECRYPTION: "Result decryption"},
+        kinds: {TRUSTEE_KEYS: "Trustee key", TRUSTEE_DECRYPTION: "Result decryption"},
         open: "Open",
     },
     turnout: {

@@ -4,6 +4,7 @@
   "trustees_ready": false,
   "nh_and_weights_compatible": true,
   "credential_authority_visited": true,
+  "private_credentials_downloaded": false,
   "voter_authentication_visited": false,
   "trustees_setup_step": 2,
   "restricted_mode_error": "NoThreshold"

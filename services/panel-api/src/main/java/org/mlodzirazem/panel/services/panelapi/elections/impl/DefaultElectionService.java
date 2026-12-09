@@ -336,7 +336,7 @@ class DefaultElectionService implements ElectionService {
                 candidates.contains(memberId)));
         }
 
-        long authority = TrusteeRules.credentialAuthority(checked);
+        TrusteeRules.validate(checked);
 
         jdbc.sql("DELETE FROM election_trustees WHERE election_id = :id").param("id", electionId).update();
 
@@ -344,7 +344,6 @@ class DefaultElectionService implements ElectionService {
             insertTrustee(electionId, memberId, TrusteeRole.TRUSTEE, actorMemberId);
         }
 
-        insertTrustee(electionId, authority, TrusteeRole.CREDENTIAL_AUTHORITY, actorMemberId);
         setThreshold(electionId, TrusteeRules.THRESHOLD);
 
         logEvent(electionId, ElectionEventType.TRUSTEES_SET, actorMemberId, List.of("trustees"), Map.of(), null, null);
@@ -1160,7 +1159,6 @@ class DefaultElectionService implements ElectionService {
             insertTrustee(electionId, memberId, TrusteeRole.TRUSTEE, actorMemberId);
         }
 
-        insertTrustee(electionId, appointment.credentialAuthority(), TrusteeRole.CREDENTIAL_AUTHORITY, actorMemberId);
         setThreshold(electionId, appointment.threshold());
 
         for (Long excluded : appointment.excluded()) {
@@ -1274,14 +1272,8 @@ class DefaultElectionService implements ElectionService {
                                .param("id", election.id())
                                .query(Integer.class)
                                .single();
-        Integer authorities = jdbc.sql("SELECT COUNT(*) FROM election_trustees WHERE election_id = :id"
-                + " AND role = 'CREDENTIAL_AUTHORITY'")
-                                  .param("id", election.id())
-                                  .query(Integer.class)
-                                  .single();
 
-        if (trustees < TrusteeRules.MIN_TRUSTEES || authorities != 1
-            || election.trusteeThreshold() != TrusteeRules.threshold(trustees)) {
+        if (trustees < TrusteeRules.MIN_TRUSTEES || election.trusteeThreshold() != TrusteeRules.threshold(trustees)) {
             throw new RuleViolationException("TRUSTEES_NOT_SET", "The trustees of the election are not set");
         }
 
