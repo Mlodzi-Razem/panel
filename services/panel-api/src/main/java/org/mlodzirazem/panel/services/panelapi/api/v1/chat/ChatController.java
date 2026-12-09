@@ -31,6 +31,8 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.React
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionRequest;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientService;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Contact;
+import org.mlodzirazem.panel.services.panelapi.mailbox.PeopleDirectory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -56,9 +58,12 @@ import java.util.List;
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "panel.chatclient.enabled", havingValue = "true")
 public class ChatController {
+    static final int PEOPLE_LIMIT = 10;
+
     private final CallerResolver callers;
     private final ChatClientService chat;
     private final ChatTeamsQuery teams;
+    private final PeopleDirectory people;
 
     @GetMapping("/spaces")
     public SpacePage spaces(@RequestParam(name = "pageToken", required = false) @Nullable String pageToken) {
@@ -121,6 +126,17 @@ public class ChatController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void read(@PathVariable("space") String space) {
         chat.markRead(callers.require().id(), space);
+    }
+
+    @GetMapping("/people")
+    public List<Contact> people(@RequestParam(name = "q", required = false) @Nullable String query) {
+        callers.require();
+
+        if (query == null || query.strip().length() < 2 || query.length() > 100) {
+            return List.of();
+        }
+
+        return people.search(query, PEOPLE_LIMIT);
     }
 
     @PostMapping("/direct")

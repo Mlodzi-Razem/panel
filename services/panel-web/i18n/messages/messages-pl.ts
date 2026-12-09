@@ -2458,7 +2458,8 @@ const plMessages: typeof enMessages = {
         clearSearch: "Wyczyść wyszukiwanie",
         refresh: "Odśwież",
         newChat: "Nowa rozmowa",
-        newChatEmail: "Adres e-mail",
+        newChatEmail: "Do",
+        newChatPeople: "Osoby",
         newChatOpen: "Otwórz",
         otherChannels: "Inne kanały",
         tabs: {

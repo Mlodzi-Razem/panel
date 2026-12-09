@@ -38,14 +38,32 @@ interface MailDirectory {
         }
 
         @Override
+        public List<Contact> people(String query, int limit) {
+            return List.of();
+        }
+
+        @Override
         public Optional<String> nameByEmail(String email) {
             return Optional.empty();
         }
     };
 
+    String MEMBER_CONTACTS = """
+        SELECT coalesce(nullif(btrim(preferred_name), ''), nullif(btrim(formal_name), ''), '') AS name,
+               domain_email AS email
+        FROM members
+        WHERE status = 'ACTIVE'
+          AND domain_email IS NOT NULL
+          AND (lower(coalesce(preferred_name, '')) LIKE :pattern ESCAPE '\\'
+               OR lower(coalesce(formal_name, '')) LIKE :pattern ESCAPE '\\'
+               OR lower(domain_email) LIKE :pattern ESCAPE '\\')
+        """;
+
     Optional<String> name(long memberId);
 
     List<Contact> search(String query, int limit);
+
+    List<Contact> people(String query, int limit);
 
     Optional<String> nameByEmail(String email);
 
@@ -68,14 +86,7 @@ interface MailDirectory {
 
                 return jdbc.sql("""
                         SELECT name, email FROM (
-                            SELECT coalesce(nullif(btrim(preferred_name), ''), nullif(btrim(formal_name), ''), '') AS name,
-                                   domain_email AS email
-                            FROM members
-                            WHERE status = 'ACTIVE'
-                              AND domain_email IS NOT NULL
-                              AND (lower(coalesce(preferred_name, '')) LIKE :pattern ESCAPE '\\'
-                                   OR lower(coalesce(formal_name, '')) LIKE :pattern ESCAPE '\\'
-                                   OR lower(domain_email) LIKE :pattern ESCAPE '\\')
+                            """ + MEMBER_CONTACTS + """
                             UNION
                             SELECT b.name AS name, btrim(b.email) AS email
                             FROM bodies b
@@ -93,6 +104,17 @@ interface MailDirectory {
                         ORDER BY name, email
                         LIMIT :limit
                         """)
+                    .param("pattern", pattern)
+                    .param("limit", limit)
+                    .query((rs, row) -> new Contact(rs.getString("name"), rs.getString("email")))
+                    .list();
+            }
+
+            @Override
+            public List<Contact> people(String query, int limit) {
+                String pattern = "%" + escape(query.strip().toLowerCase(Locale.ROOT)) + "%";
+
+                return jdbc.sql("SELECT name, email FROM (" + MEMBER_CONTACTS + ") found ORDER BY name, email LIMIT :limit")
                     .param("pattern", pattern)
                     .param("limit", limit)
                     .query((rs, row) -> new Contact(rs.getString("name"), rs.getString("email")))

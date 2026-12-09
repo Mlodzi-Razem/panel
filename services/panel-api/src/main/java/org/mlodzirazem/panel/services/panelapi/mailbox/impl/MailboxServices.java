@@ -21,6 +21,7 @@ import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxProperties;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxService;
+import org.mlodzirazem.panel.services.panelapi.mailbox.PeopleDirectory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 public final class MailboxServices {
@@ -31,5 +32,11 @@ public final class MailboxServices {
                                         JdbcClient jdbc) {
         return new DefaultMailboxService(tokens, new GmailClient(properties.gmailBaseUrl()),
             new ImageProxy(properties.imageProxyKey()), auditLog, MailDirectory.of(jdbc), properties.cacheSeconds());
+    }
+
+    public static PeopleDirectory people(JdbcClient jdbc) {
+        MailDirectory directory = MailDirectory.of(jdbc);
+
+        return directory::people;
     }
 }

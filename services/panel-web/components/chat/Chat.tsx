@@ -31,6 +31,7 @@ import { requestGoogleConsent } from "@/auth/googleGrant";
 import Conversation, { ConversationProblem } from "@/components/chat/Conversation";
 import SpaceList from "@/components/chat/SpaceList";
 import TeamList, { channelLabel, type TeamChannel, type TeamGroup } from "@/components/chat/TeamList";
+import PersonPicker from "@/components/chat/PersonPicker";
 import { ChatError, fetchSpaces, fetchTeams, openDirect } from "@/components/chat/chatClient";
 import { mergeSpaces, sortSpaces } from "@/components/chat/format";
 import { EmptyState } from "@/components/ui/Blocks";
@@ -134,8 +135,9 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
             .catch(error => setListProblem(problemOf(error)));
     }, [directEmail]);
 
-    const openByEmail = () => {
-        const address = email.trim();
+    const openByEmail = (picked?: { email: string; name: string | null }) => {
+        const address = (picked?.email ?? email).trim();
+        const shown = picked?.name ?? address;
         if (!address || opening) {
             return;
         }
@@ -144,7 +146,7 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
         openDirect(address)
             .then(result => {
                 setExtra(current => [
-                    {name: result.space, displayName: address, type: 'DIRECT_MESSAGE', unread: false},
+                    {name: result.space, displayName: shown, type: 'DIRECT_MESSAGE', unread: false},
                     ...current.filter(space => space.name !== result.space),
                 ]);
                 setTab('chats');
@@ -300,8 +302,8 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
                 event.preventDefault();
                 openByEmail();
             }}>
-                <input type="email" value={email} autoFocus maxLength={320} onChange={event => setEmail(event.target.value)}
-                       placeholder={t('newChatEmail')} aria-label={t('newChatEmail')}/>
+                <PersonPicker value={email} onChange={setEmail} label={t('newChatEmail')} listLabel={t('newChatPeople')}
+                              onPick={(address, name) => openByEmail({email: address, name})}/>
                 <button type="submit" className={styles.smallPrimary} disabled={opening || !email.trim()}>
                     {t('newChatOpen')}
                 </button>
