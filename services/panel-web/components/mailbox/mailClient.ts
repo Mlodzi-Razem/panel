@@ -20,8 +20,10 @@ import type {
     GrantInfo,
     MailContact,
     MailLabel,
+    MailSender,
     MailThread,
     SendResult,
+    SharedMailbox,
     ThreadPage,
 } from "@/panel-api/mailbox/types";
 
@@ -47,6 +49,7 @@ export type ComposePayload = {
     inReplyTo?: string;
     references?: string;
     draftId?: string;
+    from?: string;
     keep?: { messageId: string; attachmentId: string }[];
 };
 
@@ -83,6 +86,10 @@ function json(method: string, body: object): RequestInit {
 }
 
 export const fetchLabels = (signal?: AbortSignal) => request<MailLabel[]>('/labels', {signal});
+
+export const fetchShared = (signal?: AbortSignal) => request<SharedMailbox[]>('/shared', {signal});
+
+export const fetchSenders = (signal?: AbortSignal) => request<MailSender[]>('/senders', {signal});
 
 export const fetchThreads = (
     params: { label: string; q: string; pageToken?: string | null }, signal?: AbortSignal,

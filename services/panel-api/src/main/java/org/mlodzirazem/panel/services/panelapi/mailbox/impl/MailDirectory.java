@@ -19,6 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.mailbox.impl;
 
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Contact;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SharedMailbox;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.List;
@@ -46,6 +47,11 @@ interface MailDirectory {
         public Optional<String> nameByEmail(String email) {
             return Optional.empty();
         }
+
+        @Override
+        public List<SharedMailbox> sharedMailboxes(long memberId) {
+            return List.of();
+        }
     };
 
     String MEMBER_CONTACTS = """
@@ -66,6 +72,8 @@ interface MailDirectory {
     List<Contact> people(String query, int limit);
 
     Optional<String> nameByEmail(String email);
+
+    List<SharedMailbox> sharedMailboxes(long memberId);
 
     static MailDirectory of(JdbcClient jdbc) {
         return new MailDirectory() {
@@ -140,6 +148,34 @@ interface MailDirectory {
                     .param("email", email.strip().toLowerCase(Locale.ROOT))
                     .query(String.class)
                     .optional();
+            }
+
+            @Override
+            public List<SharedMailbox> sharedMailboxes(long memberId) {
+                return jdbc.sql("""
+                        SELECT DISTINCT ON (lower(g.address)) g.body_id, g.name, lower(g.address) AS address
+                        FROM body_memberships bm
+                                 JOIN (SELECT b.id AS body_id, b.name, btrim(b.email) AS address, 0 AS rank
+                                       FROM bodies b
+                                       WHERE b.email IS NOT NULL AND btrim(b.email) <> ''
+                                       UNION ALL
+                                       SELECT r.body_id, coalesce(nullif(btrim(r.label), ''), b.name), btrim(r.address), 1
+                                       FROM body_linked_resources r
+                                                JOIN bodies b ON b.id = r.body_id
+                                       WHERE r.kind IN ('GOOGLE_GROUP', 'SHARED_MAILBOX')) g ON g.body_id = bm.body_id
+                        WHERE bm.member_id = :member
+                          AND bm.status = 'ACTIVE'
+                          AND bm.valid_from <= CURRENT_DATE
+                          AND (bm.valid_to IS NULL OR bm.valid_to > CURRENT_DATE)
+                        ORDER BY lower(g.address), g.rank, g.body_id
+                        """)
+                    .param("member", memberId)
+                    .query((rs, row) -> new SharedMailbox(rs.getLong("body_id"), rs.getString("name"), rs.getString("address")))
+                    .list()
+                    .stream()
+                    .sorted(java.util.Comparator.comparing(SharedMailbox::name, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(SharedMailbox::address))
+                    .toList();
             }
 
             private static String escape(@Nullable String value) {

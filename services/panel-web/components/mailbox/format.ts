@@ -20,6 +20,13 @@ import type { MailAddress, MailLabel } from "@/panel-api/mailbox/types";
 export const SYSTEM_FOLDERS = ['INBOX', 'SENT', 'DRAFT', 'STARRED', 'IMPORTANT', 'SPAM', 'TRASH'] as const;
 export type SystemFolder = typeof SYSTEM_FOLDERS[number];
 
+export const SHARED_PREFIX = 'shared:';
+export const ALL_MAIL = 'ALL';
+
+export function sharedQuery(address: string): string {
+    return `(to:${address} OR from:${address} OR cc:${address} OR deliveredto:${address}) -in:spam -in:trash`;
+}
+
 export function isSystemFolder(id: string): id is SystemFolder {
     return (SYSTEM_FOLDERS as readonly string[]).includes(id);
 }

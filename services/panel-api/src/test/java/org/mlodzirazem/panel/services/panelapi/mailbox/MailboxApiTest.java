@@ -157,6 +157,27 @@ class MailboxApiTest extends ApiTestSupport {
     }
 
     @Test
+    void sharedMailboxesAreTheAddressesOfOrgansWithAnActiveSeat() {
+        connect();
+        var board = board("mazowieckie");
+        var other = board("slaskie");
+        jdbc.update("UPDATE bodies SET email = 'zo-mazowieckie@example.org' WHERE id = ?", board.getId());
+        jdbc.update("UPDATE bodies SET email = 'zo-slaskie@example.org' WHERE id = ?", other.getId());
+        jdbc.update("INSERT INTO body_linked_resources (body_id, kind, address, label) VALUES (?, 'SHARED_MAILBOX', 'skrzynka-zo@example.org', 'Skrzynka ZO')",
+            board.getId());
+        jdbc.update("INSERT INTO body_linked_resources (body_id, kind, address) VALUES (?, 'DRIVE_FOLDER', 'https://drive.example.org/x')",
+            board.getId());
+        grant(member, board, "COORDINATOR");
+
+        Res res = get(member, "/mailbox/shared");
+
+        assertThat(res.status()).isEqualTo(200);
+        java.util.List<String> addresses = new java.util.ArrayList<>();
+        res.body().forEach(item -> addresses.add(item.path("address").asString()));
+        assertThat(addresses).containsExactlyInAnyOrder("zo-mazowieckie@example.org", "skrzynka-zo@example.org");
+    }
+
+    @Test
     void throttlingBecomesServiceUnavailable() {
         connect();
         GMAIL.stubFor(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/labels/INBOX")).willReturn(aResponse().withStatus(429)));

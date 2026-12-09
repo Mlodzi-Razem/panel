@@ -105,13 +105,21 @@ public final class MailboxModels {
         @Nullable String inReplyTo,
         @Nullable String references,
         @Nullable String draftId,
-        @Nullable List<AttachmentRef> keep
+        @Nullable List<AttachmentRef> keep,
+        @Nullable String from
     ) {
         public SendRequest(@Nullable List<String> to, @Nullable List<String> cc, @Nullable List<String> bcc,
                            @Nullable String subject, @Nullable String html, @Nullable String text,
                            @Nullable String threadId, @Nullable String inReplyTo, @Nullable String references,
+                           @Nullable String draftId, @Nullable List<AttachmentRef> keep) {
+            this(to, cc, bcc, subject, html, text, threadId, inReplyTo, references, draftId, keep, null);
+        }
+
+        public SendRequest(@Nullable List<String> to, @Nullable List<String> cc, @Nullable List<String> bcc,
+                           @Nullable String subject, @Nullable String html, @Nullable String text,
+                           @Nullable String threadId, @Nullable String inReplyTo, @Nullable String references,
                            @Nullable String draftId) {
-            this(to, cc, bcc, subject, html, text, threadId, inReplyTo, references, draftId, null);
+            this(to, cc, bcc, subject, html, text, threadId, inReplyTo, references, draftId, null, null);
         }
     }
 
@@ -129,6 +137,12 @@ public final class MailboxModels {
     }
 
     public record Unread(int inbox) {
+    }
+
+    public record SharedMailbox(long bodyId, String name, String address) {
+    }
+
+    public record Sender(String email, String name, boolean primary) {
     }
 
     public record Contact(String name, String email) {

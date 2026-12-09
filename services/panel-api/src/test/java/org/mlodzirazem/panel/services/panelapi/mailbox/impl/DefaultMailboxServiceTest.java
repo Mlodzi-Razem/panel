@@ -36,6 +36,7 @@ import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Label;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ModifyRequest;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendRequest;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendResult;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Sender;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadDetail;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadPage;
 import org.mockito.ArgumentCaptor;
@@ -241,6 +242,59 @@ class DefaultMailboxServiceTest {
         assertThat(body.path("removeLabelIds").get(0).asString()).isEqualTo("UNREAD");
         GMAIL.verify(postRequestedFor(urlPathEqualTo(API + "/threads/t1/trash")));
         GMAIL.verify(postRequestedFor(urlPathEqualTo(API + "/threads/t1/untrash")));
+    }
+
+    private void stubSendAs() {
+        GMAIL.stubFor(get(urlPathEqualTo(API + "/settings/sendAs")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/json").withBody("{\"sendAs\":["
+                + "{\"sendAsEmail\":\"zk@mlodzirazem.org\",\"displayName\":\"Zarząd Krajowy\",\"verificationStatus\":\"accepted\"},"
+                + "{\"sendAsEmail\":\"me@mlodzirazem.org\",\"displayName\":\"\",\"isPrimary\":true},"
+                + "{\"sendAsEmail\":\"pending@mlodzirazem.org\",\"verificationStatus\":\"pending\"}]}")));
+    }
+
+    @Test
+    void sendersListsVerifiedAliasesWithPrimaryFirst() {
+        stubSendAs();
+
+        List<Sender> senders = service.senders(7);
+
+        assertThat(senders).extracting(Sender::email).containsExactly("me@mlodzirazem.org", "zk@mlodzirazem.org");
+        assertThat(senders.getFirst().primary()).isTrue();
+        assertThat(senders.get(1).name()).isEqualTo("Zarząd Krajowy");
+    }
+
+    @Test
+    void messageIsSentFromAVerifiedAliasOnly() throws Exception {
+        stubSendAs();
+        GMAIL.stubFor(post(urlPathEqualTo(API + "/messages/send")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/json").withBody("{\"id\":\"m9\",\"threadId\":\"t1\"}")));
+
+        service.send(7, new SendRequest(List.of("jan@example.org"), null, null, "Temat", null, "treść", null, null, null,
+            null, null, "ZK@mlodzirazem.org"), List.of());
+
+        LoggedRequest sent = GMAIL.findAll(postRequestedFor(urlPathEqualTo(API + "/messages/send"))).getFirst();
+        MimeMessage mime = new MimeMessage(Session.getInstance(new Properties()),
+            new ByteArrayInputStream(Base64.getUrlDecoder().decode(JSON.readTree(sent.getBodyAsString()).path("raw").asString())));
+        assertThat(mime.getFrom()[0].toString()).contains("zk@mlodzirazem.org").contains("Zarz");
+
+        assertThatThrownBy(() -> service.send(7, new SendRequest(List.of("jan@example.org"), null, null, "Temat", null,
+            "treść", null, null, null, null, null, "stranger@example.org"), List.of()))
+            .isInstanceOf(MailboxException.class);
+        assertThatThrownBy(() -> service.send(7, new SendRequest(List.of("jan@example.org"), null, null, "Temat", null,
+            "treść", null, null, null, null, null, "pending@mlodzirazem.org"), List.of()))
+            .isInstanceOf(MailboxException.class);
+    }
+
+    @Test
+    void allMailPseudoLabelSearchesWithoutALabelRestriction() {
+        GMAIL.stubFor(get(urlPathEqualTo(API + "/threads")).willReturn(aResponse()
+            .withHeader("Content-Type", "application/json").withBody("{\"threads\":[]}")));
+
+        service.threads(7, "ALL", "to:zk@mlodzirazem.org", null, 40);
+
+        GMAIL.verify(com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(urlPathEqualTo(API + "/threads"))
+            .withQueryParam("q", equalTo("to:zk@mlodzirazem.org"))
+            .withoutQueryParam("labelIds"));
     }
 
     @Test

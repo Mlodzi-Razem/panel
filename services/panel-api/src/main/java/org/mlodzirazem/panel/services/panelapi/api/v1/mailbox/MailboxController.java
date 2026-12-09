@@ -31,6 +31,8 @@ import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ModifyReque
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.OutgoingAttachment;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendRequest;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SendResult;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Sender;
+import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.SharedMailbox;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadDetail;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.ThreadPage;
 import org.mlodzirazem.panel.services.panelapi.mailbox.MailboxModels.Unread;
@@ -194,6 +196,16 @@ public class MailboxController {
     @GetMapping("/unread")
     public Unread unread() {
         return mailbox.unread(callers.require().id());
+    }
+
+    @GetMapping("/shared")
+    public List<SharedMailbox> shared() {
+        return mailbox.sharedMailboxes(callers.require().id());
+    }
+
+    @GetMapping("/senders")
+    public List<Sender> senders() {
+        return mailbox.senders(callers.require().id());
     }
 
     @GetMapping("/contacts")

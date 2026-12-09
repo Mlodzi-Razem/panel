@@ -32,10 +32,11 @@ import MailComposer, { ComposeInit, readComposeBackup } from "@/components/mailb
 import ReadingPane, { ThreadAction } from "@/components/mailbox/ReadingPane";
 import ThreadList from "@/components/mailbox/ThreadList";
 import { buildCompose, ComposeMode } from "@/components/mailbox/compose";
-import { sortedLabels, textToHtml } from "@/components/mailbox/format";
+import { ALL_MAIL, SHARED_PREFIX, sharedQuery, sortedLabels, textToHtml } from "@/components/mailbox/format";
 import {
     fetchDraftOfMessage,
     fetchLabels,
+    fetchShared,
     fetchThread,
     fetchThreads,
     MailError,
@@ -44,7 +45,7 @@ import {
 } from "@/components/mailbox/mailClient";
 import { MAILBOX_CHANGED_EVENT } from "@/components/mailbox/useMailUnread";
 import { EmptyState } from "@/components/ui/Blocks";
-import type { MailLabel, MailThread, ThreadSummary } from "@/panel-api/mailbox/types";
+import type { MailLabel, MailThread, SharedMailbox, ThreadSummary } from "@/panel-api/mailbox/types";
 import styles from "./Mailbox.module.scss";
 
 type Problem = 'grant' | 'throttled' | 'error' | null;
@@ -65,6 +66,14 @@ function problemOf(error: unknown): Problem {
     return 'error';
 }
 
+function listParams(label: string, query: string): { label: string; q: string } {
+    if (!label.startsWith(SHARED_PREFIX)) {
+        return {label, q: query};
+    }
+    const base = sharedQuery(label.slice(SHARED_PREFIX.length));
+    return {label: ALL_MAIL, q: query ? `${base} ${query}` : base};
+}
+
 function isAbort(error: unknown): boolean {
     return error instanceof DOMException && error.name === 'AbortError';
 }
@@ -73,6 +82,7 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
     const t = useTranslations('mailbox');
     const locale = useLocale();
     const [labels, setLabels] = useState<MailLabel[] | null>(null);
+    const [shared, setShared] = useState<SharedMailbox[]>([]);
     const [problem, setProblem] = useState<Problem>(null);
     const [label, setLabel] = useState('INBOX');
     const [queryInput, setQueryInput] = useState('');
@@ -135,7 +145,15 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
 
     useEffect(() => {
         const controller = new AbortController();
-        fetchThreads({label, q: query}, controller.signal)
+        fetchShared(controller.signal)
+            .then(setShared)
+            .catch(() => undefined);
+        return () => controller.abort();
+    }, [labelsTick]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchThreads(listParams(label, query), controller.signal)
             .then(page => setList({
                 key: listKey, threads: page.threads, next: page.nextPageToken ?? null, loadingMore: false, failed: false,
             }))
@@ -187,7 +205,7 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
         }
         const token = current.next;
         setList({...current, loadingMore: true});
-        fetchThreads({label, q: query, pageToken: token})
+        fetchThreads({...listParams(label, query), pageToken: token})
             .then(page => setList(latest => {
                 if (!latest || latest.key !== listKey) {
                     return latest;
@@ -355,7 +373,10 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
         flash(t('errors.generic'));
     };
 
-    const newMessage = () => openCompose({mode: 'new', to: [], cc: [], subject: '', bodyHtml: ''});
+    const newMessage = () => openCompose({
+        mode: 'new', to: [], cc: [], subject: '', bodyHtml: '',
+        ...(label.startsWith(SHARED_PREFIX) ? {from: label.slice(SHARED_PREFIX.length)} : {}),
+    });
 
     if (problem === 'grant') {
         return <div className={styles.blocked}>
@@ -372,7 +393,7 @@ export default function Mailbox({selfEmail}: { selfEmail: string }) {
 
     return <div className={styles.root} data-view={view}>
         <div className={styles.folderCol}>
-            <FolderList system={groups.system} user={groups.user} selected={label}
+            <FolderList system={groups.system} user={groups.user} shared={shared} selected={label}
                         onSelect={selectFolder} onCompose={newMessage}/>
         </div>
         <section className={styles.listCol} aria-label={t('listLabel')}>
