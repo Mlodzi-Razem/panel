@@ -17,6 +17,7 @@
 package org.mlodzirazem.panel.services.panelapi.elections.impl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
@@ -54,6 +55,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 class DefaultElectionBeleniosService implements ElectionBeleniosService {
@@ -226,6 +228,34 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
 
     @Override
     public Election sync(long electionId, long actorMemberId) {
+        return synchronize(electionId, actorMemberId);
+    }
+
+    @Override
+    public void syncOpenElections() {
+        List<Long> ids = jdbc.sql("""
+                SELECT id FROM elections
+                WHERE belenios_uuid IS NOT NULL AND state IN ('READY', 'VOTING')
+                ORDER BY id
+                """)
+            .query(Long.class)
+            .list();
+
+        for (Long id : ids) {
+            if (!latestSetupVerified(id)) {
+                continue;
+            }
+
+            try {
+                synchronize(id, null);
+            } catch (RuntimeException e) {
+                log.warn("Election {} synchronisation with the voting server failed: {}", id,
+                    e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private Election synchronize(long electionId, @Nullable Long actorMemberId) {
         Election election = elections.get(electionId);
         String uuid = election.beleniosUuid();
 
@@ -445,7 +475,7 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
             null));
     }
 
-    private void move(long electionId, ElectionState target, ElectionEventType type, long actorMemberId) {
+    private void move(long electionId, ElectionState target, ElectionEventType type, @Nullable Long actorMemberId) {
         tx.executeWithoutResult(s -> {
             jdbc.sql("UPDATE elections SET state = :state, updated_at = now() WHERE id = :id")
                 .param("state", target.name())

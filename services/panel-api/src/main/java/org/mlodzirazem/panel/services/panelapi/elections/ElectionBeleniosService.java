@@ -25,6 +25,8 @@ public interface ElectionBeleniosService {
 
     Election sync(long electionId, long actorMemberId);
 
+    void syncOpenElections();
+
     Election requestTally(long electionId, long actorMemberId);
 
     ElectionResult fetchResult(long electionId, long actorMemberId);
