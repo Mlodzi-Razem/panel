@@ -70,6 +70,8 @@ export const electionErrorsEn = {
     SEATS_FULL_REQUIRED: "The full number of seats is required.",
     SEATS_INVALID: "The number of seats is invalid.",
     SETUP_DEFECTIVE: "The voting setup is defective.",
+    VOTING_STILL_OPEN: "The voting is still open in the voting system.",
+    DECRYPTIONS_MISSING: "Not enough trustees have decrypted the result.",
     SETUP_AWAITING_PARTICIPANTS: "The trustees and the credential authority have not finished their part in the voting system yet.",
     SETUP_NOT_VERIFIED: "The voting setup has not been verified.",
     TALLY_INVALID: "The tally is invalid.",

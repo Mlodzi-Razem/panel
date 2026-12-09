@@ -72,6 +72,8 @@ export const electionErrorsPl: typeof electionErrorsEn = {
     SEATS_FULL_REQUIRED: "Pełna liczba miejsc jest wymagana.",
     SEATS_INVALID: "Liczba miejsc jest nieprawidłowa.",
     SETUP_DEFECTIVE: "Konfiguracja głosowania jest wadliwa.",
+    VOTING_STILL_OPEN: "Głosowanie w systemie głosowania jeszcze trwa.",
+    DECRYPTIONS_MISSING: "Za mało powierników odszyfrowało wynik.",
     SETUP_AWAITING_PARTICIPANTS: "Powiernicy i wydawca poświadczeń nie skończyli jeszcze swojej części w systemie głosowania.",
     SETUP_NOT_VERIFIED: "Konfiguracja głosowania nie została zweryfikowana.",
     TALLY_INVALID: "Zestawienie głosów jest nieprawidłowe.",
