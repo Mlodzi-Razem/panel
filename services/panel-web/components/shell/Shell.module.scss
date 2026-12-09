@@ -445,6 +445,16 @@ $mobile: 767px;
     }
 }
 
+.item svg.itemExternal {
+    width: 0.9rem;
+    height: 0.9rem;
+    color: var(--color-text-muted);
+
+    [data-collapsed="true"] & {
+        display: none;
+    }
+}
+
 .itemBadge {
     min-width: 1.375rem;
     height: 1.375rem;

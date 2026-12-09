@@ -81,6 +81,10 @@ const plMessages: typeof enMessages = {
         eventsEmpty: "Brak nadchodzących wydarzeń.",
         demoData: "Dane demonstracyjne.",
     },
+    mentions: {
+        title: "Wzmianki",
+        empty: "Nikt Cię jeszcze nie oznaczył.",
+    },
     notifications: {
         title: "Powiadomienia",
         preferences: "Ustawienia powiadomień",
@@ -390,6 +394,12 @@ const plMessages: typeof enMessages = {
         recruitment: "Rekrutacja",
         mail: "Poczta",
         chat: "Czat",
+        mentions: "Wzmianki",
+        tasks: "Zadania",
+        calendar: "Kalendarz",
+        wiki: "Wiki",
+        files: "Pliki",
+        opensInNewTab: "(otwiera się w nowej karcie)",
         mailUnread: "Nieprzeczytane wiadomości: {count}",
         pendingCount: "Oczekujące: {count}",
         toggleMenu: "Pokaż lub ukryj menu",
@@ -2465,6 +2475,7 @@ const plMessages: typeof enMessages = {
         tabs: {
             label: "Widoki listy",
             teams: "Zespoły",
+            mentions: "Wzmianki",
             chats: "Rozmowy",
         },
         channel: {

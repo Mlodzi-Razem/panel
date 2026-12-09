@@ -22,7 +22,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { XIcon } from "@phosphor-icons/react/ssr";
+import { ArrowSquareOutIcon, XIcon } from "@phosphor-icons/react/ssr";
 import mrLogo from "@/assets/mr-logo.svg";
 import { useMailUnread } from "@/components/mailbox/useMailUnread";
 import { NAV_ICONS } from "@/components/shell/navIcons";
@@ -65,7 +65,18 @@ export default function SideNav({groups, collapsed, drawerOpen, mobile, onClose}
                 <hr className={styles.groupRule} aria-hidden/>
                 <ul>
                     {group.items.map(item => <li key={item.href}>
-                        <Link href={item.href}
+                        {item.external
+                            ? <a href={item.href}
+                                 className={styles.item}
+                                 target="_blank"
+                                 rel="noopener noreferrer"
+                                 title={collapsed ? t(item.labelKey) : undefined}>
+                                {NAV_ICONS[item.icon]}
+                                <span className={styles.itemLabel}>{t(item.labelKey)}</span>
+                                <ArrowSquareOutIcon aria-hidden className={styles.itemExternal}/>
+                                <span className={styles.srOnly}>{t('opensInNewTab')}</span>
+                            </a>
+                            : <Link href={item.href}
                               className={styles.item}
                               title={collapsed ? t(item.labelKey) : undefined}
                               aria-current={item.href === active ? 'page' : undefined}>
@@ -79,7 +90,7 @@ export default function SideNav({groups, collapsed, drawerOpen, mobile, onClose}
                                 <span className={styles.itemBadge} aria-label={t('mailUnread', {count: mailUnread})}>
                                     {mailUnread > 99 ? '99+' : mailUnread}
                                 </span>}
-                        </Link>
+                        </Link>}
                     </li>)}
                 </ul>
             </div>)}

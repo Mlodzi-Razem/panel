@@ -17,11 +17,16 @@
 
 import React from "react";
 import {
+    AtIcon,
+    BookOpenTextIcon,
     BuildingsIcon,
+    CalendarBlankIcon,
     ChatCircleDotsIcon,
+    CheckSquareIcon,
     CheckSquareOffsetIcon,
     CoffeeIcon,
     EnvelopeSimpleIcon,
+    FolderOpenIcon,
     GearSixIcon,
     HouseIcon,
     HourglassMediumIcon,
@@ -49,4 +54,9 @@ export const NAV_ICONS: Record<NavIcon, React.ReactNode> = {
     settings: <GearSixIcon aria-hidden/>,
     elections: <CheckSquareOffsetIcon aria-hidden/>,
     mail: <EnvelopeSimpleIcon aria-hidden/>,
+    mentions: <AtIcon aria-hidden/>,
+    tasks: <CheckSquareIcon aria-hidden/>,
+    calendar: <CalendarBlankIcon aria-hidden/>,
+    wiki: <BookOpenTextIcon aria-hidden/>,
+    files: <FolderOpenIcon aria-hidden/>,
 };

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-export type NavIcon = 'start' | 'community' | 'dashboard' | 'profile' | 'members' | 'requests' | 'ending' | 'bodies' | 'fees' | 'recruitment' | 'settings' | 'mail' | 'chat' | 'elections';
+export type NavIcon = 'start' | 'community' | 'dashboard' | 'profile' | 'members' | 'requests' | 'ending' | 'bodies' | 'fees' | 'recruitment' | 'settings' | 'mail' | 'chat' | 'elections' | 'mentions' | 'tasks' | 'calendar' | 'wiki' | 'files';
 
 export type NavItem = {
     href: string;
@@ -23,6 +23,7 @@ export type NavItem = {
     icon: NavIcon;
     badge?: number;
     live?: 'mail';
+    external?: boolean;
 };
 
 export type NavGroup = {

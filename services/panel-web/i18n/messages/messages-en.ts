@@ -80,6 +80,10 @@ const enMessages = {
         eventsEmpty: "No upcoming events.",
         demoData: "Demonstration data.",
     },
+    mentions: {
+        title: "Mentions",
+        empty: "Nobody has mentioned you yet.",
+    },
     notifications: {
         title: "Notifications",
         preferences: "Notification settings",
@@ -389,6 +393,12 @@ const enMessages = {
         recruitment: "Recruitment",
         mail: "Mail",
         chat: "Chat",
+        mentions: "Mentions",
+        tasks: "Tasks",
+        calendar: "Calendar",
+        wiki: "Wiki",
+        files: "Files",
+        opensInNewTab: "(opens in a new tab)",
         mailUnread: "Unread messages: {count}",
         pendingCount: "{count} pending",
         toggleMenu: "Show or hide the menu",
@@ -2464,6 +2474,7 @@ const enMessages = {
         tabs: {
             label: "List views",
             teams: "Teams",
+            mentions: "Mentions",
             chats: "Chats",
         },
         channel: {

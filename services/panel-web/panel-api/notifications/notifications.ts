@@ -56,8 +56,8 @@ export type NotificationPageData = z.infer<typeof notificationPageSchema>;
 export type NotificationPreferences = z.infer<typeof preferencesSchema>;
 export type PreferenceChange = { category: string; channel: typeof CHANNELS[number]; mode: typeof MODES[number] };
 
-export const listNotifications = (page: number, size: number, unread: boolean) =>
-    apiCall({method: 'GET', path: '/notifications', query: {page, size, unread: unread ? 'true' : 'false'}},
+export const listNotifications = (page: number, size: number, unread: boolean, category?: string) =>
+    apiCall({method: 'GET', path: '/notifications', query: {page, size, unread: unread ? 'true' : 'false', category}},
         notificationPageSchema);
 
 export const getUnreadCount = () =>

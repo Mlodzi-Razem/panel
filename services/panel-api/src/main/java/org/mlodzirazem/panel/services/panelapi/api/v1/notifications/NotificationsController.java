@@ -72,8 +72,17 @@ public class NotificationsController {
     @GetMapping
     public NotificationPage list(@RequestParam(name = "page", defaultValue = "0") int page,
                                  @RequestParam(name = "size", defaultValue = "20") int size,
-                                 @RequestParam(name = "unread", defaultValue = "false") boolean unread) {
-        return center.list(callers.require().id(), page, size, unread);
+                                 @RequestParam(name = "unread", defaultValue = "false") boolean unread,
+                                 @RequestParam(name = "category", required = false) @Nullable String category) {
+        NotificationCategory parsed = null;
+        if (category != null && !category.isBlank()) {
+            try {
+                parsed = NotificationCategory.valueOf(category);
+            } catch (IllegalArgumentException e) {
+                throw new InvalidInputException("INVALID_CATEGORY", "Unknown notification category");
+            }
+        }
+        return center.list(callers.require().id(), page, size, unread, parsed);
     }
 
     @GetMapping("/unread-count")
