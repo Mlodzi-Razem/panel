@@ -48,14 +48,25 @@ safe_token BELENIOS_HOST "$BELENIOS_HOST"
 : "${BELENIOS_SMTP_HOST:=localhost}"
 : "${BELENIOS_SMTP_PORT:=587}"
 : "${BELENIOS_SMTP_USER:=}"
+: "${BELENIOS_VOTERS_LIMIT:=2000}"
 
 safe_token BELENIOS_RETURN_PATH "$BELENIOS_RETURN_PATH"
 safe_token BELENIOS_SENDER_ID "$BELENIOS_SENDER_ID"
 safe_token BELENIOS_SMTP_HOST "$BELENIOS_SMTP_HOST"
 safe_token BELENIOS_SMTP_PORT "$BELENIOS_SMTP_PORT"
 case "$BELENIOS_ENCODE_RECIPIENT" in true | false) ;; *) echo "belenios-entrypoint: BELENIOS_ENCODE_RECIPIENT must be true or false" >&2; exit 64 ;; esac
+case "$BELENIOS_VOTERS_LIMIT" in "" | *[!0-9]*) echo "belenios-entrypoint: BELENIOS_VOTERS_LIMIT must be a number" >&2; exit 64 ;; esac
 
 mkdir -p "$BELENIOS_VARDIR/etc" "$BELENIOS_VARDIR/log" "$BELENIOS_VARDIR/lib" "$BELENIOS_VARDIR/upload" "$BELENIOS_VARDIR/accounts" "$BELENIOS_RUNDIR"
+
+for account in "$BELENIOS_VARDIR"/accounts/*.json; do
+    [ -f "$account" ] || continue
+    if grep -q '"voters_limit":' "$account"; then
+        sed -i -E "s/\"voters_limit\":[0-9]+/\"voters_limit\":$BELENIOS_VOTERS_LIMIT/" "$account"
+    else
+        sed -i "s/^{/{\"voters_limit\":$BELENIOS_VOTERS_LIMIT,/" "$account"
+    fi
+done
 
 if ! [ -d "$BELENIOS_VARDIR/spool" ]; then
     mkdir "$BELENIOS_VARDIR/spool"
