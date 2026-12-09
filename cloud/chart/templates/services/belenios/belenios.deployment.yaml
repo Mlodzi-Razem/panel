@@ -95,6 +95,8 @@ spec:
               value: {{ $admin.username | default "panel" | quote }}
             - name: BELENIOS_ADMIN_EMAIL
               value: {{ required "panel.belenios.admin.email is required when panel.belenios.enabled" $admin.email | quote }}
+            - name: BELENIOS_VOTERS_LIMIT
+              value: {{ $b.votersLimit | default 2000 | quote }}
             - name: BELENIOS_SERVER_MAIL
               value: {{ required "panel.belenios.server.mail is required when panel.belenios.enabled" $server.mail | quote }}
             {{- if $server.returnPath }}
