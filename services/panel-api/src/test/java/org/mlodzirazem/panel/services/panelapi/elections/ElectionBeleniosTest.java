@@ -176,6 +176,27 @@ class ElectionBeleniosTest extends ElectionTestBase {
     }
 
     @Test
+    void theOpenElectionsFollowTheVotingServerWithoutAnyone() {
+        Election election = readyElection();
+        belenios.setup(election.id(), chair.getId());
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.OPEN, false, null, null), "s1"));
+
+        belenios.syncOpenElections();
+
+        assertThat(elections.get(election.id()).state()).isEqualTo(ElectionState.VOTING);
+        assertThat(jdbc.queryForList("SELECT actor_member_id FROM election_events WHERE election_id = ?"
+            + " AND event_type = 'OPENED'", Long.class, election.id())).containsExactly((Long) null);
+
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.CLOSED, false, null, null), "s2"));
+
+        belenios.syncOpenElections();
+
+        assertThat(elections.get(election.id()).state()).isEqualTo(ElectionState.VOTING_CLOSED);
+    }
+
+    @Test
     void eachParticipantSeesOnlyTheirOwnLinks() {
         Election election = readyElection();
         when(CLIENT.draftStatus(UUID)).thenReturn(status(false, false));
