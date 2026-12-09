@@ -22,11 +22,14 @@ import { mailboxEnabled } from "@/config/env";
 import PanelAppRoot from "@/app/PanelAppRoot";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { Card, Page } from "@/components/page/Page";
-import { NavGroup } from "@/components/shell/nav";
+import { NavGroup, NavItem } from "@/components/shell/nav";
 import { getMe, hasPermission } from "@/panel-api/members/me";
 import { listPendingChangeRequests } from "@/panel-api/members/changeRequests";
 import { PERMISSIONS } from "@/panel-api/members/types";
+import { getQuickLinks } from "@/panel-api/start/start";
 import React from "react";
+
+const TASKS_URL = 'https://tasks.google.com/';
 
 export default async function AuthorizedLayout({children}: React.PropsWithChildren<object>) {
     const session = await getPanelServerSession();
@@ -52,6 +55,17 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
         const canReadRecruitment = hasPermission(me.me, PERMISSIONS.recruitmentRead);
         const canReadSuspensions = hasPermission(me.me, PERMISSIONS.suspensionsRead);
         const pending = canDecide ? await listPendingChangeRequests() : null;
+        const workspaceLinks = mailboxEnabled() ? await getQuickLinks() : null;
+        const workspaceUrl = (key: string) => workspaceLinks?.ok
+            ? workspaceLinks.data.links.find(link => link.key === key)?.url
+            : undefined;
+        const workspaceItems: NavItem[] = mailboxEnabled() ? [
+            {href: TASKS_URL, labelKey: 'tasks', icon: 'tasks', external: true},
+            ...([['calendar', 'calendar'], ['wiki', 'wiki'], ['drive', 'files']] as const).flatMap(([key, icon]) => {
+                const href = workspaceUrl(key);
+                return href ? [{href, labelKey: icon, icon, external: true} satisfies NavItem] : [];
+            }),
+        ] : [];
 
         const groups: NavGroup[] = [
             {
@@ -63,6 +77,8 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
                         href: '/poczta', labelKey: 'mail', icon: 'mail' as const, live: 'mail' as const,
                     }] : []),
                     ...(mailboxEnabled() ? [{href: '/czat', labelKey: 'chat', icon: 'chat' as const}] : []),
+                    ...(mailboxEnabled() ? [{href: '/czat/wzmianki', labelKey: 'mentions', icon: 'mentions' as const}] : []),
+                    ...workspaceItems,
                     {href: '/panel', labelKey: 'dashboard', icon: 'dashboard'},
                     {href: '/user', labelKey: 'user', icon: 'profile'},
                 ],

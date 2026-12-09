@@ -18,6 +18,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
     ArrowClockwiseIcon,
@@ -320,6 +321,7 @@ export default function Chat({directEmail}: { directEmail: string | null }) {
                     {t('tabs.chats')}
                     {unreadChats && <span className={styles.tabDot} aria-hidden/>}
                 </button>
+                <Link href="/czat/wzmianki">{t('tabs.mentions')}</Link>
             </div>
             <form className={styles.search} role="search" onSubmit={event => event.preventDefault()}>
                 <MagnifyingGlassIcon aria-hidden/>

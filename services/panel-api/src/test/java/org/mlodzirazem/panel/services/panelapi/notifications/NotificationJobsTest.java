@@ -107,6 +107,10 @@ class NotificationJobsTest extends DomainTestSupport {
 
         assertThat(center.list(mentioned.getId(), 0, 5, false).items()).extracting(NotificationView::kind)
             .containsExactly(NotificationKind.MENTION);
+        assertThat(center.list(mentioned.getId(), 0, 5, false, NotificationCategory.MENTIONS).items())
+            .extracting(NotificationView::kind).containsExactly(NotificationKind.MENTION);
+        assertThat(center.list(mentioned.getId(), 0, 5, false, NotificationCategory.ELECTIONS).items()).isEmpty();
+        assertThat(center.list(mentioned.getId(), 0, 5, false, NotificationCategory.ELECTIONS).totalItems()).isZero();
         assertThat(center.unreadCount(author.getId())).isZero();
     }
 }

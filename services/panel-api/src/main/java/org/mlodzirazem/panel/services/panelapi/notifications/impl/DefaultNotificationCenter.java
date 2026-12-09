@@ -53,17 +53,19 @@ class DefaultNotificationCenter implements NotificationCenter {
 
     @Override
     @Transactional(readOnly = true)
-    public NotificationPage list(long memberId, int page, int size, boolean unreadOnly) {
+    public NotificationPage list(long memberId, int page, int size, boolean unreadOnly, NotificationCategory category) {
         int safeSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
         int safePage = Math.max(0, page);
-        String filter = unreadOnly ? " AND read_at IS NULL" : "";
+        String filter = (unreadOnly ? " AND read_at IS NULL" : "") + (category != null ? " AND category = :category" : "");
 
         long total = jdbc.sql("SELECT count(*) FROM notifications WHERE recipient_member_id = :member" + filter)
-            .param("member", memberId).query(Long.class).single();
+            .param("member", memberId).param("category", category != null ? category.name() : null)
+            .query(Long.class).single();
 
         List<NotificationView> items = jdbc.sql("SELECT id, kind, params::text, link_path, created_at, read_at FROM notifications"
                 + " WHERE recipient_member_id = :member" + filter + " ORDER BY id DESC LIMIT :limit OFFSET :offset")
-            .param("member", memberId).param("limit", safeSize).param("offset", (long) safePage * safeSize)
+            .param("member", memberId).param("category", category != null ? category.name() : null)
+            .param("limit", safeSize).param("offset", (long) safePage * safeSize)
             .query((rs, i) -> {
                 NotificationKind kind = NotificationKind.valueOf(rs.getString("kind"));
                 Map<String, String> params = JSON.readValue(rs.getString(3), new TypeReference<Map<String, String>>() { });

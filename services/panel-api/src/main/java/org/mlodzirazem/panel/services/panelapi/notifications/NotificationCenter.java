@@ -21,7 +21,11 @@ import java.util.List;
 import java.util.Map;
 
 public interface NotificationCenter {
-    NotificationPage list(long memberId, int page, int size, boolean unreadOnly);
+    default NotificationPage list(long memberId, int page, int size, boolean unreadOnly) {
+        return list(memberId, page, size, unreadOnly, null);
+    }
+
+    NotificationPage list(long memberId, int page, int size, boolean unreadOnly, NotificationCategory category);
 
     long unreadCount(long memberId);
 
