@@ -2513,6 +2513,8 @@ const plMessages: typeof enMessages = {
         addReaction: "Dodaj reakcję",
         reactionPicker: "Reakcje",
         react: "Zareaguj: {emoji}",
+        you: "Ty",
+        someone: "Ktoś",
         attachment: "Załącznik",
         confirmDelete: "Usunąć tę wiadomość?",
         grant: {
@@ -2523,6 +2525,7 @@ const plMessages: typeof enMessages = {
             generic: "Nie udało się wczytać czatu.",
             throttled: "Google ogranicza liczbę zapytań. Spróbuj za chwilę.",
             action: "Nie udało się wykonać akcji.",
+            react: "Nie udało się zapisać reakcji.",
             send: "Nie udało się wysłać wiadomości.",
             direct: "Nie udało się otworzyć rozmowy.",
         },

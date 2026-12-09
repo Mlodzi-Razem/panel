@@ -30,12 +30,13 @@ import {
     ChatError,
     editMessage,
     fetchMessages,
+    fetchReactions,
     markRead,
     removeMessage,
     removeReaction,
     sendMessage,
 } from "@/components/chat/chatClient";
-import { formatTime, groupMessages, mergeFirstPage, mergeOlder, timeOf } from "@/components/chat/format";
+import { applyReaction, formatTime, groupMessages, mergeFirstPage, mergeOlder, timeOf } from "@/components/chat/format";
 import type { ChatMessage, ChatSpace } from "@/panel-api/chat/types";
 import styles from "./Chat.module.scss";
 
@@ -86,6 +87,7 @@ export default function Conversation({space, team, channelName, onRead, onProble
     const stick = useRef(true);
     const known = useRef<Set<string>>(new Set());
     const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isChannel = space.type === 'SPACE';
     const groups = useMemo(() => groupMessages(messages), [messages]);
     const threads = useMemo(() => groups
@@ -104,6 +106,9 @@ export default function Conversation({space, team, channelName, onRead, onProble
     useEffect(() => () => {
         if (noticeTimer.current) {
             clearTimeout(noticeTimer.current);
+        }
+        if (reactionTimer.current) {
+            clearTimeout(reactionTimer.current);
         }
     }, []);
 
@@ -275,15 +280,29 @@ export default function Conversation({space, team, channelName, onRead, onProble
                 .catch(() => flash(t('errors.action')));
         },
         onReact: (message, emoji) => {
-            addReaction(message.name, emoji)
-                .catch(error => {
-                    if (error instanceof ChatError && error.status === 400) {
-                        return removeReaction(message.name, emoji);
-                    }
-                    throw error;
+            const had = message.reactions.some(reaction => reaction.emoji === emoji && reaction.mine);
+            const patch = (add: boolean) => setMessages(current => current.map(item => (item.name === message.name
+                ? {...item, reactions: applyReaction(item.reactions, emoji, add)}
+                : item)));
+            patch(!had);
+            (had ? removeReaction(message.name, emoji) : addReaction(message.name, emoji))
+                .then(() => {
+                    reactionTimer.current = setTimeout(() => setTick(value => value + 1), 1500);
                 })
-                .then(() => setTick(value => value + 1))
-                .catch(() => flash(t('errors.action')));
+                .catch(() => {
+                    patch(had);
+                    flash(t('errors.react'));
+                });
+        },
+        onWho: async message => {
+            const details = await fetchReactions(message.name);
+            const known = new Map(messages.map(item => [item.sender.name, item.sender.displayName]));
+            return details.map(detail => ({
+                emoji: detail.emoji,
+                names: detail.users.map(user => (user.mine
+                    ? t('you')
+                    : user.displayName || known.get(user.name) || t('someone'))),
+            }));
         },
     };
 

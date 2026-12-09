@@ -27,6 +27,7 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.EditR
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessagePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessageView;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostRequest;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionDetail;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionRequest;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientService;
@@ -97,6 +98,11 @@ public class ChatController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable("message") String message) {
         chat.delete(callers.require().id(), message);
+    }
+
+    @GetMapping("/messages/{message}/reactions")
+    public List<ReactionDetail> reactions(@PathVariable("message") String message) {
+        return chat.reactions(callers.require().id(), message);
     }
 
     @PostMapping("/messages/{message}/reactions")

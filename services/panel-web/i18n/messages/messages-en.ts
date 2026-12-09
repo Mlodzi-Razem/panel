@@ -2512,6 +2512,8 @@ const enMessages = {
         addReaction: "Add reaction",
         reactionPicker: "Reactions",
         react: "React with {emoji}",
+        you: "You",
+        someone: "Someone",
         attachment: "Attachment",
         confirmDelete: "Delete this message?",
         grant: {
@@ -2522,6 +2524,7 @@ const enMessages = {
             generic: "Chat could not be loaded.",
             throttled: "Google is limiting requests. Try again in a moment.",
             action: "The action failed.",
+            react: "The reaction was not saved.",
             send: "The message could not be sent.",
             direct: "Could not open the conversation.",
         },

@@ -16,11 +16,27 @@
  */
 
 import { errorResponse, guard, readJson, resultResponse } from "@/panel-api/mailbox/bff";
-import { addReaction, removeReaction } from "@/panel-api/chat/chat";
+import { addReaction, listReactions, removeReaction } from "@/panel-api/chat/chat";
 import { validRef } from "@/panel-api/chat/refs";
 import { reactionBodySchema } from "@/panel-api/chat/types";
 
 export const dynamic = "force-dynamic";
+
+export async function GET(request: Request, context: { params: Promise<{ message: string }> }): Promise<Response> {
+    const denied = await guard(request, false);
+    if (denied) {
+        return denied;
+    }
+    const {message} = await context.params;
+    if (!validRef(message)) {
+        return errorResponse(404, "NOT_FOUND");
+    }
+    try {
+        return resultResponse(await listReactions(message));
+    } catch {
+        return errorResponse(502, "BAD_GATEWAY");
+    }
+}
 
 export async function POST(request: Request, context: { params: Promise<{ message: string }> }): Promise<Response> {
     const denied = await guard(request, true);

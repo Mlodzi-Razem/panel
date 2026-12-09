@@ -49,7 +49,13 @@ public final class ChatClientModels {
     public record AttachmentView(String name, String contentName, String contentType) {
     }
 
-    public record ReactionSummary(String emoji, int count) {
+    public record ReactionSummary(String emoji, int count, boolean mine) {
+    }
+
+    public record ReactionUser(String name, String displayName, boolean mine) {
+    }
+
+    public record ReactionDetail(String emoji, int count, boolean mine, List<ReactionUser> users) {
     }
 
     public record QuotedMessage(String name, String sender, String text) {

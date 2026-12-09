@@ -30,6 +30,7 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.Attac
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessagePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessageView;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostRequest;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionDetail;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceType;
 import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleAccess;
@@ -37,6 +38,7 @@ import org.mlodzirazem.panel.services.panelapi.googleauth.GoogleUserTokens;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
+import java.util.List;
 import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -54,6 +56,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 
@@ -212,6 +215,76 @@ class DefaultChatClientServiceTest {
         CHAT.verify(getRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions"))
             .withQueryParam("filter", equalTo("emoji.unicode = \"👍\" AND user.name = \"users/42\"")));
         CHAT.verify(deleteRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions/r9")));
+    }
+
+    @Test
+    void messagesMarkOwnReactionsAndLookThemUpOncePerCountSignature() {
+        Mockito.when(tokens.access(eq(9L), anySet()))
+            .thenReturn(Optional.of(new GoogleAccess("tok", "me@mlodzirazem.org", "42")));
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages")), """
+            {"messages":[
+            {"name":"spaces/AAA/messages/m1.m1","sender":{"name":"users/1","type":"HUMAN"},"text":"a",
+            "emojiReactionSummaries":[{"emoji":{"unicode":"👍"},"reactionCount":2},{"emoji":{"unicode":"🎉"},"reactionCount":1}]},
+            {"name":"spaces/AAA/messages/m2.m2","sender":{"name":"users/1","type":"HUMAN"},"text":"b"}]}
+            """);
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions")), """
+            {"reactions":[
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r1","user":{"name":"users/42"},"emoji":{"unicode":"👍"}},
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r2","user":{"name":"users/2"},"emoji":{"unicode":"👍"}},
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r3","user":{"name":"users/2"},"emoji":{"unicode":"🎉"}}]}
+            """);
+
+        MessagePage first = service.messages(9, "spaces~AAA", null, null);
+        MessagePage second = service.messages(9, "spaces~AAA", null, null);
+
+        assertThat(first.messages().get(0).reactions()).extracting("emoji", "count", "mine")
+            .containsExactly(tuple("👍", 2, true), tuple("🎉", 1, false));
+        assertThat(second.messages().get(0).reactions().get(0).mine()).isTrue();
+        assertThat(first.messages().get(1).reactions()).isEmpty();
+        CHAT.verify(1, getRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions"))
+            .withQueryParam("pageSize", equalTo("200")));
+    }
+
+    @Test
+    void aFailingReactionLookupKeepsTheMessagesWithoutOwnership() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages")), """
+            {"messages":[{"name":"spaces/AAA/messages/m1.m1","sender":{"name":"users/1","type":"HUMAN"},"text":"a",
+            "emojiReactionSummaries":[{"emoji":{"unicode":"👍"},"reactionCount":1}]}]}
+            """);
+        CHAT.stubFor(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions"))
+            .willReturn(aResponse().withStatus(500)));
+
+        MessagePage page = service.messages(7, "spaces~AAA", null, null);
+
+        assertThat(page.messages().get(0).reactions()).extracting("count", "mine").containsExactly(tuple(1, false));
+    }
+
+    @Test
+    void reactionDetailsGroupUsersPerEmojiAndFlagOwn() {
+        json(get(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions")), """
+            {"reactions":[
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r1","user":{"name":"users/2","displayName":"Jan"},"emoji":{"unicode":"👍"}},
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r2","user":{"name":"users/1","email":"me@mlodzirazem.org"},"emoji":{"unicode":"👍"}},
+            {"name":"spaces/AAA/messages/m1.m1/reactions/r3","user":{"name":"users/2"},"emoji":{"unicode":"🎉"}}]}
+            """);
+
+        List<ReactionDetail> details = service.reactions(7, "spaces~AAA~messages~m1.m1");
+
+        assertThat(details).extracting("emoji", "count", "mine")
+            .containsExactly(tuple("👍", 2, true), tuple("🎉", 1, false));
+        assertThat(details.get(0).users()).extracting("name", "displayName", "mine")
+            .containsExactly(tuple("users/2", "Jan", false), tuple("users/1", "", true));
+    }
+
+    @Test
+    void addingAReactionPostsTheUnicodeEmoji() {
+        json(post(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions")),
+            "{\"name\":\"spaces/AAA/messages/m1.m1/reactions/r1\"}");
+
+        service.addReaction(7, "spaces~AAA~messages~m1.m1", "❤️");
+
+        CHAT.verify(postRequestedFor(urlPathEqualTo("/v1/spaces/AAA/messages/m1.m1/reactions"))
+            .withRequestBody(equalToJson("{\"emoji\":{\"unicode\":\"❤️\"}}")));
     }
 
     @Test

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { ChatMessage, ChatSpace } from "@/panel-api/chat/types";
+import type { ChatMessage, ChatReaction, ChatSpace } from "@/panel-api/chat/types";
 
 export type MessageGroup = { root: ChatMessage; replies: ChatMessage[] };
 
@@ -109,6 +109,18 @@ export function mergeFirstPage(current: ChatMessage[], first: ChatMessage[]): Ch
     const oldest = first.length > 0 ? Math.min(...first.map(message => timeOf(message.createTime))) : 0;
     const kept = current.filter(message => !names.has(message.name) && timeOf(message.createTime) < oldest);
     return [...kept, ...first];
+}
+
+export function applyReaction(reactions: ChatReaction[], emoji: string, add: boolean): ChatReaction[] {
+    const found = reactions.some(reaction => reaction.emoji === emoji);
+    if (add) {
+        return found
+            ? reactions.map(reaction => (reaction.emoji === emoji ? {...reaction, count: reaction.count + 1, mine: true} : reaction))
+            : [...reactions, {emoji, count: 1, mine: true}];
+    }
+    return reactions
+        .map(reaction => (reaction.emoji === emoji ? {...reaction, count: reaction.count - 1, mine: false} : reaction))
+        .filter(reaction => reaction.count > 0);
 }
 
 export function mergeOlder(current: ChatMessage[], older: ChatMessage[]): ChatMessage[] {

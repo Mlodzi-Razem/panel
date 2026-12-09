@@ -431,6 +431,11 @@ $narrow: 900px;
     }
 }
 
+.reactions button[data-mine="true"] {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
+}
+
 .reactions button,
 .picker button {
     min-height: 1.75rem;

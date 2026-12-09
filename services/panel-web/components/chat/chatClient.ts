@@ -15,7 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { ChatMessage, ChatMessagePage, ChatSpacePage, ChatTeams } from "@/panel-api/chat/types";
+import type { ChatMessage, ChatMessagePage, ChatReactionDetail, ChatSpacePage, ChatTeams } from "@/panel-api/chat/types";
 import { toRef } from "@/panel-api/chat/refs";
 
 export class ChatError extends Error {
@@ -81,6 +81,9 @@ export const editMessage = (message: string, text: string) =>
 
 export const removeMessage = (message: string) =>
     request<void>(`/messages/${toRef(message)}`, json('DELETE'));
+
+export const fetchReactions = (message: string) =>
+    request<ChatReactionDetail[]>(`/messages/${toRef(message)}/reactions`);
 
 export const addReaction = (message: string, emoji: string) =>
     request<void>(`/messages/${toRef(message)}/reactions`, json('POST', {emoji}));

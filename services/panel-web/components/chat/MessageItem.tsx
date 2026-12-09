@@ -50,6 +50,7 @@ export type MessageHandlers = {
     onEdit: (message: ChatMessage, text: string) => Promise<void>;
     onDelete: (message: ChatMessage) => void;
     onReact: (message: ChatMessage, emoji: string) => void;
+    onWho: (message: ChatMessage) => Promise<{ emoji: string; names: string[] }[]>;
 };
 
 export default function MessageItem({message, handlers}: {
@@ -61,6 +62,7 @@ export default function MessageItem({message, handlers}: {
     const [editing, setEditing] = useState<string | null>(null);
     const [picker, setPicker] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [who, setWho] = useState<{ key: string; names: Record<string, string> } | null>(null);
     const sender = message.sender.displayName || t('unknownSender');
 
     const save = () => {
@@ -73,6 +75,20 @@ export default function MessageItem({message, handlers}: {
             .then(() => setEditing(null))
             .catch(() => undefined)
             .finally(() => setSaving(false));
+    };
+
+    const reactionKey = message.reactions.map(reaction => `${reaction.emoji}:${reaction.count}`).join('|');
+
+    const loadWho = () => {
+        if (who?.key === reactionKey) {
+            return;
+        }
+        handlers.onWho(message)
+            .then(list => setWho({
+                key: reactionKey,
+                names: Object.fromEntries(list.map(item => [item.emoji, item.names.join(', ')])),
+            }))
+            .catch(() => undefined);
     };
 
     return <div className={styles.message} data-mine={message.mine}>
@@ -125,6 +141,9 @@ export default function MessageItem({message, handlers}: {
             {message.reactions.length > 0 && <ul className={styles.reactions}>
                 {message.reactions.map(reaction => <li key={reaction.emoji}>
                     <button type="button" aria-label={t('react', {emoji: reaction.emoji})}
+                            aria-pressed={reaction.mine} data-mine={reaction.mine}
+                            title={who?.key === reactionKey ? who.names[reaction.emoji] : undefined}
+                            onMouseEnter={loadWho} onFocus={loadWho}
                             onClick={() => handlers.onReact(message, reaction.emoji)}>
                         <span aria-hidden>{reaction.emoji}</span> {reaction.count}
                     </button>

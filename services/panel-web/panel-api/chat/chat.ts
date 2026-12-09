@@ -20,6 +20,7 @@ import { apiCall } from "@/panel-api/members/client";
 import {
     directResultSchema,
     messagePageSchema,
+    reactionDetailsSchema,
     messageSchema,
     spacePageSchema,
     teamsSchema,
@@ -46,6 +47,9 @@ export const editMessage = (message: string, body: EditBody) =>
 
 export const deleteMessage = (message: string) =>
     apiCall({method: 'DELETE', path: `/chat/messages/${encodeURIComponent(message)}`}, z.unknown());
+
+export const listReactions = (message: string) =>
+    apiCall({method: 'GET', path: `/chat/messages/${encodeURIComponent(message)}/reactions`}, reactionDetailsSchema);
 
 export const addReaction = (message: string, emoji: string) =>
     apiCall({method: 'POST', path: `/chat/messages/${encodeURIComponent(message)}/reactions`, body: {emoji}}, z.unknown());
