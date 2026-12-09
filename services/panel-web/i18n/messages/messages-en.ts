@@ -732,6 +732,8 @@ const enMessages = {
         SEATS_FULL_REQUIRED: "The full number of seats of the organ is required.",
         SEATS_INVALID: "The number of seats is inconsistent.",
         SETUP_DEFECTIVE: "The setup of this election failed and cannot be repeated.",
+        VOTING_STILL_OPEN: "The voting is still open in the voting system.",
+        DECRYPTIONS_MISSING: "Not enough trustees have decrypted the result.",
         SETUP_AWAITING_PARTICIPANTS: "The trustees and the credential authority have not finished their part in the voting system yet.",
         SETUP_NOT_VERIFIED: "The setup of the election is not verified.",
         TALLY_INVALID: "A vote count cannot be negative.",

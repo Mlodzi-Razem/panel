@@ -214,6 +214,22 @@ class ElectionBeleniosTest extends ElectionTestBase {
     }
 
     @Test
+    void countingWhileTheVotingServerIsStillOpenIsRefused() {
+        Election election = readyElection();
+        belenios.setup(election.id(), chair.getId());
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.CLOSED, false, null, null), "s1"));
+        belenios.sync(election.id(), chair.getId());
+        when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
+            new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.OPEN, false, null, null), "s2"));
+
+        assertThatThrownBy(() -> belenios.requestTally(election.id(), chair.getId()))
+            .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("code", "VOTING_STILL_OPEN");
+        verify(CLIENT, never()).adminRequest(eq(UUID), eq(BeleniosAdminClient.AdminAction.COMPUTE_ENCRYPTED_TALLY),
+            anyString());
+    }
+
+    @Test
     void eachParticipantSeesOnlyTheirOwnLinks() {
         Election election = readyElection();
         when(CLIENT.draftStatus(UUID)).thenReturn(status(false, false));
@@ -335,7 +351,8 @@ class ElectionBeleniosTest extends ElectionTestBase {
             new BeleniosAdminClient.PartialDecryptionTrustee("a", "t", true),
             new BeleniosAdminClient.PartialDecryptionTrustee("b", "t", false),
             new BeleniosAdminClient.PartialDecryptionTrustee("c", "t", false)), 2));
-        belenios.requestTally(election.id(), chair.getId());
+        assertThatThrownBy(() -> belenios.requestTally(election.id(), chair.getId()))
+            .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("code", "DECRYPTIONS_MISSING");
         verify(CLIENT, never()).adminRequest(eq(UUID), eq(BeleniosAdminClient.AdminAction.RELEASE_TALLY), anyString());
 
         when(CLIENT.partialDecryptions(UUID)).thenReturn(new BeleniosAdminClient.PartialDecryptions(List.of(

@@ -320,12 +320,17 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
                                        .count();
                 int needed = decryptions.threshold() == null ? election.trusteeThreshold() : decryptions.threshold();
 
-                if (done >= needed) {
-                    belenios.adminRequest(uuid, BeleniosAdminClient.AdminAction.RELEASE_TALLY, status.version());
-                    tx.executeWithoutResult(s -> eventLog.log(electionId, ElectionEventType.TALLY_RELEASED,
-                        actorMemberId, List.of("tally"), Map.of("decryptions", done), null, null));
+                if (done < needed) {
+                    throw new ConflictException("DECRYPTIONS_MISSING",
+                        "Not enough trustees have decrypted the result yet");
                 }
+
+                belenios.adminRequest(uuid, BeleniosAdminClient.AdminAction.RELEASE_TALLY, status.version());
+                tx.executeWithoutResult(s -> eventLog.log(electionId, ElectionEventType.TALLY_RELEASED,
+                    actorMemberId, List.of("tally"), Map.of("decryptions", done), null, null));
             }
+            case DRAFT, OPEN -> throw new ConflictException("VOTING_STILL_OPEN",
+                "The voting is still open on the voting server");
             default -> {
             }
         }
