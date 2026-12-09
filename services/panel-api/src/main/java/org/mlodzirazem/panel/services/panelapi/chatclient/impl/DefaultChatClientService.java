@@ -19,6 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.chatclient.impl;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.audit.AuditLog;
 import org.mlodzirazem.panel.services.panelapi.audit.AuditPayload;
@@ -28,6 +29,9 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.Direc
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessagePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessageView;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostRequest;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionDetail;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionSummary;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionUser;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceSummary;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpaceType;
@@ -43,8 +47,10 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -52,7 +58,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+@Slf4j
 class DefaultChatClientService implements ChatClientService {
     static final int CHAT_CONCURRENCY = 6;
     static final int PAGE_SIZE = 50;
@@ -84,6 +92,7 @@ class DefaultChatClientService implements ChatClientService {
     private final Cache<Key, String> names;
     private final Cache<Key, Boolean> denied;
     private final Cache<Long, String> selves;
+    private final Cache<Key, Set<String>> ownReactions;
     private final Cache<Key, UnreadMark> unreadMarks;
 
     private record UnreadMark(String lastActive, boolean unread) {
@@ -96,6 +105,7 @@ class DefaultChatClientService implements ChatClientService {
         this.names = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofSeconds(Math.max(cacheSeconds, 600))).build();
         this.denied = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofMinutes(10)).build();
         this.unreadMarks = Caffeine.newBuilder().maximumSize(20000).expireAfterWrite(Duration.ofSeconds(60)).build();
+        this.ownReactions = Caffeine.newBuilder().maximumSize(20000).expireAfterWrite(Duration.ofSeconds(60)).build();
         this.selves = Caffeine.newBuilder().maximumSize(5000).expireAfterWrite(Duration.ofMinutes(30)).build();
     }
 
@@ -130,6 +140,8 @@ class DefaultChatClientService implements ChatClientService {
         for (JsonNode node : page.path("messages")) {
             out.add(view(memberId, access, node));
         }
+
+        out = parallel(out, message -> withOwnReactions(memberId, access, message));
 
         return new MessagePage(List.copyOf(out), ChatMessageParser.optional(page.path("nextPageToken").asString("")));
     }
@@ -199,14 +211,85 @@ class DefaultChatClientService implements ChatClientService {
         removeOwn(memberId, access(memberId, MESSAGES_SCOPES), name, unicode);
     }
 
+    @Override
+    public List<ReactionDetail> reactions(long memberId, String message) {
+        String name = resource(message, MESSAGE);
+        GoogleAccess access = access(memberId, MESSAGES_SCOPES);
+        String self = self(memberId, access);
+        Map<String, List<ReactionUser>> users = new LinkedHashMap<>();
+        Set<String> mine = new LinkedHashSet<>();
+
+        for (JsonNode reaction : client.reactions(access, name, null, null).path("reactions")) {
+            String unicode = reaction.path("emoji").path("unicode").asString("");
+            JsonNode user = reaction.path("user");
+
+            if (unicode.isEmpty()) {
+                continue;
+            }
+
+            boolean own = ownReaction(access, self, user);
+
+            users.computeIfAbsent(unicode, key -> new ArrayList<>()).add(new ReactionUser(
+                user.path("name").asString(""), user.path("displayName").asString(""), own));
+
+            if (own) {
+                mine.add(unicode);
+            }
+        }
+
+        List<ReactionDetail> out = new ArrayList<>();
+
+        for (Map.Entry<String, List<ReactionUser>> entry : users.entrySet()) {
+            out.add(new ReactionDetail(entry.getKey(), entry.getValue().size(), mine.contains(entry.getKey()),
+                List.copyOf(entry.getValue())));
+        }
+
+        return List.copyOf(out);
+    }
+
+    private MessageView withOwnReactions(long memberId, GoogleAccess access, MessageView message) {
+        if (message.reactions().isEmpty()) {
+            return message;
+        }
+
+        String signature = message.name() + '|' + message.reactions().stream()
+            .map(item -> item.emoji() + ':' + item.count()).sorted().toList();
+        Key key = new Key(memberId, signature);
+        Set<String> mine = ownReactions.getIfPresent(key);
+
+        if (mine == null) {
+            try {
+                mine = reactions(memberId, message.name()).stream()
+                    .filter(ReactionDetail::mine).map(ReactionDetail::emoji).collect(Collectors.toSet());
+                ownReactions.put(key, mine);
+            } catch (ChatClientException e) {
+                log.warn("Chat reactions lookup failed: {}", e.getCode());
+
+                return message;
+            }
+        }
+
+        Set<String> own = mine;
+
+        return new MessageView(message.name(), message.sender(), message.text(), message.formattedText(),
+            message.createTime(), message.lastUpdateTime(), message.thread(), message.threadReply(), message.mine(),
+            message.quotedMessage(), message.attachments(),
+            message.reactions().stream()
+                .map(item -> new ReactionSummary(item.emoji(), item.count(), own.contains(item.emoji()))).toList());
+    }
+
+    private static boolean ownReaction(GoogleAccess access, @Nullable String self, JsonNode user) {
+        return access.email().equalsIgnoreCase(user.path("email").asString(""))
+            || (self != null && self.equals(user.path("name").asString("")));
+    }
+
     private void removeOwn(long memberId, GoogleAccess access, String name, String unicode) {
         String self = self(memberId, access);
 
         for (JsonNode reaction : client.reactions(access, name, unicode, self).path("reactions")) {
             JsonNode user = reaction.path("user");
             String reactionName = reaction.path("name").asString("");
-            boolean mine = access.email().equalsIgnoreCase(user.path("email").asString(""))
-                || (self != null && self.equals(user.path("name").asString("")));
+            boolean mine = ownReaction(access, self, user);
 
             if (mine && reactionName.startsWith(name + "/reactions/")
                 && MEDIA.matcher(reactionName).matches()) {
@@ -215,6 +298,8 @@ class DefaultChatClientService implements ChatClientService {
                 return;
             }
         }
+
+        log.warn("Own reaction not found for removal");
 
         throw ChatClientException.notFound();
     }

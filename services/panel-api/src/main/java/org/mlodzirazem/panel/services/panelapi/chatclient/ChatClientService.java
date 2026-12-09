@@ -23,7 +23,10 @@ import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.Direc
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessagePage;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.MessageView;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.PostRequest;
+import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.ReactionDetail;
 import org.mlodzirazem.panel.services.panelapi.chatclient.ChatClientModels.SpacePage;
+
+import java.util.List;
 
 public interface ChatClientService {
     SpacePage spaces(long memberId, @Nullable String pageToken);
@@ -39,6 +42,8 @@ public interface ChatClientService {
     void addReaction(long memberId, String message, String emoji);
 
     void removeReaction(long memberId, String message, String emoji);
+
+    List<ReactionDetail> reactions(long memberId, String message);
 
     void markRead(long memberId, String space);
 

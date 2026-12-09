@@ -132,11 +132,14 @@ class ChatApiClient {
             Map.of("emoji", Map.of("unicode", emoji)));
     }
 
-    JsonNode reactions(GoogleAccess access, String message, String emoji, @Nullable String user) {
+    JsonNode reactions(GoogleAccess access, String message, @Nullable String emoji, @Nullable String user) {
         List<String[]> params = new ArrayList<>();
         params.add(new String[]{"pageSize", "200"});
-        params.add(new String[]{"filter", "emoji.unicode = \"" + emoji + "\""
-            + (user == null ? "" : " AND user.name = \"" + user + "\"")});
+
+        if (emoji != null) {
+            params.add(new String[]{"filter", "emoji.unicode = \"" + emoji + "\""
+                + (user == null ? "" : " AND user.name = \"" + user + "\"")});
+        }
 
         return json(access, HttpMethod.GET, API + "/" + message + "/reactions", params, null);
     }
@@ -265,7 +268,7 @@ class ChatApiClient {
         int status = e.getStatusCode().value();
         String reason = reason(e);
 
-        if (status != 404 && status != 409) {
+        if ((status != 404 && status != 409) || path.contains("/reactions")) {
             log.warn("Chat API {} {} failed: HTTP {} {}", method, operation(path), status, reason.strip());
         }
 

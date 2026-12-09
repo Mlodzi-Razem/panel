@@ -116,7 +116,7 @@ final class ChatMessageParser {
             String emoji = item.path("emoji").path("unicode").asString("");
 
             if (!emoji.isEmpty()) {
-                out.add(new ReactionSummary(emoji, item.path("reactionCount").asInt(0)));
+                out.add(new ReactionSummary(emoji, item.path("reactionCount").asInt(0), false));
             }
         }
 

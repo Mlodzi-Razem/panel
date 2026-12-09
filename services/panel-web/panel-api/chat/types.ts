@@ -67,7 +67,23 @@ export const attachmentSchema = z.object({
 export const reactionSchema = z.object({
     emoji: z.string(),
     count: z.number().default(0),
+    mine: z.boolean().default(false),
 });
+
+export const reactionUserSchema = z.object({
+    name: z.string().default(''),
+    displayName: z.string().nullish().transform(value => value ?? ''),
+    mine: z.boolean().default(false),
+});
+
+export const reactionDetailSchema = z.object({
+    emoji: z.string(),
+    count: z.number().default(0),
+    mine: z.boolean().default(false),
+    users: z.array(reactionUserSchema).default([]),
+});
+
+export const reactionDetailsSchema = z.array(reactionDetailSchema);
 
 export const quotedSchema = z.object({
     name: z.string(),
@@ -126,6 +142,7 @@ export type TeamsBody = z.infer<typeof teamsBodySchema>;
 export type ChatSender = z.infer<typeof senderSchema>;
 export type ChatAttachment = z.infer<typeof attachmentSchema>;
 export type ChatReaction = z.infer<typeof reactionSchema>;
+export type ChatReactionDetail = z.infer<typeof reactionDetailSchema>;
 export type ChatMessage = z.infer<typeof messageSchema>;
 export type ChatMessagePage = z.infer<typeof messagePageSchema>;
 export type ChatSpaceType = typeof SPACE_TYPES[number];
