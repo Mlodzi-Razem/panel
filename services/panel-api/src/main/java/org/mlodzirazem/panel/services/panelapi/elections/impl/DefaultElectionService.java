@@ -48,6 +48,7 @@ import org.mlodzirazem.panel.services.panelapi.elections.NewCandidacy;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityGroup;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityOverview;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityRules;
+import org.mlodzirazem.panel.services.panelapi.elections.RollPreview;
 import org.mlodzirazem.panel.services.panelapi.elections.RollSummary;
 import org.mlodzirazem.panel.services.panelapi.elections.SetParameters;
 import org.mlodzirazem.panel.services.panelapi.elections.TieRule;
@@ -906,12 +907,14 @@ class DefaultElectionService implements ElectionService {
         List<EligibleVoter> voters = eligibility.eligibleVoters(election, parameters.rollDate());
         Set<String> logins = new HashSet<>();
         List<EligibleVoter> entries = new ArrayList<>();
-        int withoutLogin = 0;
 
         for (EligibleVoter voter : voters) {
             if (voter.login() == null) {
-                withoutLogin++;
-            } else if (logins.add(voter.login())) {
+                throw new RuleViolationException("ROLL_ADDRESS_MISSING",
+                    "Every eligible voter needs a domain address before the roll can be frozen");
+            }
+
+            if (logins.add(voter.login())) {
                 entries.add(voter);
             }
         }
@@ -941,9 +944,15 @@ class DefaultElectionService implements ElectionService {
         }
 
         logEvent(electionId, ElectionEventType.ROLL_FROZEN, actorMemberId, List.of("roll"),
-            Map.of("entries", (long) entries.size(), "withoutLogin", (long) withoutLogin), null, reference);
+            Map.of("entries", (long) entries.size()), null, reference);
 
         return roll(electionId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RollPreview rollPreview(long electionId) {
+        return eligibility.preview(load(electionId, false));
     }
 
     @Override

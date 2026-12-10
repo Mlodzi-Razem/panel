@@ -60,6 +60,7 @@ export const electionErrorsPl: typeof electionErrorsEn = {
     RESULT_ALREADY_APPROVED: "Wynik został już zatwierdzony.",
     RESULT_ALREADY_COMPUTED: "Wynik został już policzony.",
     RESULT_NOT_COMPUTED: "Wynik nie jest jeszcze policzony.",
+    ROLL_ADDRESS_MISSING: "Część uprawnionych nie ma adresu domenowego.",
     ROLL_ALREADY_FROZEN: "Spis został już zamrożony.",
     ROLL_DATE_IN_FUTURE: "Dzień spisu nie może być w przyszłości.",
     ROLL_DATE_REQUIRED: "Dzień spisu jest wymagany.",

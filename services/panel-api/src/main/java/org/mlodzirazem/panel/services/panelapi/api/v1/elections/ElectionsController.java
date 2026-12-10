@@ -47,6 +47,7 @@ import org.mlodzirazem.panel.services.panelapi.elections.ParityGroup;
 import org.mlodzirazem.panel.services.panelapi.elections.ParityOverview;
 import org.mlodzirazem.panel.services.panelapi.elections.ResolveTie;
 import org.mlodzirazem.panel.services.panelapi.elections.ResultStatus;
+import org.mlodzirazem.panel.services.panelapi.elections.RollPreview;
 import org.mlodzirazem.panel.services.panelapi.elections.RollSummary;
 import org.mlodzirazem.panel.services.panelapi.elections.ScheduleChange;
 import org.mlodzirazem.panel.services.panelapi.elections.SetParameters;
@@ -361,6 +362,14 @@ public class ElectionsController {
         return elections.setParameters(electionId, new SetParameters(request.targetBodyId(), request.seatsToFill(),
             request.seatsFull(), request.rollDate(), request.blankVote(), request.tieRule(),
             request.minTurnoutPercent(), request.reason(), request.decisionReference()), caller.id());
+    }
+
+    @GetMapping("/elections/{id}/roll/preview")
+    public RollPreview rollPreview(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        readable(caller, electionId);
+
+        return elections.rollPreview(electionId);
     }
 
     @PostMapping("/elections/{id}/roll")

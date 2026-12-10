@@ -21,8 +21,14 @@ import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
 import org.mlodzirazem.panel.services.panelapi.elections.Election;
+import org.mlodzirazem.panel.services.panelapi.elections.ElectionParameters;
 import org.mlodzirazem.panel.services.panelapi.elections.EligibilityPolicy;
 import org.mlodzirazem.panel.services.panelapi.elections.EligibleVoter;
+import org.mlodzirazem.panel.services.panelapi.elections.RollExclusionReason;
+import org.mlodzirazem.panel.services.panelapi.elections.RollPreview;
+import org.mlodzirazem.panel.services.panelapi.elections.RollPreviewExcluded;
+import org.mlodzirazem.panel.services.panelapi.elections.RollPreviewVoter;
+import org.mlodzirazem.panel.services.panelapi.members.ElectoralAssessment;
 import org.mlodzirazem.panel.services.panelapi.members.ElectoralRightsService;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBody;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.body.TBodyRepository;
@@ -31,9 +37,13 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.text.Collator;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
@@ -45,6 +55,13 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
     private final TBodyRepository bodies;
     private final Clock clock;
     private final ElectionRollProperties roll;
+
+    private static final Collator COLLATOR = Collator.getInstance(Locale.forLanguageTag("pl"));
+
+    private static final Comparator<RollPreviewVoter> BY_NAME = Comparator
+        .comparing((RollPreviewVoter v) -> lastToken(v.name()), COLLATOR)
+        .thenComparing(RollPreviewVoter::name, COLLATOR)
+        .thenComparingLong(RollPreviewVoter::memberId);
 
     @Override
     public String code() {
@@ -58,7 +75,9 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
         }
 
         Long district = districtOf(election);
-        List<TMember> electorate = district == null ? rights.nationalElectorate() : rights.districtElectorate(district);
+        List<TMember> electorate = district == null
+            ? rights.nationalElectorate(asOf)
+            : rights.districtElectorate(district, asOf);
 
         return allowed(electorate).stream()
                                   .map(member -> new EligibleVoter(member.getId(), login(member), district))
@@ -76,6 +95,104 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
 
         return district == null ? memberRights.canVoteInNationalElection()
             : memberRights.canVoteInDistrictElection(district);
+    }
+
+    @Override
+    public RollPreview preview(Election election) {
+        ElectionParameters parameters = election.parameters();
+
+        if (parameters == null) {
+            throw new RuleViolationException("PARAMETERS_MISSING", "The parameters of the election are not set");
+        }
+
+        LocalDate today = LocalDate.now(clock);
+        boolean future = parameters.rollDate().isAfter(today);
+        LocalDate asOf = future ? today : parameters.rollDate();
+        Long district = districtOf(election);
+        Set<String> restriction = restriction();
+
+        List<RollPreviewVoter> eligible = new ArrayList<>();
+        List<RollPreviewVoter> missingAddress = new ArrayList<>();
+        List<RollPreviewExcluded> excluded = new ArrayList<>();
+
+        for (ElectoralAssessment a : rights.assess(district, asOf)) {
+            List<RollExclusionReason> reasons = reasons(a, district, restriction);
+            RollPreviewVoter voter = new RollPreviewVoter(a.member().getId(), a.member().getMemberId(), name(a.member()));
+
+            if (!reasons.isEmpty()) {
+                excluded.add(new RollPreviewExcluded(voter.memberId(), voter.memberNumber(), voter.name(), reasons));
+            } else {
+                eligible.add(voter);
+
+                if (login(a.member()) == null) {
+                    missingAddress.add(voter);
+                }
+            }
+        }
+
+        eligible.sort(BY_NAME);
+        missingAddress.sort(BY_NAME);
+        excluded.sort(Comparator.comparing(e -> new RollPreviewVoter(e.memberId(), e.memberNumber(), e.name()), BY_NAME));
+
+        return new RollPreview(asOf, parameters.rollDate(), future, eligible.size(), excluded.size(), eligible,
+            excluded, missingAddress);
+    }
+
+    private static List<RollExclusionReason> reasons(ElectoralAssessment a, @Nullable Long district,
+                                                     @Nullable Set<String> restriction) {
+        List<RollExclusionReason> reasons = new ArrayList<>();
+
+        if (!a.ordinary()) {
+            reasons.add(RollExclusionReason.NOT_ORDINARY);
+        }
+
+        if (!a.active()) {
+            reasons.add(RollExclusionReason.NOT_ACTIVE);
+        }
+
+        if (a.suspended()) {
+            reasons.add(RollExclusionReason.SUSPENDED);
+        }
+
+        if (a.feeArrears()) {
+            reasons.add(RollExclusionReason.ARREARS);
+        }
+
+        if (district != null && !district.equals(a.primaryDistrictId())) {
+            reasons.add(RollExclusionReason.NO_DISTRICT);
+        }
+
+        if (restriction != null && (a.member().getMemberId() == null || !restriction.contains(a.member().getMemberId()))) {
+            reasons.add(RollExclusionReason.TEST_ALLOWLIST);
+        }
+
+        return reasons;
+    }
+
+    private @Nullable Set<String> restriction() {
+        if (roll.rollAllowlist().isEmpty()) {
+            if (roll.rollAllowlistRequired()) {
+                throw new RuleViolationException("ROLL_ALLOWLIST_MISSING",
+                    "This environment only freezes rolls limited to an allowlist, and the allowlist is empty");
+            }
+
+            return null;
+        }
+
+        return roll.allowlist();
+    }
+
+    private static String name(TMember member) {
+        String preferred = member.getPreferredName();
+
+        if (preferred != null && !preferred.isBlank()) {
+            return preferred.strip();
+        }
+
+        String middle = member.getPreferredNameMiddle();
+
+        return (member.getPreferredNameFirst() + " " + (middle == null || middle.isBlank() ? "" : middle + " ")
+            + member.getPreferredNameLast()).strip();
     }
 
     private @Nullable Long districtOf(Election election) {
@@ -100,17 +217,19 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
     }
 
     private List<TMember> allowed(List<TMember> electorate) {
-        if (roll.rollAllowlist().isEmpty()) {
-            if (roll.rollAllowlistRequired()) {
-                throw new RuleViolationException("ROLL_ALLOWLIST_MISSING",
-                    "This environment only freezes rolls limited to an allowlist, and the allowlist is empty");
-            }
+        Set<String> allowlist = restriction();
 
+        if (allowlist == null) {
             return electorate;
         }
 
-        var allowlist = roll.allowlist();
         return electorate.stream().filter(m -> m.getMemberId() != null && allowlist.contains(m.getMemberId())).toList();
+    }
+
+    private static String lastToken(String name) {
+        int space = name.lastIndexOf(' ');
+
+        return space < 0 ? name : name.substring(space + 1);
     }
 
     private static @Nullable String login(TMember member) {

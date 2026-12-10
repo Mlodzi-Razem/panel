@@ -32,6 +32,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -44,7 +45,7 @@ class MembershipEligibilityPolicyAllowlistTest {
 
     private MembershipEligibilityPolicy policy(ElectionRollProperties properties) {
         List<TMember> electorate = List.of(member(1, "000205"), member(2, "000300"), member(3, null));
-        when(rights.nationalElectorate()).thenReturn(electorate);
+        when(rights.nationalElectorate(any())).thenReturn(electorate);
         when(election.districtBodyId()).thenReturn(null);
         when(election.parameters()).thenReturn(null);
         return new MembershipEligibilityPolicy(rights, mock(TBodyRepository.class), CLOCK, properties);

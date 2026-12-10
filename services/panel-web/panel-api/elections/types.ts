@@ -153,6 +153,28 @@ export const rollSummarySchema = z.object({
 });
 export type RollSummary = z.infer<typeof rollSummarySchema>;
 
+export const ROLL_EXCLUSION_REASONS = [
+    'NOT_ORDINARY', 'NOT_ACTIVE', 'SUSPENDED', 'ARREARS', 'NO_DISTRICT', 'TEST_ALLOWLIST',
+] as const;
+
+const rollPreviewVoterSchema = z.object({
+    memberId: z.number(),
+    memberNumber: z.string().nullish(),
+    name: z.string(),
+});
+
+export const rollPreviewSchema = z.object({
+    asOf: z.string(),
+    rollDate: z.string().nullish(),
+    rollDateInFuture: z.boolean(),
+    eligibleCount: z.number(),
+    excludedCount: z.number(),
+    eligible: z.array(rollPreviewVoterSchema),
+    excluded: z.array(rollPreviewVoterSchema.extend({reasons: z.array(z.string())})),
+    missingAddress: z.array(rollPreviewVoterSchema),
+});
+export type RollPreview = z.infer<typeof rollPreviewSchema>;
+
 export const timelineSchema = z.object({
     silenceFrom: z.string().nullish(),
     silenceUntil: z.string().nullish(),

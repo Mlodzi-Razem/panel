@@ -20,6 +20,7 @@ package org.mlodzirazem.panel.services.panelapi.members.impl;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.core.error.NotFoundException;
+import org.mlodzirazem.panel.services.panelapi.members.ElectoralAssessment;
 import org.mlodzirazem.panel.services.panelapi.members.ElectoralRights;
 import org.mlodzirazem.panel.services.panelapi.members.ElectoralRightsService;
 import org.mlodzirazem.panel.services.panelapi.members.FeeArrearsPolicy;
@@ -43,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Types;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -118,19 +120,74 @@ class DefaultElectoralRightsService implements ElectoralRightsService {
     @Override
     @Transactional(readOnly = true)
     public List<TMember> nationalElectorate() {
-        LocalDate today = today();
-        Set<Long> suspended = suspendedIds(today);
+        return nationalElectorate(today());
+    }
 
-        return members.findByStatusAndMembershipType(MemberStatus.ACTIVE, MembershipType.ORDINARY)
-                      .stream()
-                      .filter(m -> rights(m, suspended.contains(m.getId()), null, null, today).eligible())
-                      .toList();
+    @Override
+    @Transactional(readOnly = true)
+    public List<TMember> nationalElectorate(LocalDate asOf) {
+        return assess(null, asOf).stream().filter(ElectoralAssessment::eligible).map(ElectoralAssessment::member).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<TMember> districtElectorate(long districtId) {
-        return electorate(districtId, a -> a.getKind() == AffiliationKind.PRIMARY);
+        return districtElectorate(districtId, today());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TMember> districtElectorate(long districtId, LocalDate asOf) {
+        return assess(districtId, asOf).stream()
+                                       .filter(a -> a.eligible() && a.primaryDistrictId() != null
+                                           && a.primaryDistrictId() == districtId)
+                                       .map(ElectoralAssessment::member)
+                                       .sorted(Comparator.comparing(TMember::getId))
+                                       .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ElectoralAssessment> assess(@Nullable Long districtId, LocalDate asOf) {
+        LocalDate today = today();
+        Set<Long> suspended = suspendedIds(asOf);
+        List<TMember> candidates = members.findByStatusIn(EnumSet.of(MemberStatus.ACTIVE, MemberStatus.SUSPENDED,
+            MemberStatus.PROBATION));
+        Map<Long, Long> primary = districtId == null ? Map.of() : primaryDistricts(candidates, asOf);
+        FeeArrearsPolicy policy = feeArrearsPolicy.getIfAvailable(() -> (m, d) -> false);
+        List<ElectoralAssessment> result = new ArrayList<>();
+
+        for (TMember member : candidates) {
+            Long memberDistrict = primary.get(member.getId());
+
+            if (districtId != null && memberDistrict != null && memberDistrict != districtId.longValue()) {
+                continue;
+            }
+
+            boolean ordinary = member.getMembershipType() == MembershipType.ORDINARY;
+            boolean active = member.getStatus() != MemberStatus.PROBATION;
+            boolean isSuspended = suspended.contains(member.getId())
+                || member.getStatus() == MemberStatus.SUSPENDED && !asOf.isBefore(today);
+            boolean arrears = ordinary && active && policy.hasUnjustifiedArrears(member, asOf);
+
+            result.add(new ElectoralAssessment(member, ordinary, active, isSuspended, arrears, memberDistrict));
+        }
+
+        return result;
+    }
+
+    private Map<Long, Long> primaryDistricts(List<TMember> candidates, LocalDate asOf) {
+        Map<Long, Long> primary = new HashMap<>();
+        List<Long> ids = candidates.stream().map(TMember::getId).toList();
+
+        for (int from = 0; from < ids.size(); from += 1000) {
+            affiliations.findActiveByMemberIdIn(ids.subList(from, Math.min(ids.size(), from + 1000)), asOf)
+                        .stream()
+                        .filter(a -> a.getKind() == AffiliationKind.PRIMARY)
+                        .forEach(a -> primary.put(a.getMember().getId(), a.getDistrict().getId()));
+        }
+
+        return primary;
     }
 
     @Override

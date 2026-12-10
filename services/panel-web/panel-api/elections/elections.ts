@@ -44,6 +44,8 @@ import {
     parityOverviewSchema,
     Participation,
     participationSchema,
+    RollPreview,
+    rollPreviewSchema,
     RollSummary,
     rollSummarySchema,
     ScheduleInput,
@@ -102,6 +104,9 @@ export const putParameters = (id: number, body: ParametersInput): Promise<ApiRes
 
 export const freezeRoll = (id: number, decisionReference: string): Promise<ApiResult<RollSummary>> =>
     apiCall({method: 'POST', path: `${base(id)}/roll`, body: {decisionReference}}, rollSummarySchema);
+
+export const getRollPreview = (id: number): Promise<ApiResult<RollPreview>> =>
+    apiCall({method: 'GET', path: `${base(id)}/roll/preview`}, rollPreviewSchema);
 
 export const getParity = (id: number): Promise<ApiResult<ParityOverview>> =>
     apiCall({method: 'GET', path: `${base(id)}/parity`}, parityOverviewSchema);

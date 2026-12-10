@@ -58,6 +58,7 @@ export const electionErrorsEn = {
     RESULT_ALREADY_APPROVED: "The result has already been approved.",
     RESULT_ALREADY_COMPUTED: "The result has already been computed.",
     RESULT_NOT_COMPUTED: "The result has not been computed yet.",
+    ROLL_ADDRESS_MISSING: "Some eligible voters have no domain address.",
     ROLL_ALREADY_FROZEN: "The roll has already been frozen.",
     ROLL_DATE_IN_FUTURE: "The roll date cannot be in the future.",
     ROLL_DATE_REQUIRED: "The roll date is required.",
