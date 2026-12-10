@@ -108,6 +108,19 @@ class MembershipEligibilityPolicyPreviewTest {
     }
 
     @Test
+    void theRollDateIsTodayInPolandShortlyAfterMidnight() {
+        Clock justAfterMidnight = Clock.fixed(Instant.parse("2026-12-09T23:30:00Z"), ZoneOffset.UTC);
+        TBodyRepository bodies = mock(TBodyRepository.class);
+        when(bodies.findById(1L)).thenReturn(Optional.of(new TBody()));
+        MembershipEligibilityPolicy policy = new MembershipEligibilityPolicy(rights, bodies, justAfterMidnight,
+            new ElectionRollProperties(false, List.of()));
+        when(rights.nationalElectorate(TODAY)).thenReturn(List.of());
+
+        assertThat(policy.eligibleVoters(election(TODAY, null), TODAY)).isEmpty();
+        assertThat(policy.preview(election(TODAY, null)).rollDateInFuture()).isFalse();
+    }
+
+    @Test
     void aFutureRollDateIsCountedOnTodayAndFlagged() {
         when(rights.assess(null, TODAY)).thenReturn(List.of());
 

@@ -44,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Types;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -57,6 +58,8 @@ import java.util.function.Predicate;
 @Service
 @RequiredArgsConstructor
 class DefaultElectoralRightsService implements ElectoralRightsService {
+    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
+
     private static final String ACTIVE_SUSPENSIONS = """
         SELECT suspended_user_id FROM suspensions
         WHERE status = 'ACTIVE'
@@ -282,6 +285,6 @@ class DefaultElectoralRightsService implements ElectoralRightsService {
     }
 
     private LocalDate today() {
-        return LocalDate.now(clock);
+        return LocalDate.now(clock.withZone(WARSAW));
     }
 }
