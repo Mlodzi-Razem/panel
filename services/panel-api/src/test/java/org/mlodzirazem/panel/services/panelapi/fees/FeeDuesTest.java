@@ -303,7 +303,8 @@ class FeeDuesTest extends FeesTestSupport {
 
         assertThat(dueOf(member, old).amount()).isEqualByComparingTo("17");
         assertThat(dueOf(member, old).status()).isEqualTo(DueStatus.OPEN);
-        assertThat(arrears.of(member.getId()).suspendsElectoralRights()).isTrue();
+        assertThat(arrears.of(member.getId()).overdueDues()).isEqualTo(1);
+        assertThat(arrears.of(member.getId()).suspendsElectoralRights()).isFalse();
     }
 
     @Test

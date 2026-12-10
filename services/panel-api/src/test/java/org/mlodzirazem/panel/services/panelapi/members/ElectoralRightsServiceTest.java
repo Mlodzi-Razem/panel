@@ -161,6 +161,8 @@ class ElectoralRightsServiceTest extends DomainTestSupport {
         TMember steady = newMember("Ste", "Ady", "mazowieckie");
         suspend(laterSuspended, today.minusDays(2), null);
         suspend(suspendedThen, today.minusDays(10), today.minusDays(1));
+        jdbc.update("UPDATE member_district_affiliations SET valid_from = ? WHERE member_id IN (?, ?, ?)",
+            today.minusDays(100), laterSuspended.getId(), suspendedThen.getId(), steady.getId());
         jdbc.update("UPDATE member_district_affiliations SET valid_from = ?, valid_to = ? WHERE member_id = ?",
             today.minusDays(100), today.minusDays(10), movedOut.getId());
         long mazowieckie = district("mazowieckie").getId();
