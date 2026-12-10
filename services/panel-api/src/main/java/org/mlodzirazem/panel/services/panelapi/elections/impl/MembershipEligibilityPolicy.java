@@ -39,6 +39,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.text.Collator;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -49,6 +50,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 @EnableConfigurationProperties(ElectionRollProperties.class)
 class MembershipEligibilityPolicy implements EligibilityPolicy {
+    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
+
     static final String CODE = "ORDINARY_ACTIVE_V1";
 
     private final ElectoralRightsService rights;
@@ -70,7 +73,7 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
 
     @Override
     public List<EligibleVoter> eligibleVoters(Election election, LocalDate asOf) {
-        if (asOf.isAfter(LocalDate.now(clock))) {
+        if (asOf.isAfter(LocalDate.now(clock.withZone(WARSAW)))) {
             throw new RuleViolationException("ROLL_DATE_IN_FUTURE", "The roll cannot be frozen before its roll date");
         }
 
@@ -87,7 +90,7 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
     @Override
     public boolean isEligible(Election election, long memberId, LocalDate asOf) {
         if (!roll.rollAllowlist().isEmpty() || roll.rollAllowlistRequired()) {
-            return eligibleVoters(election, LocalDate.now(clock)).stream().anyMatch(v -> v.memberId() == memberId);
+            return eligibleVoters(election, LocalDate.now(clock.withZone(WARSAW))).stream().anyMatch(v -> v.memberId() == memberId);
         }
 
         Long district = districtOf(election);
@@ -105,7 +108,7 @@ class MembershipEligibilityPolicy implements EligibilityPolicy {
             throw new RuleViolationException("PARAMETERS_MISSING", "The parameters of the election are not set");
         }
 
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = LocalDate.now(clock.withZone(WARSAW));
         boolean future = parameters.rollDate().isAfter(today);
         LocalDate asOf = future ? today : parameters.rollDate();
         Long district = districtOf(election);

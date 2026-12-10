@@ -44,6 +44,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -53,6 +54,8 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 class DefaultArrearsService implements ArrearsService {
+    private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
+
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
     private static final int BATCH = 1000;
 
@@ -66,7 +69,7 @@ class DefaultArrearsService implements ArrearsService {
     @Override
     @Transactional(readOnly = true)
     public Arrears of(long memberId, LocalDate on) {
-        if (on.isBefore(LocalDate.now(clock))) {
+        if (on.isBefore(LocalDate.now(clock.withZone(WARSAW)))) {
             return historical(memberId, on);
         }
 
@@ -155,7 +158,7 @@ class DefaultArrearsService implements ArrearsService {
     @Override
     @Transactional(readOnly = true)
     public Arrears of(long memberId) {
-        return of(memberId, LocalDate.now(clock));
+        return of(memberId, LocalDate.now(clock.withZone(WARSAW)));
     }
 
     @Override
@@ -225,6 +228,6 @@ class DefaultArrearsService implements ArrearsService {
     @Override
     @Transactional(readOnly = true)
     public List<MemberArrears> longerThan(int months, DistrictScope scope) {
-        return longerThan(months, scope, LocalDate.now(clock));
+        return longerThan(months, scope, LocalDate.now(clock.withZone(WARSAW)));
     }
 }
