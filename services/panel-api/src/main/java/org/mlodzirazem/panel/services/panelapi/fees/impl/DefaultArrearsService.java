@@ -29,6 +29,8 @@ import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.TFeeAdjust
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.TFeeAdjustmentRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.TFeeDue;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.TFeeDueRepository;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.TFeePayment;
+import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.TFeePaymentAllocation;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.fee.TFeePaymentAllocationRepository;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.AffiliationKind;
 import org.mlodzirazem.panel.services.panelapi.persistence.entity.member.MemberStatus;
@@ -64,6 +66,10 @@ class DefaultArrearsService implements ArrearsService {
     @Override
     @Transactional(readOnly = true)
     public Arrears of(long memberId, LocalDate on) {
+        if (on.isBefore(LocalDate.now(clock))) {
+            return historical(memberId, on);
+        }
+
         List<TFeeDue> open = dues.findByMemberIdAndStatusOrderByDueMonthAsc(memberId, DueStatus.OPEN);
 
         if (open.isEmpty()) {
@@ -74,6 +80,34 @@ class DefaultArrearsService implements ArrearsService {
         List<TFeeAdjustment> deferrals = adjustments.findByMemberIdAndKind(memberId, AdjustmentKind.DEFERRAL);
 
         return compute(open, paid, deferrals, on);
+    }
+
+    private Arrears historical(long memberId, LocalDate on) {
+        List<TFeeDue> billable = dues.findByMemberIdOrderByDueMonthAsc(memberId)
+                                     .stream()
+                                     .filter(d -> d.getStatus() != DueStatus.CANCELLED)
+                                     .toList();
+
+        if (billable.isEmpty()) {
+            return Arrears.none(on);
+        }
+
+        Map<Long, BigDecimal> paid = new HashMap<>();
+
+        for (TFeePaymentAllocation allocation : allocations.findByMemberId(memberId)) {
+            TFeePayment payment = allocation.getPayment();
+
+            if (payment.getReversedAt() == null && !payment.getPaidOn().isAfter(on)) {
+                paid.merge(allocation.getDue().getId(), allocation.getAmount(), BigDecimal::add);
+            }
+        }
+
+        List<TFeeDue> open = billable.stream()
+                                     .filter(d -> paid.getOrDefault(d.getId(), ZERO).compareTo(d.getAmount()) < 0)
+                                     .toList();
+
+        return open.isEmpty() ? Arrears.none(on)
+            : compute(open, paid, adjustments.findByMemberIdAndKind(memberId, AdjustmentKind.DEFERRAL), on);
     }
 
     private static Arrears compute(List<TFeeDue> open, Map<Long, BigDecimal> paid, List<TFeeAdjustment> deferrals,

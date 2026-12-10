@@ -59,6 +59,8 @@ public interface ElectionService {
 
     RollSummary freezeRoll(long electionId, String decisionReference, long actorMemberId);
 
+    RollPreview rollPreview(long electionId);
+
     @Nullable RollSummary roll(long electionId);
 
     List<ElectionTrustee> appointTrustees(long electionId, long actorMemberId);

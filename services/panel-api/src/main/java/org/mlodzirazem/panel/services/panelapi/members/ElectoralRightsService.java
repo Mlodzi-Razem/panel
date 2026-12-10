@@ -30,7 +30,13 @@ public interface ElectoralRightsService {
 
     List<TMember> nationalElectorate();
 
+    List<TMember> nationalElectorate(LocalDate asOf);
+
     List<TMember> districtElectorate(long districtId);
+
+    List<TMember> districtElectorate(long districtId, LocalDate asOf);
+
+    List<ElectoralAssessment> assess(@Nullable Long districtId, LocalDate asOf);
 
     List<TMember> delegateElectorate(long districtId);
 

@@ -226,6 +226,20 @@ class ElectionParityTest extends ElectionTestBase {
     }
 
     @Test
+    void theRollIsNotFrozenWhileAnEligibleVoterHasNoDomainAddress() {
+        Election election = preparedDraft();
+        move(election.id(), ElectionState.NOMINATIONS_OPEN);
+        jdbc.update("UPDATE members SET domain_email = NULL WHERE id = ?", kandydat.getId());
+
+        assertCode(() -> elections.freezeRoll(election.id(), "KKW/3/2026", chair.getId()),
+            RuleViolationException.class, "ROLL_ADDRESS_MISSING");
+        assertThat(elections.roll(election.id())).isNull();
+        assertThat(elections.rollPreview(election.id()).missingAddress())
+            .extracting(v -> v.memberId()).contains(kandydat.getId());
+        assertThat(elections.rollPreview(election.id()).eligibleCount()).isPositive();
+    }
+
+    @Test
     void theRollCannotBeFrozenBeforeItsDateAndTheElectionNeedsItToBeReady() {
         Election election = draft();
         elections.setSchedule(election.id(), new ScheduleChange(schedule(), null, null), chair.getId());

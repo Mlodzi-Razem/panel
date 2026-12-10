@@ -21,7 +21,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface ArrearsService {
-    int ELECTORAL_RIGHTS_MONTHS = 3;
+    int ELECTORAL_RIGHTS_OVERDUE_MONTHS = 4;
 
     int EXCLUSION_MONTHS = 4;
 

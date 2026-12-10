@@ -49,7 +49,7 @@ public record Arrears(
     }
 
     public boolean suspendsElectoralRights() {
-        return longerThan(ArrearsService.ELECTORAL_RIGHTS_MONTHS);
+        return overdueDues >= ArrearsService.ELECTORAL_RIGHTS_OVERDUE_MONTHS;
     }
 
     public boolean groundsForExclusion() {

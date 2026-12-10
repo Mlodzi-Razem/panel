@@ -65,5 +65,7 @@ public interface TMemberRepository extends JpaRepository<TMember, Long> {
         @Param("statuses") Collection<MemberStatus> statuses
     );
 
+    List<TMember> findByStatusIn(Collection<MemberStatus> statuses);
+
     List<TMember> findByStatusAndMembershipType(MemberStatus status, MembershipType membershipType);
 }

@@ -28,10 +28,10 @@ import type { BodyOption } from "@/components/elections/kkw/forms";
 import type { ElectionTabProps } from "@/components/elections/tabProps";
 import { FormattedDate } from "@/components/members/format";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
-import { Badge, Card, DescriptionList, Muted, Notice } from "@/components/page/Page";
-import { getParity, listElectionEvents } from "@/panel-api/elections/elections";
+import { Badge, Card, DescriptionList, Muted, Notice, TableWrap } from "@/components/page/Page";
+import { getParity, getRollPreview, listElectionEvents } from "@/panel-api/elections/elections";
 import { MANUAL_TARGET_STATES, NEXT_STATES } from "@/panel-api/elections/types";
-import type { ElectionSchedule } from "@/panel-api/elections/types";
+import type { ElectionSchedule, RollPreview } from "@/panel-api/elections/types";
 import { listBodies } from "@/panel-api/members/bodies";
 
 const SCHEDULE_FIELDS = [
@@ -151,18 +151,87 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
 export async function KkwRollTab({election, access, detail}: ElectionTabProps): Promise<React.ReactNode> {
     const t = await getTranslations("elections");
     const roll = detail.roll;
+    const previewResult = !roll && (access.canManage || access.canRead) ? await getRollPreview(election.id) : null;
 
-    return <Card title={t("kkw.sections.roll")}>
-        {roll
-            ? <DescriptionList>
-                <Fact label={t("kkw.roll.policy")}>{roll.policyCode}</Fact>
-                <Fact label={t("kkw.roll.entries")}>{roll.entriesCount}</Fact>
-                <Fact label={t("kkw.roll.frozenAt")}><FormattedDate value={roll.frozenAt}/></Fact>
-                <Fact label={t("fields.decisionReference")}>{roll.decisionReference}</Fact>
-            </DescriptionList>
-            : <Muted>{t("kkw.roll.none")}</Muted>}
-        {!roll && access.canManage && <FreezeRollForm electionId={election.id}/>}
-    </Card>;
+    return <>
+        <Card title={t("kkw.sections.roll")}>
+            {roll
+                ? <DescriptionList>
+                    <Fact label={t("kkw.roll.policy")}>{roll.policyCode}</Fact>
+                    <Fact label={t("kkw.roll.entries")}>{roll.entriesCount}</Fact>
+                    <Fact label={t("kkw.roll.frozenAt")}><FormattedDate value={roll.frozenAt}/></Fact>
+                    <Fact label={t("fields.decisionReference")}>{roll.decisionReference}</Fact>
+                </DescriptionList>
+                : <Muted>{t("kkw.roll.none")}</Muted>}
+            {!roll && access.canManage && <FreezeRollForm electionId={election.id}/>}
+        </Card>
+        {previewResult && <Card title={t("kkw.roll.preview.title")}>
+            {previewResult.ok ? <RollPreviewView preview={previewResult.data}/> : <ApiErrorNotice error={previewResult.error}/>}
+        </Card>}
+    </>;
+}
+
+async function RollPreviewView({preview}: { preview: RollPreview }): Promise<React.ReactNode> {
+    const t = await getTranslations("elections");
+    const voters = (rows: RollPreview["eligible"]) => <TableWrap>
+        <thead>
+            <tr>
+                <th scope="col">{t("kkw.roll.preview.number")}</th>
+                <th scope="col">{t("kkw.roll.preview.name")}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {rows.map(row => <tr key={row.memberId}>
+                <td>{row.memberNumber}</td>
+                <td>{row.name}</td>
+            </tr>)}
+        </tbody>
+    </TableWrap>;
+
+    return <>
+        <DescriptionList>
+            <Fact label={t("kkw.roll.preview.asOf")}>
+                <FormattedDate value={preview.asOf}/>
+                {preview.rollDateInFuture && <> <Badge tone="warning">{t("kkw.roll.preview.today")}</Badge></>}
+            </Fact>
+            <Fact label={t("kkw.roll.preview.eligible")}>{preview.eligibleCount}</Fact>
+            <Fact label={t("kkw.roll.preview.excluded")}>{preview.excludedCount}</Fact>
+            <Fact label={t("kkw.roll.preview.missingAddress")}>
+                <Badge tone={preview.missingAddress.length > 0 ? "danger" : "success"}>
+                    {preview.missingAddress.length}
+                </Badge>
+            </Fact>
+        </DescriptionList>
+        {preview.missingAddress.length > 0 && <details open>
+            <summary>
+                <Badge tone="danger">{t("kkw.roll.preview.missingAddress")}</Badge> {preview.missingAddress.length}
+            </summary>
+            {voters(preview.missingAddress)}
+        </details>}
+        {preview.excluded.length > 0 && <details>
+            <summary>{t("kkw.roll.preview.excluded")} {preview.excluded.length}</summary>
+            <TableWrap>
+                <thead>
+                    <tr>
+                        <th scope="col">{t("kkw.roll.preview.number")}</th>
+                        <th scope="col">{t("kkw.roll.preview.name")}</th>
+                        <th scope="col">{t("kkw.roll.preview.reasons")}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {preview.excluded.map(row => <tr key={row.memberId}>
+                        <td>{row.memberNumber}</td>
+                        <td>{row.name}</td>
+                        <td>{row.reasons.map(reason => t(`kkw.roll.preview.reason.${reason}`)).join(", ")}</td>
+                    </tr>)}
+                </tbody>
+            </TableWrap>
+        </details>}
+        {preview.eligible.length > 0 && <details>
+            <summary>{t("kkw.roll.preview.eligible")} {preview.eligible.length}</summary>
+            {voters(preview.eligible)}
+        </details>}
+    </>;
 }
 
 export async function KkwTimelineTab({election, detail}: ElectionTabProps): Promise<React.ReactNode> {

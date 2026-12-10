@@ -67,15 +67,43 @@ class ArrearsTest extends FeesTestSupport {
     }
 
     @Test
-    void thresholdsAreStrictlyLongerThanThreeAndFourMonths() {
+    void electoralRightsNeedAtLeastFourOverdueMonthsAndExclusionLongerThanFour() {
         setUpTierWithRate();
         TMember member = payingMember();
         LocalDate since = dueDate(NOW.minusMonths(6));
 
+        assertThat(arrears.of(member.getId(), since.plusMonths(3)).overdueDues()).isEqualTo(3);
         assertThat(arrears.of(member.getId(), since.plusMonths(3)).suspendsElectoralRights()).isFalse();
+        assertThat(arrears.of(member.getId(), since.plusMonths(3).plusDays(1)).overdueDues()).isEqualTo(4);
         assertThat(arrears.of(member.getId(), since.plusMonths(3).plusDays(1)).suspendsElectoralRights()).isTrue();
         assertThat(arrears.of(member.getId(), since.plusMonths(4)).groundsForExclusion()).isFalse();
         assertThat(arrears.of(member.getId(), since.plusMonths(4).plusDays(1)).groundsForExclusion()).isTrue();
+    }
+
+    @Test
+    void aPaymentAfterTheRollDateDoesNotRestoreTheRightsOnThatDate() {
+        setUpTierWithRate();
+        TMember member = payingMember();
+        LocalDate asOf = dueDate(NOW.minusMonths(6)).plusMonths(3).plusDays(1);
+        payments.record(actor.getId(), new RecordPayment(member.getId(), money("210"), today(), PaymentSource.CASH, null, null));
+
+        assertThat(arrears.of(member.getId()).suspendsElectoralRights()).isFalse();
+        assertThat(arrears.of(member.getId(), asOf).overdueDues()).isEqualTo(4);
+        assertThat(arrears.of(member.getId(), asOf).suspendsElectoralRights()).isTrue();
+        assertThat(electoralRights.nationalElectorate(asOf)).extracting(TMember::getId).doesNotContain(member.getId());
+        assertThat(electoralRights.nationalElectorate()).extracting(TMember::getId).contains(member.getId());
+    }
+
+    @Test
+    void aPaymentBookedByTheRollDateCountsOnThatDate() {
+        setUpTierWithRate();
+        TMember member = payingMember();
+        LocalDate since = dueDate(NOW.minusMonths(6));
+        LocalDate asOf = since.plusMonths(3).plusDays(1);
+        payments.record(actor.getId(), new RecordPayment(member.getId(), money("60"), since.plusDays(1), PaymentSource.CASH, null, null));
+
+        assertThat(arrears.of(member.getId(), asOf).overdueDues()).isEqualTo(2);
+        assertThat(arrears.of(member.getId(), asOf).suspendsElectoralRights()).isFalse();
     }
 
     @Test
@@ -164,9 +192,9 @@ class ArrearsTest extends FeesTestSupport {
         long mazowieckie = district("mazowieckie").getId();
         long slaskie = district("slaskie").getId();
 
-        assertThat(arrears.longerThan(ArrearsService.ELECTORAL_RIGHTS_MONTHS, DistrictScope.all()))
+        assertThat(arrears.longerThan(3, DistrictScope.all()))
             .extracting(MemberArrears::memberId).containsExactlyInAnyOrder(late.getId(), inSilesia.getId());
-        assertThat(arrears.longerThan(ArrearsService.ELECTORAL_RIGHTS_MONTHS, DistrictScope.of(List.of(slaskie))))
+        assertThat(arrears.longerThan(3, DistrictScope.of(List.of(slaskie))))
             .extracting(MemberArrears::memberId).containsExactly(inSilesia.getId());
         assertThat(arrears.longerThan(ArrearsService.EXCLUSION_MONTHS, DistrictScope.of(List.of(mazowieckie))))
             .singleElement().satisfies(m -> {

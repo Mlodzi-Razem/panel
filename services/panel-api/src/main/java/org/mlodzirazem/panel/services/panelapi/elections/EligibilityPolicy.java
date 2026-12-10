@@ -24,6 +24,8 @@ public interface EligibilityPolicy {
 
     List<EligibleVoter> eligibleVoters(Election election, LocalDate asOf);
 
+    RollPreview preview(Election election);
+
     default boolean isEligible(Election election, long memberId, LocalDate asOf) {
         return eligibleVoters(election, asOf).stream().anyMatch(v -> v.memberId() == memberId);
     }

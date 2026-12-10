@@ -151,6 +151,57 @@ class ElectoralRightsServiceTest extends DomainTestSupport {
         assertThat(service.suspendedDuring(voided.getId(), LocalDate.now().minusDays(1), null)).isFalse();
     }
 
+    @Test
+    void theElectorateIsAssessedOnTheRollDate() {
+        LocalDate today = LocalDate.now();
+        LocalDate asOf = today.minusDays(5);
+        TMember laterSuspended = newMember("Lat", "Ersus", "mazowieckie");
+        TMember suspendedThen = newMember("Sus", "Then", "mazowieckie");
+        TMember movedOut = newMember("Mov", "Edout", "mazowieckie");
+        TMember steady = newMember("Ste", "Ady", "mazowieckie");
+        suspend(laterSuspended, today.minusDays(2), null);
+        suspend(suspendedThen, today.minusDays(10), today.minusDays(1));
+        jdbc.update("UPDATE member_district_affiliations SET valid_from = ?, valid_to = ? WHERE member_id = ?",
+            today.minusDays(100), today.minusDays(10), movedOut.getId());
+        long mazowieckie = district("mazowieckie").getId();
+
+        assertThat(service.nationalElectorate(asOf)).extracting(TMember::getId)
+                                                    .contains(laterSuspended.getId(), movedOut.getId(),
+                                                        steady.getId())
+                                                    .doesNotContain(suspendedThen.getId());
+        assertThat(service.districtElectorate(mazowieckie, asOf)).extracting(TMember::getId)
+                                                                 .contains(laterSuspended.getId(), steady.getId())
+                                                                 .doesNotContain(movedOut.getId(),
+                                                                     suspendedThen.getId());
+        assertThat(service.districtElectorate(mazowieckie, today.minusDays(20))).extracting(TMember::getId)
+                                                                                .contains(movedOut.getId());
+        assertThat(service.nationalElectorate()).extracting(TMember::getId)
+                                                .contains(suspendedThen.getId(), steady.getId())
+                                                .doesNotContain(laterSuspended.getId());
+    }
+
+    @Test
+    void theAssessmentGivesTheReasonsAndKeepsOtherDistrictsOut() {
+        TMember supporting = newMember("Sup", "Porting", "mazowieckie");
+        TMember suspended = newMember("Sus", "Pended", "mazowieckie");
+        TMember outsider = newMember("Out", "Sider", "slaskie");
+        acts.changeMembershipType(new MembershipActService.ChangeMembershipType(supporting.getId(),
+            MembershipType.SUPPORTING, LocalDate.now(), "TEST-TYPE-2", "zmiana rodzaju"));
+        suspend(suspended, LocalDate.now().minusDays(10), null);
+        long mazowieckie = district("mazowieckie").getId();
+
+        var assessments = service.assess(mazowieckie, LocalDate.now());
+
+        assertThat(assessments).extracting(a -> a.member().getId()).doesNotContain(outsider.getId());
+        assertThat(assessments).filteredOn(a -> a.member().getId().equals(supporting.getId()))
+                               .singleElement().satisfies(a -> assertThat(a.ordinary()).isFalse());
+        assertThat(assessments).filteredOn(a -> a.member().getId().equals(suspended.getId()))
+                               .singleElement().satisfies(a -> {
+                                   assertThat(a.suspended()).isTrue();
+                                   assertThat(a.eligible()).isFalse();
+                               });
+    }
+
     private void suspend(TMember member, LocalDate start, LocalDate end) {
         jdbc.update("INSERT INTO suspensions (suspended_user_id, suspending_body_id, suspension_start, suspension_end, "
             + "decision_date) VALUES (?, ?, ?, ?, ?)", member.getId(), body("peer-court").getId(), start, end, start);
