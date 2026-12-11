@@ -32,10 +32,11 @@ import EditCard from "@/components/form/EditCard";
 import { TextField } from "@/components/form/Fields";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { FormattedDate } from "@/components/members/format";
-import { Badge, Card, DescriptionList, Notice, Page, TableWrap } from "@/components/page/Page";
+import { Badge, Card, DescriptionList, LinkButton, Notice, Page, TableWrap } from "@/components/page/Page";
 import { EmptyState, NameCell, RecordHeader } from "@/components/ui/Blocks";
 import { getBody } from "@/panel-api/members/bodies";
 import { getBodyResources, getSyncStatus } from "@/panel-api/members/bodyComposition";
+import {getLeave} from "@/panel-api/members/leave";
 import { requireMe } from "@/panel-api/members/requireMe";
 
 export default async function BodyPage({params}: { params: Promise<{ id: string }> }) {
@@ -62,6 +63,7 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
     }
 
     const {body, composition, memberTypes, advisories, access} = result.data;
+    const leave=await getLeave(id,Number(new Intl.DateTimeFormat("en",{year:"numeric",timeZone:"Europe/Warsaw"}).format(new Date())));
     const canManage = access.canManageBodies;
     const canEdit = access.canManageComposition;
     const canSeeResources = canEdit || access.canManageLinkedResources;
@@ -81,7 +83,7 @@ export default async function BodyPage({params}: { params: Promise<{ id: string 
     return <Page title={body.name}
                  backHref={body.parentBodyId ? `/bodies?district=${body.parentBodyId}` : '/bodies'}
                  backLabel={t('title')}
-                 header={header}>
+                 header={header} actions={leave.ok?<LinkButton href={`/bodies/${id}/urlopy`}>Kalendarz urlopów</LinkButton>:undefined}>
         {canManage
             ? <EditCard id="body-details"
                         title={t('detailsTitle')}

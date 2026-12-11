@@ -26,6 +26,7 @@ import { NavGroup, NavItem } from "@/components/shell/nav";
 import { getMe, hasPermission } from "@/panel-api/members/me";
 import { listPendingChangeRequests } from "@/panel-api/members/changeRequests";
 import { PERMISSIONS } from "@/panel-api/members/types";
+import { getKkwAccess } from "@/panel-api/elections/workflow";
 import { getQuickLinks } from "@/panel-api/start/start";
 import React from "react";
 
@@ -54,8 +55,11 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
         const canReadFormal = hasPermission(me.me, PERMISSIONS.formalRead);
         const canReadRecruitment = hasPermission(me.me, PERMISSIONS.recruitmentRead);
         const canReadSuspensions = hasPermission(me.me, PERMISSIONS.suspensionsRead);
-        const pending = canDecide ? await listPendingChangeRequests() : null;
-        const workspaceLinks = mailboxEnabled() ? await getQuickLinks() : null;
+        const [pending,workspaceLinks,kkwAccess] = await Promise.all([
+            canDecide ? listPendingChangeRequests() : null,
+            mailboxEnabled() ? getQuickLinks() : null,
+            getKkwAccess(),
+        ]);
         const workspaceUrl = (key: string) => workspaceLinks?.ok
             ? workspaceLinks.data.links.find(link => link.key === key)?.url
             : undefined;
@@ -95,11 +99,13 @@ export default async function AuthorizedLayout({children}: React.PropsWithChildr
                     }] : []),
                     ...(canReadFormal ? [{href: '/members/ending', labelKey: 'ending', icon: 'ending' as const}] : []),
                     {href: '/bodies', labelKey: 'bodies', icon: 'bodies'},
+                    {href: '/wybory/portal', labelKey: 'elections', icon: 'elections' as const},
+                    ...(kkwAccess.ok && kkwAccess.data.read ? [{href: '/wybory', labelKey: 'kkwPanel', icon: 'elections' as const}] : []),
                     ...(canReadSuspensions ? [{href: '/suspensions', labelKey: 'suspensions', icon: 'ending' as const}] : []),
                     ...(canReadRecruitment ? [{
                         href: '/rekrutacja', labelKey: 'recruitment', icon: 'recruitment' as const,
                     }] : []),
-                    {href: '/wybory', labelKey: 'elections', icon: 'elections' as const},
+                    ...(kkwAccess.ok && (kkwAccess.data.canSubmitRequest || kkwAccess.data.read) ? [{href: '/wybory/wnioski', labelKey: 'electionRequests', icon: 'requests' as const}] : []),
                 ],
             },
             {

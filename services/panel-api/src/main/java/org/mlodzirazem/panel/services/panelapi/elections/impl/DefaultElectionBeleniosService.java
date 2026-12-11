@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.mlodzirazem.panel.services.panelapi.core.error.ConflictException;
+import org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException;
 import org.mlodzirazem.panel.services.panelapi.core.error.RuleViolationException;
 import org.mlodzirazem.panel.services.panelapi.elections.AcceptanceVotes;
 import org.mlodzirazem.panel.services.panelapi.elections.BallotMode;
@@ -67,6 +68,7 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         ElectionEventType.BELENIOS_CREDENTIALS_GENERATED,
         ElectionEventType.BELENIOS_TRUSTEES_SET,
         ElectionEventType.BELENIOS_DATES_SET,
+        ElectionEventType.CREDENTIALS_SECRECY_VERIFIED,
         ElectionEventType.BELENIOS_VALIDATED,
         ElectionEventType.SETUP_VERIFIED,
         ElectionEventType.SETUP_FAILED);
@@ -214,6 +216,11 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
                     "The voter credentials are not ready on the voting server");
             }
 
+            if (keyConfirmations(electionId).size() != serving.size()) {
+                throw new ConflictException("SETUP_AWAITING_PARTICIPANTS",
+                    "All trustees must confirm that they have secured their keys");
+            }
+
             tx.executeWithoutResult(s -> eventLog.log(electionId, ElectionEventType.CREDENTIALS_SECRECY_VERIFIED,
                 actorMemberId, List.of("privateCredentialsDownloaded"), Map.of(), null, null));
         }
@@ -279,7 +286,8 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
         Election election = elections.get(electionId);
         String uuid = election.beleniosUuid();
 
-        if (uuid == null || (election.state() != ElectionState.READY && election.state() != ElectionState.VOTING)) {
+        if (uuid == null || (election.state() != ElectionState.READY && election.state() != ElectionState.VOTING)
+            || !latestSetupVerified(election.id())) {
             return election;
         }
 
@@ -478,6 +486,33 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
     }
 
     @Override
+    public List<KeyConfirmation> keyConfirmations(long electionId) {
+        return jdbc.sql("SELECT member_id, confirmed_at FROM election_trustee_key_confirmations WHERE election_id=:id ORDER BY member_id")
+            .param("id", electionId).query((rs,n)->new KeyConfirmation(rs.getLong("member_id"),rs.getTimestamp("confirmed_at").toInstant())).list();
+    }
+
+    @Override
+    public List<KeyConfirmation> confirmKey(long electionId, long actorMemberId) {
+        Election election = elections.get(electionId);
+        if (elections.trustees(electionId).stream().noneMatch(t->t.memberId()==actorMemberId && t.role()==TrusteeRole.TRUSTEE)) {
+            throw new ForbiddenException("Potwierdzenie może złożyć wyłącznie powiernik we własnym imieniu.");
+        }
+        if (election.state()!=ElectionState.READY || election.beleniosUuid()==null
+            || !eventLog.exists(electionId, ElectionEventType.BELENIOS_TRUSTEES_SET)
+            || eventLog.exists(electionId, ElectionEventType.BELENIOS_VALIDATED)) {
+            throw new ConflictException("KEY_CONFIRMATION_UNAVAILABLE", "Potwierdzenie klucza jest możliwe po przygotowaniu szkicu i przed zatwierdzeniem głosowania.");
+        }
+        if (!belenios.draftStatus(election.beleniosUuid()).trusteesReady()) {
+            throw new ConflictException("TRUSTEES_NOT_READY", "Najpierw wszyscy powiernicy muszą ukończyć konfigurację kluczy w Beleniosie.");
+        }
+        tx.executeWithoutResult(s -> {
+            jdbc.sql("INSERT INTO election_trustee_key_confirmations(election_id,member_id) VALUES (:id,:member) ON CONFLICT DO NOTHING")
+                .param("id", electionId).param("member", actorMemberId).update();
+        });
+        return keyConfirmations(electionId);
+    }
+
+    @Override
     public List<String> setupStatus(long electionId) {
         List<String> names = SETUP_STEPS.stream().map(Enum::name).toList();
 
@@ -551,7 +586,7 @@ class DefaultElectionBeleniosService implements ElectionBeleniosService {
 
     private List<Candidacy> accepted(long electionId, ElectionQuestion question) {
         return elections.candidacies(electionId).stream()
-                        .filter(c -> c.questionId() == question.id() && c.decision() == VerificationDecision.ACCEPTED)
+                        .filter(c -> c.questionId() == question.id() && c.decision() == VerificationDecision.ACCEPTED && c.withdrawnAt() == null)
                         .sorted(Comparator.comparingLong(Candidacy::id))
                         .toList();
     }

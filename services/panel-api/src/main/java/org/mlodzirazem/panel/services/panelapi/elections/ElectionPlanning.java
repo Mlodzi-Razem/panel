@@ -46,13 +46,15 @@ public final class ElectionPlanning {
     }
 
     public static Timeline timeline(ElectionSchedule schedule) {
-        Instant open = schedule.votingOpenAt();
+        return timeline(schedule, schedule.resultsAnnouncementAt());
+    }
+
+    public static Timeline timeline(ElectionSchedule schedule, @Nullable Instant announced) {
         Instant close = schedule.votingCloseAt();
-        Instant announced = schedule.resultsAnnouncementAt();
         Instant appeals = announced == null ? null : announced.plus(APPEAL_WINDOW);
 
         return new Timeline(
-            open == null ? null : open.minus(SILENCE),
+            schedule.silenceFrom(),
             close,
             close == null ? null : close.plus(RESULT_DEADLINE),
             appeals,

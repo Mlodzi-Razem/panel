@@ -29,9 +29,10 @@ import {
 } from "@/app/actions/elections";
 import formStyles from "@/components/form/Form.module.scss";
 
-export default function BeleniosActions({electionId, canSetup, canSync, canTally, canFetch}: {
+export default function BeleniosActions({electionId, canSetup, canSync, canTally, canFetch, waitingForTrustees=false}: {
     electionId: number;
     canSetup: boolean;
+    waitingForTrustees?: boolean;
     canSync: boolean;
     canTally: boolean;
     canFetch: boolean;
@@ -41,7 +42,7 @@ export default function BeleniosActions({electionId, canSetup, canSync, canTally
     const refresh = () => router.refresh();
 
     return <div className={formStyles.buttons}>
-        {canSetup && <ActionButton variant="primary" label={t("setup")} onSuccess={refresh}
+        {canSetup && <ActionButton variant="primary" label={waitingForTrustees?"Sprawdź gotowość kluczy i dokończ konfigurację":"Przygotuj głosowanie w Beleniosie"} onSuccess={refresh}
                                    action={() => beleniosSetupAction(electionId)}/>}
         {canSync && <ActionButton label={t("sync")} onSuccess={refresh}
                                   action={() => beleniosSyncAction(electionId)}/>}

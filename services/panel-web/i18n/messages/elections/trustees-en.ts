@@ -41,6 +41,7 @@ const trusteesEn = {
             BELENIOS_CREDENTIALS_GENERATED: "Voter credentials generated",
             BELENIOS_TRUSTEES_SET: "Trustees set",
             BELENIOS_DATES_SET: "Dates set",
+            CREDENTIALS_SECRECY_VERIFIED: "Voter credential secrecy verified",
             BELENIOS_VALIDATED: "Setup validated",
         },
         stepDone: "Done",

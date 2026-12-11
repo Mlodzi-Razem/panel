@@ -37,3 +37,26 @@ export function electionStateTone(state: ElectionState): Tone {
             return 'danger';
     }
 }
+
+export const stateLabels: Record<ElectionState, string> = {
+    DRAFT: 'Projekt', NOMINATIONS_OPEN: 'Zgłaszanie kandydatur', VERIFICATION: 'Weryfikacja', READY: 'Gotowe do głosowania', VOTING: 'Głosowanie', VOTING_CLOSED: 'Głosowanie zakończone', RESULT_PUBLISHED: 'Wyniki opublikowane', CANCELLED: 'Anulowane',
+};
+export const kindLabels = {GENERAL_ASSEMBLY: 'Walne Zgromadzenie', DISTRICT_ASSEMBLY: 'Walne Zgromadzenie Okręgu', SUPPLEMENTARY: 'Wybory uzupełniające', BODY: 'Wybory do organu'};
+export const scheduleLabels = {nominationsOpenAt: 'Początek zgłaszania kandydatur', nominationsCloseAt: 'Koniec zgłoszeń', verificationDeadlineAt: 'Termin weryfikacji', campaignEndAt: 'Koniec kampanii', votingOpenAt: 'Początek głosowania', votingCloseAt: 'Koniec głosowania', resultsAnnouncementAt: 'Planowana publikacja wyników'};
+export const groupLabels = {FEMALE: 'Osoba kobieca', NON_FEMALE: 'Osoba niekobieca'};
+const partsFormat = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+export function localInput(value?: string | null): string {
+    if (!value) return '';
+    return partsFormat.format(new Date(value)).replace(' ', 'T');
+}
+export function dateTime(value?: string | null): string {
+    return value ? new Intl.DateTimeFormat('pl-PL', {timeZone: 'Europe/Warsaw', dateStyle: 'medium', timeStyle: 'short'}).format(new Date(value)) : '—';
+}
+// Europe/Warsaw has UTC+01 or UTC+02. Reject nonexistent and ambiguous DST times.
+export function warsawInstant(value: string): string | null {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+    const utc = Date.parse(`${value}:00Z`);
+    if (!Number.isFinite(utc)) return null;
+    const matches = [1, 2].map(hours => new Date(utc - hours * 3600000).toISOString()).filter(iso => localInput(iso) === value);
+    return matches.length === 1 ? matches[0]! : null;
+}

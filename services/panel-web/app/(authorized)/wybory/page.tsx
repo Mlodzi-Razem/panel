@@ -16,6 +16,8 @@
  */
 
 import React from "react";
+import {redirect} from "next/navigation";
+import {getKkwAccess,getKkwRequests} from "@/panel-api/elections/workflow";
 import { getTranslations } from "next-intl/server";
 import { PlusIcon } from "@phosphor-icons/react/ssr";
 import ElectionsTable from "@/components/elections/ElectionsTable";
@@ -32,14 +34,17 @@ export default async function ElectionsPage() {
         return null;
     }
 
+    const access=await getKkwAccess();
+    if(!access.ok||!access.data.read)redirect("/wybory/portal");
     const t = await getTranslations("elections");
-    const result = await listElections();
-    const canCreate = hasPermission(me, ELECTIONS_PERMISSIONS.manage);
+    const [result,requests] = await Promise.all([listElections(),getKkwRequests()]);
+    const pending = requests.ok?requests.data.filter(r=>r.status==='PENDING'&&r.canManage&&r.requesterId!==me.member.id).length:null;
+    const canCreate = access.data.manage;
 
-    return <Page title={t("title")}
-                 actions={canCreate && <LinkButton href="/wybory/nowe" primary>
+    return <Page title="Panel KKW" subtitle="Zarządzanie wyborami i wnioskami"
+                 actions={<><LinkButton href="/wybory/portal">Portal członkowski</LinkButton><LinkButton href="/wybory/wnioski">Wnioski{pending!==null?` (${pending} do rozpatrzenia)`:null}</LinkButton>{canCreate && <LinkButton href="/wybory/nowe" primary>
                      <PlusIcon aria-hidden/>{t("newElection")}
-                 </LinkButton>}>
+                 </LinkButton>}</>}>
         {result.ok
             ? <ElectionsTable elections={result.data}/>
             : <ApiErrorNotice error={result.error}/>}

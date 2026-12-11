@@ -29,18 +29,67 @@ public record ElectionSchedule(
     @Nullable Instant verificationDeadlineAt,
     @Nullable Instant votingOpenAt,
     @Nullable Instant votingCloseAt,
-    @Nullable Instant resultsAnnouncementAt
+    @Nullable Instant resultsAnnouncementAt,
+    @Nullable Instant campaignEndAt,
+    boolean nominationsOnAnnouncement
 ) {
+    public ElectionSchedule(@Nullable Instant nominationsOpenAt, @Nullable Instant nominationsCloseAt,
+                            @Nullable Instant verificationDeadlineAt, @Nullable Instant votingOpenAt,
+                            @Nullable Instant votingCloseAt, @Nullable Instant resultsAnnouncementAt) {
+        this(nominationsOpenAt, nominationsCloseAt, verificationDeadlineAt, votingOpenAt, votingCloseAt,
+            resultsAnnouncementAt, null);
+    }
+
+    public ElectionSchedule(@Nullable Instant nominationsOpenAt, @Nullable Instant nominationsCloseAt,
+                            @Nullable Instant verificationDeadlineAt, @Nullable Instant votingOpenAt,
+                            @Nullable Instant votingCloseAt, @Nullable Instant resultsAnnouncementAt,
+                            @Nullable Instant campaignEndAt) {
+        this(nominationsOpenAt, nominationsCloseAt, verificationDeadlineAt, votingOpenAt, votingCloseAt,
+            resultsAnnouncementAt, campaignEndAt, false);
+    }
+
+    /** Simplified form: internal deadlines are derived, not additional user inputs. */
+    public static ElectionSchedule simplified(@Nullable Instant open, @Nullable Instant close,
+            @Nullable Instant campaign, @Nullable Instant voteOpen, @Nullable Instant voteClose, boolean onAnnouncement) {
+        return new ElectionSchedule(open, close, campaign, voteOpen, voteClose,
+            voteClose == null ? null : voteClose.plus(ElectionPlanning.RESULT_DEADLINE), campaign, onAnnouncement);
+    }
+
+    public void validateQuarterHours() {
+        Instant[] times = {nominationsOnAnnouncement ? null : nominationsOpenAt, nominationsCloseAt,
+            campaignEndAt, votingOpenAt, votingCloseAt};
+        for (Instant time : times) {
+            if (time == null) continue;
+            var local = time.atZone(java.time.ZoneId.of("Europe/Warsaw"));
+            boolean validMinute = local.getMinute() % 15 == 0
+                || (local.getHour() == 23 && local.getMinute() == 59);
+            if (!validMinute || local.getSecond() != 0 || local.getNano() != 0)
+                throw new RuleViolationException("QUARTER_HOUR_REQUIRED", "Wybierz godzinę co 15 minut lub 23:59.");
+        }
+    }
+
+    public @Nullable Instant silenceFrom() {
+        return campaignEndAt != null ? campaignEndAt : votingOpenAt == null ? null : votingOpenAt.minus(ElectionPlanning.SILENCE);
+    }
+
     public static ElectionSchedule empty() {
         return new ElectionSchedule(null, null, null, null, null, null);
     }
 
     public boolean complete() {
-        return nominationsOpenAt != null && nominationsCloseAt != null && verificationDeadlineAt != null
+        return (nominationsOpenAt != null || nominationsOnAnnouncement) && nominationsCloseAt != null && verificationDeadlineAt != null
             && votingOpenAt != null && votingCloseAt != null && resultsAnnouncementAt != null;
     }
 
     public void validate() {
+        if (nominationsOnAnnouncement && nominationsOpenAt == null && (nominationsCloseAt == null || campaignEndAt == null))
+            throw new RuleViolationException("SCHEDULE_INCOMPLETE", "Uzupełnij harmonogram wyborów.");
+        if (campaignEndAt != null && (nominationsCloseAt == null || votingOpenAt == null
+            || campaignEndAt.isBefore(nominationsCloseAt)
+            || (verificationDeadlineAt != null && campaignEndAt.isBefore(verificationDeadlineAt))
+            || campaignEndAt.isAfter(votingOpenAt.minus(ElectionPlanning.SILENCE)))) {
+            throw new RuleViolationException("CAMPAIGN_ORDER_INVALID", "Kampania musi zakończyć się po weryfikacji i co najmniej 24 godziny przed głosowaniem.");
+        }
         List<Instant> values = new ArrayList<>();
         List<Integer> slots = new ArrayList<>();
         Instant[] all = {nominationsOpenAt, nominationsCloseAt, verificationDeadlineAt, votingOpenAt, votingCloseAt,

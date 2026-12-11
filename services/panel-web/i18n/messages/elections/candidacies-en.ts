@@ -29,7 +29,7 @@ const candidaciesEn = {
     columns: {
         candidate: "Candidate",
         parityGroup: "Parity group",
-        warnings: "Warnings",
+        warnings: "Information",
         decision: "Commission decision",
     },
     parityGroups: {
@@ -45,8 +45,10 @@ const candidaciesEn = {
         action: "Record decision",
         decision: "Decision",
     },
+    mandateNote: "This does not prevent standing for election. If elected, the incompatible mandate must be ended.",
+    selfReview: "Another authorised commission member must review your candidacy.",
     warnings: {
-        INCOMPATIBLE_MEMBERSHIP: "Incompatible mandate",
+        INCOMPATIBLE_MEMBERSHIP: "Current mandate",
         TERM_LIMIT_EXCEEDED: "Term limit exceeded",
         SINGLE_PERSON_EXEMPTION_LOST: "Single-person exemption lost",
         FULL_LEGAL_CAPACITY_REQUIRED: "Full legal capacity required",

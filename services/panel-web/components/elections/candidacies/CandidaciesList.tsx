@@ -33,6 +33,7 @@ import {
 function Warning({warning}: { warning: CandidacyWarning }) {
     const t = useTranslations("elections.candidacies");
     const label = t.has(`warnings.${warning.code}`) ? t(`warnings.${warning.code}`) : warning.code;
+    if (warning.code === "INCOMPATIBLE_MEMBERSHIP") return <p>{warning.bodyName ? `${label}: ${warning.bodyName}.` : `${label}.`} {t("mandateNote")}</p>;
     return <Badge tone="warning">{warning.bodyName ? `${label}: ${warning.bodyName}` : label}</Badge>;
 }
 
@@ -59,12 +60,13 @@ function VerificationForm({electionId, candidacy}: { electionId: number; candida
     </ActionForm>;
 }
 
-export default function CandidaciesList({electionId, candidacies, questions, canManage, verifying}: {
+export default function CandidaciesList({electionId, candidacies, questions, canManage, verifying, currentMemberId}: {
     electionId: number;
     candidacies: Candidacy[];
     questions: { id: number; title: string }[];
     canManage: boolean;
     verifying: boolean;
+    currentMemberId: number;
 }) {
     const t = useTranslations("elections.candidacies");
     const tc = useTranslations("elections");
@@ -91,7 +93,7 @@ export default function CandidaciesList({electionId, candidacies, questions, can
                                 <td>{c.parityGroup ? t(`parityGroups.${c.parityGroup}`) : null}</td>
                                 <td>{c.warnings.map((w, i) => <Warning key={`${w.code}-${w.bodyId ?? i}`} warning={w}/>)}</td>
                                 <td>
-                                    {c.decision
+                                    {c.withdrawnAt ? <><Badge tone="muted">Wycofana</Badge><div>{c.withdrawalReason}</div></> : c.decision
                                         ? <>
                                             <Badge tone={c.decision === 'ACCEPTED' ? 'success' : 'danger'}>
                                                 {t(`decisions.${c.decision}`)}
@@ -100,9 +102,9 @@ export default function CandidaciesList({electionId, candidacies, questions, can
                                                 <div>{tc("fields.decisionReference")}: {c.decisionReference}</div>}
                                             {c.decisionReason && <div>{c.decisionReason}</div>}
                                         </>
-                                        : canManage && verifying
+                                        : canManage && verifying && c.candidateMemberId !== currentMemberId
                                             ? <VerificationForm electionId={electionId} candidacy={c}/>
-                                            : <Badge tone="muted">{t("decisions.PENDING")}</Badge>}
+                                            : <><Badge tone="muted">{t("decisions.PENDING")}</Badge>{canManage && verifying && c.candidateMemberId === currentMemberId && <p>{t("selfReview")}</p>}</>}
                                 </td>
                             </tr>)}
                         </tbody>

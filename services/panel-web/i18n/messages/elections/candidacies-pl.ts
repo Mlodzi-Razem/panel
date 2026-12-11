@@ -31,7 +31,7 @@ const candidaciesPl: typeof candidaciesEn = {
     columns: {
         candidate: "Kandydat",
         parityGroup: "Grupa parytetowa",
-        warnings: "Ostrzeżenia",
+        warnings: "Informacje",
         decision: "Decyzja komisji",
     },
     parityGroups: {
@@ -47,8 +47,10 @@ const candidaciesPl: typeof candidaciesEn = {
         action: "Zapisz decyzję",
         decision: "Decyzja",
     },
+    mandateNote: "Nie blokuje kandydowania. W przypadku wyboru należy zakończyć niepołączalny mandat.",
+    selfReview: "Własną kandydaturę musi rozpatrzyć inna uprawniona osoba z komisji.",
     warnings: {
-        INCOMPATIBLE_MEMBERSHIP: "Mandat niezgodny ze statutem",
+        INCOMPATIBLE_MEMBERSHIP: "Obecny mandat",
         TERM_LIMIT_EXCEEDED: "Przekroczony limit kadencji",
         SINGLE_PERSON_EXEMPTION_LOST: "Utrata wyjątku dla jednoosobowych",
         FULL_LEGAL_CAPACITY_REQUIRED: "Wymagana pełna zdolność do czynności prawnych",

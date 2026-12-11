@@ -371,7 +371,6 @@ const plMessages: typeof enMessages = {
         logout: "Wyloguj się"
     },
     menu: {
-        elections: "Wybory",
         skipToContent: "Przejdź do treści",
         panel: "Panel",
         navigation: "Nawigacja główna",
@@ -389,6 +388,9 @@ const plMessages: typeof enMessages = {
         suspensions: "Zawieszenia",
         changeRequests: "Wnioski o zmianę",
         ending: "Kończące członkostwo",
+        elections: "Wybory",
+        kkwPanel: "Panel KKW",
+        electionRequests: "Wnioski wyborcze",
         bodies: "Organy",
         fees: "Składki",
         cockpit: "Kokpit finansów",

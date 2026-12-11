@@ -1,0 +1,8 @@
+# e-KKW — 0.0.59.00
+
+- The schedule suggests campaign end at 23:59 on the third calendar day after nominations close, and voting from 08:00 on the first morning after at least 24 actual hours of silence. Voting lasts 24 actual hours. Every proposed time is editable; campaign end supports 23:59 in addition to the existing quarter-hour choices. The rest of the times retain the quarter-hour requirement. The duration field measures the gap before voting, not the entire legal silence period (which still ends when voting closes).
+- The parity preview reacts to the number of seats to fill, caps the theoretical maximum at the number of vacant seats, and preserves the full-organ cap used for allocation. In a saved supplementary election with known declarations, the preview subtracts remaining mandates. No change to the allocation algorithm.
+- Requests no longer require a rationale. Migration 59 preserves the existing column and previous values; an omitted rationale during revision preserves the prior text. Historical reasons and required reasons for changes to already-announced elections remain.
+- The organ and seats form prefills from the approved linked request and explains the roll date (earliest date for freezing the current eligible electorate) and blank vote. The parameters remain required for ballot configuration.
+
+Verification in the preparation environment: 15 isolated frontend logic checks (schedule proposals, DST, validation and parity), four isolated Java schedule checks with stubs for dependencies, and syntax transpilation of changed TypeScript files. The full project typecheck, Java/Maven build, SQL migration on a real PostgreSQL server and browser integration tests still need to run locally. No existing migrations were edited.

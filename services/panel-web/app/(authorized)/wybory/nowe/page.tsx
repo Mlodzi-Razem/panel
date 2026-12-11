@@ -16,6 +16,8 @@
  */
 
 import React from "react";
+import {notFound} from "next/navigation";
+import {getKkwAccess} from "@/panel-api/elections/workflow";
 import { getTranslations } from "next-intl/server";
 import { CreateElectionForm } from "@/components/elections/kkw/forms";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
@@ -29,6 +31,8 @@ export default async function NewElectionPage() {
         return null;
     }
 
+    const access=await getKkwAccess();
+    if(!access.ok||!access.data.manage)notFound();
     const t = await getTranslations("elections");
     const result = await listBodies();
     const options = (kind: string) => result.ok

@@ -109,7 +109,11 @@ export async function appointTrusteesAction(id: number): Promise<ActionResult<El
 }
 
 export async function beleniosSetupAction(id: number): Promise<ActionResult<Election>> {
-    return run(id, () => api.beleniosSetup(id));
+    const result = await run(id, () => api.beleniosSetup(id));
+    if (!result.ok && result.error.code === "SETUP_AWAITING_PARTICIPANTS") {
+        revalidatePath(`/wybory/${id}`);
+    }
+    return result;
 }
 
 export async function beleniosSyncAction(id: number): Promise<ActionResult<Election>> {
@@ -130,4 +134,8 @@ export async function resolveTieAction(id: number, input: TieResolutionInput): P
 
 export async function approveResultAction(id: number, input: ApprovalInput): Promise<ActionResult<ElectionResult>> {
     return run(id, () => api.approveResult(id, input));
+}
+
+export async function confirmTrusteeKeyAction(id:number) {
+    return run(id,()=>api.confirmTrusteeKey(id));
 }

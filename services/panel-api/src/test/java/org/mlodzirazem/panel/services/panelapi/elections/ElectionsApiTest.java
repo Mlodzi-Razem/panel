@@ -73,9 +73,8 @@ class ElectionsApiTest extends ApiTestSupport {
     private Map<String, Object> creation() {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("title", "Wybory do ZO Mazowieckiego");
-        request.put("kind", "DISTRICT_ASSEMBLY");
+        request.put("kind", "BODY");
         request.put("districtBodyId", district("mazowieckie").getId());
-        request.put("kkwBodyId", kkw.getId());
         request.put("decisionReference", "KKW/1/2026");
 
         return request;
@@ -129,6 +128,29 @@ class ElectionsApiTest extends ApiTestSupport {
 
     private Res transition(TMember as, long id, String target) {
         return post(as, "/elections/" + id + "/transitions", Map.of("target", target));
+    }
+
+    @Test
+    void onlyCommissionMembersCanEnterItsPanel() {
+        assertThat(get(chair,"/kkw/access").body().path("manage").asBoolean()).isTrue();
+        assertThat(get(plain,"/kkw/access").body().path("read").asBoolean()).isFalse();
+        long id=create();
+        assertThat(get(plain,"/kkw/admin/"+id).status()).isEqualTo(403);
+    }
+
+    @Test
+    void electionRequestsRequireAnActiveOrganMandate() {
+        assertThat(get(chair, "/kkw/access").body().path("canSubmitRequest").asBoolean()).isTrue();
+        assertThat(get(plain, "/kkw/access").body().path("canSubmitRequest").asBoolean()).isFalse();
+        assertThat(post(plain, "/kkw/requests", Map.of(
+            "commissionId", kkw.getId(), "targetId", board("mazowieckie").getId(),
+            "title", "Test", "kind", "BODY", "seats", 1, "schedule", schedule()
+        )).status()).isEqualTo(403);
+        grant(kandydat, board("mazowieckie"), "MEMBER",
+            LocalDate.now().minusYears(2), LocalDate.now().minusYears(1));
+        assertThat(get(kandydat, "/kkw/access").body().path("canSubmitRequest").asBoolean()).isFalse();
+        grant(plain, board("slaskie"), "MEMBER");
+        assertThat(get(plain, "/kkw/access").body().path("canSubmitRequest").asBoolean()).isTrue();
     }
 
     @Test
@@ -251,6 +273,39 @@ class ElectionsApiTest extends ApiTestSupport {
         assertThat(missingKind.status()).isEqualTo(400);
 
         assertThat(get(chair, "/elections/999999").status()).isEqualTo(404);
+    }
+
+    @Test
+    void lanternContentCanBeApprovedBeforeCandidacyButIsNotPublishedUntilAcceptance() {
+        long id = prepared();
+        assertThat(transition(chair, id, "NOMINATIONS_OPEN").status()).isEqualTo(200);
+        long question = elections.questions(id).getFirst().id();
+        String portal = "/kkw/portal/" + id;
+        assertThat(post(kandydat, portal + "/apply",
+            Map.of("questionId", question, "parityGroup", "FEMALE", "content", "Treść testowa", "consent", true)).status())
+            .isEqualTo(200);
+        long candidacy = elections.candidacies(id).getFirst().id();
+        Res admin = get(chair, "/kkw/admin/" + id);
+        assertThat(admin.status()).isEqualTo(200);
+        assertThat(admin.body().path("lanternReviewOpen").asBoolean()).isTrue();
+        assertThat(admin.body().path("canManageLanterns").asBoolean()).isTrue();
+        Res reader = get(vice, "/kkw/admin/" + id);
+        assertThat(reader.status()).isEqualTo(200);
+        assertThat(reader.body().path("canManageLanterns").asBoolean()).isFalse();
+        long version = admin.body().path("lanterns").get(0).path("id").asLong();
+        String decisionPath = "/kkw/admin/" + id + "/lantern/" + candidacy + "/" + version;
+
+        assertThat(post(vice, decisionPath, Map.of("approve", true)).status()).isEqualTo(403);
+        assertThat(post(chair, decisionPath, Map.of("approve", true)).status()).isEqualTo(200);
+        assertThat(post(chair, decisionPath, Map.of("approve", true)).status()).isEqualTo(409);
+        assertThat(get(kandydat, portal).body().path("own").get(0).path("versions").get(0).path("status").asString())
+            .isEqualTo("APPROVED");
+        assertThat(get(plain, portal).body().path("candidates")).isEmpty();
+        assertThat(transition(chair, id, "VERIFICATION").status()).isEqualTo(200);
+        assertThat(post(chair, "/elections/" + id + "/candidacies/" + candidacy + "/verification",
+            Map.of("decision", "ACCEPTED", "decisionReference", "KKW/2/2026")).status()).isEqualTo(200);
+        assertThat(get(plain, portal).body().path("candidates").get(0).path("lantern").asString())
+            .isEqualTo("Treść testowa");
     }
 
     @Test

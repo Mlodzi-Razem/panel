@@ -20,6 +20,9 @@ import { MapPinIcon } from "@phosphor-icons/react/ssr";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { BodyCard } from "@/components/bodies/BodyViews";
 import CreateBodyForm from "@/components/bodies/CreateBodyForm";
+import ActionForm from "@/components/form/ActionForm";
+import { TextField } from "@/components/form/Fields";
+import { createBodyAction } from "@/app/actions/bodies";
 import styles from "@/components/bodies/Bodies.module.scss";
 import { Card, LinkButton, Notice, Page } from "@/components/page/Page";
 import { getBody, listBodies, listBodyTemplates } from "@/panel-api/members/bodies";
@@ -71,6 +74,12 @@ export default async function BodiesPage({searchParams}: { searchParams: SearchP
         ? sorted(DISTRICT_ORDER, bodies.filter(b => b.parentBodyId === selectedDistrict.id))
         : sorted(NATIONAL_ORDER, bodies.filter(b => b.kind !== 'DISTRICT' && (b.parentBodyId ?? null) === null));
     const details = await Promise.all(shown.map(b => getBody(b.id)));
+    const commissionerTemplate = templatesResult?.ok
+        ? templatesResult.data.find(t => t.kind === 'DISTRICT_COMMISSIONER' && !t.archived)
+        : undefined;
+    const canCreateCommissioner = selectedDistrict && commissionerTemplate?.creatable
+        && selectedDistrict.templateId === commissionerTemplate.parentTemplateId
+        && !commissionerTemplate.unavailableParentIds.includes(selectedDistrict.id);
 
     return <Page title={t('title')}>
         <Toolbar end={selectedDistrict && me.canManageBodies
@@ -90,6 +99,15 @@ export default async function BodiesPage({searchParams}: { searchParams: SearchP
                 : <ApiErrorNotice key={shown[index]!.id} error={detail.error}/>)}
         </div>
 
+        {me.canManageBodies && selectedDistrict && commissionerTemplate && canCreateCommissioner &&
+            <Card title="Osoba komisarska okręgu">
+                <p>Utwórz organ komisarski dla tego okręgu. Następnie nadaj funkcję osoby komisarskiej w jego składzie.</p>
+                <ActionForm action={createBodyAction} submitLabel="Utwórz organ komisarski">
+                    <input type="hidden" name="templateId" value={commissionerTemplate.id}/>
+                    <input type="hidden" name="parentBodyId" value={selectedDistrict.id}/>
+                    <TextField name="name" label="Nazwa organu" defaultValue={`Osoba komisarska – ${selectedDistrict.name}`} required maxLength={200}/>
+                </ActionForm>
+            </Card>}
         {me.canManageBodies && <Card id="create-body" title={t('createTitle')}>
             {templatesResult?.ok
                 ? <CreateBodyForm templates={templatesResult.data} bodies={bodies}/>

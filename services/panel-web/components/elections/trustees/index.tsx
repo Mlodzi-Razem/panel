@@ -16,6 +16,9 @@
  */
 
 import React from "react";
+import TrusteeKeyForm from "./TrusteeKeyForm";
+import {requireMe} from "@/panel-api/members/requireMe";
+import {getKeyConfirmations} from "@/panel-api/elections/elections";
 import { getTranslations } from "next-intl/server";
 import BeleniosActions from "@/components/elections/trustees/BeleniosActions";
 import { ApprovalDialog, TieForm } from "@/components/elections/trustees/ResultForms";
@@ -32,16 +35,20 @@ import { getBody } from "@/panel-api/members/bodies";
 
 const BELENIOS_STEPS = [
     'BELENIOS_DRAFT_CREATED', 'BELENIOS_QUESTIONS_SET', 'BELENIOS_VOTERS_SET',
-    'BELENIOS_CREDENTIALS_GENERATED', 'BELENIOS_TRUSTEES_SET', 'BELENIOS_DATES_SET', 'BELENIOS_VALIDATED',
+    'BELENIOS_CREDENTIALS_GENERATED', 'BELENIOS_TRUSTEES_SET', 'BELENIOS_DATES_SET', 'CREDENTIALS_SECRECY_VERIFIED', 'BELENIOS_VALIDATED',
 ] as const;
 
 const STATUS_TONE: Record<ResultStatus, Tone> = {TIE_PENDING: 'warning', COMPUTED: 'info', APPROVED: 'success'};
 
-async function TrusteesCard({election, access, detail}: ElectionTabProps) {
+async function TrusteesCard({election, access, detail, trusteesReady}: ElectionTabProps & {trusteesReady: boolean}) {
     const t = await getTranslations("elections.trustees");
     const editable = access.canManage
         && ['DRAFT', 'NOMINATIONS_OPEN', 'VERIFICATION'].includes(election.state);
 
+    const [me, confirmations]=await Promise.all([requireMe(),access.commission?getKeyConfirmations(election.id):Promise.resolve(null)]);
+    const confirmed=confirmations?.ok?confirmations.data:[];
+    const ownTrustee=detail.trustees.find(x=>x.memberId===me?.member.id && x.role==='TRUSTEE');
+    const canConfirm=trusteesReady && ownTrustee && election.state==='READY' && detail.setupSteps.includes('BELENIOS_TRUSTEES_SET') && !detail.setupSteps.includes('BELENIOS_VALIDATED') && confirmations?.ok && !confirmed.some(c=>c.memberId===ownTrustee.memberId);
     let members: CommissionMember[] = [];
     let bodyError: React.ReactNode = null;
     if (editable) {
@@ -78,16 +85,20 @@ async function TrusteesCard({election, access, detail}: ElectionTabProps) {
                         <tr>
                             <th scope="col">{t("trustees.columns.name")}</th>
                             <th scope="col">{t("trustees.columns.role")}</th>
+                            <th scope="col">Potwierdzenie klucza</th>
                         </tr>
                     </thead>
                     <tbody>
                         {detail.trustees.map(x => <tr key={`${x.role}-${x.memberId}`}>
                             <td>{x.memberName}</td>
                             <td>{t(`trustees.roles.${x.role}`)}</td>
+                            <td>{x.role!=='TRUSTEE'?'Nie dotyczy':confirmed.find(c=>c.memberId===x.memberId)?<Badge tone="success">Potwierdzono</Badge>:<Badge tone="muted">{detail.setupSteps.includes('BELENIOS_VALIDATED')?'Brak zapisu (wcześniejsze wybory)':'Oczekuje'}</Badge>}</td>
                         </tr>)}
                     </tbody>
                 </TableWrap>
             </>}
+        {confirmations && !confirmations.ok && <ApiErrorNotice error={confirmations.error}/>}
+        {canConfirm && <TrusteeKeyForm id={election.id}/>}
         {bodyError}
         {editable && members.length > 0 && <TrusteesForm electionId={election.id} members={members}/>}
     </Card>;
@@ -204,16 +215,18 @@ export async function TrusteesTab(props: ElectionTabProps): Promise<React.ReactN
     const tasks = participation?.ok ? participation.data.tasks : [];
 
     const done = new Set(detail.setupSteps);
+    const waitingForTrustees = done.has('BELENIOS_TRUSTEES_SET') && !done.has('BELENIOS_VALIDATED');
     const showBelenios = access.commission && state === 'READY' || state === 'VOTING' || state === 'VOTING_CLOSED' || done.size > 0;
 
     return <>
-        <TrusteesCard {...props}/>
+        <TrusteesCard {...props} trusteesReady={progress?.trusteesReady === true}/>
         {showBelenios && <Card title={t("belenios.title")}>
             {election.ballotMode && <DescriptionList>
                 <div>
                     <dt>{t("belenios.ballotMode")}</dt><dd>{t(`belenios.ballotModes.${election.ballotMode}`)}</dd>
                 </div>
             </DescriptionList>}
+            {waitingForTrustees && <p role="status">Oczekiwanie na zakończenie konfiguracji kluczy przez powierników i przygotowanie poświadczeń w Beleniosie. Powiernicy wykonują procedurę w Beleniosie i zachowują klucze prywatne lokalnie. Każdy powiernik następnie potwierdza zachowanie klucza ze swojego konta MR Panelu. Po wszystkich potwierdzeniach komisja sprawdza gotowość ponownie.</p>}
             <ul>
                 {BELENIOS_STEPS.map(step => <React.Fragment key={step}>
                     {step === 'BELENIOS_VALIDATED' && progress && <>
@@ -240,7 +253,8 @@ export async function TrusteesTab(props: ElectionTabProps): Promise<React.ReactN
             </ul>
             {access.canManage && <BeleniosActions electionId={election.id}
                                                   canSetup={state === 'READY' && !done.has('BELENIOS_VALIDATED')}
-                                                  canSync={hasVoting && (state === 'READY' || state === 'VOTING')}
+                                                  waitingForTrustees={waitingForTrustees}
+                                                  canSync={hasVoting && done.has('SETUP_VERIFIED') && (state === 'READY' || state === 'VOTING')}
                                                   canTally={hasVoting && state === 'VOTING_CLOSED'}
                                                   canFetch={hasVoting && state === 'VOTING_CLOSED'}/>}
         </Card>}

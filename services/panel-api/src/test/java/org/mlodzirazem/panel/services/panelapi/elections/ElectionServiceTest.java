@@ -55,6 +55,17 @@ class ElectionServiceTest extends ElectionTestBase {
     }
 
     @Test
+    void bodyAndSupplementaryElectionsCanBeNationalAndDraftScopeCanBeCleared() {
+        for (ElectionKind kind : List.of(ElectionKind.BODY, ElectionKind.SUPPLEMENTARY)) {
+            Election national = elections.createDraft(new NewElection("Krajowe", kind, null, kkw.getId(), "KKW/90/2026"), chair.getId());
+            assertThat(national.districtBodyId()).isNull();
+            Election district = elections.createDraft(new NewElection("Okregowe", kind, district("mazowieckie").getId(), kkw.getId(), "KKW/91/2026"), chair.getId());
+            Election changed = elections.updateDraft(district.id(), new UpdateElection(null, null, null, true), chair.getId());
+            assertThat(changed.districtBodyId()).isNull();
+        }
+    }
+
+    @Test
     void anElectionRunsFromDraftToReadyAndEveryStepIsAnEvent() {
         Election election = nominationsOpen();
 
@@ -171,8 +182,8 @@ class ElectionServiceTest extends ElectionTestBase {
             "KKW_BODY_INVALID");
         assertCode(() -> elections.createDraft(new NewElection("Wybory", ElectionKind.DISTRICT_ASSEMBLY, null,
             kkw.getId(), "KKW/1/2026"), chair.getId()), RuleViolationException.class, "DISTRICT_REQUIRED");
-        assertCode(() -> elections.createDraft(new NewElection("Wybory", ElectionKind.BODY, district("slaskie").getId(),
-            kkw.getId(), "KKW/1/2026"), chair.getId()), RuleViolationException.class, "DISTRICT_NOT_ALLOWED");
+        assertThat(elections.createDraft(new NewElection("Wybory do ZO", ElectionKind.BODY, district("slaskie").getId(),
+            kkw.getId(), "KKW/1/2026"), chair.getId()).districtBodyId()).isEqualTo(district("slaskie").getId());
         assertThat(elections.createDraft(new NewElection("Wybory okregu", ElectionKind.DISTRICT_ASSEMBLY,
             district("slaskie").getId(), kkw.getId(), "KKW/1/2026"), chair.getId()).districtBodyId())
             .isEqualTo(district("slaskie").getId());

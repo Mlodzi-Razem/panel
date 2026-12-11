@@ -84,6 +84,8 @@ export const electionScheduleSchema = z.object({
     votingOpenAt: z.string().nullish(),
     votingCloseAt: z.string().nullish(),
     resultsAnnouncementAt: z.string().nullish(),
+    campaignEndAt: z.string().nullish(),
+    nominationsOnAnnouncement: z.boolean().optional(),
 });
 export type ElectionSchedule = z.infer<typeof electionScheduleSchema>;
 
@@ -218,6 +220,8 @@ export const candidacySchema = z.object({
     decisionReference: z.string().nullish(),
     decisionReason: z.string().nullish(),
     parityGroup: parityGroupSchema.nullish(),
+    withdrawnAt: z.string().nullish(),
+    withdrawalReason: z.string().nullish(),
 });
 export type Candidacy = z.infer<typeof candidacySchema>;
 
@@ -314,13 +318,14 @@ export type CreateElectionInput = {
     title?: string;
     kind: ElectionKind;
     districtBodyId?: number;
-    kkwBodyId: number;
+    kkwBodyId?: number;
     decisionReference?: string;
 };
 
 export type UpdateElectionInput = {
     title?: string;
     districtBodyId?: number;
+    clearDistrict?: boolean;
     decisionReference?: string;
 };
 
@@ -383,3 +388,11 @@ export const ELECTIONS_PERMISSIONS = {
     manage: 'ELECTIONS_MANAGE',
     trustee: 'ELECTIONS_TRUSTEE',
 } as const;
+
+// e-KKW workflow fields, sharing the native election schemas.
+export const scheduleFields = ['nominationsOpenAt','nominationsCloseAt','campaignEndAt','votingOpenAt','votingCloseAt'] as const;
+export const groups = PARITY_GROUPS;
+export const kinds = ELECTION_KINDS;
+export const states = ELECTION_STATES;
+export const scheduleSchema = electionScheduleSchema;
+export const questionSchema = electionQuestionSchema;

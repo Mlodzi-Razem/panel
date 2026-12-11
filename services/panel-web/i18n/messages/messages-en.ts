@@ -370,7 +370,6 @@ const enMessages = {
         logout: "Logout"
     },
     menu: {
-        elections: "Elections",
         skipToContent: "Skip to content",
         panel: "Panel",
         navigation: "Main navigation",
@@ -388,6 +387,9 @@ const enMessages = {
         suspensions: "Suspensions",
         changeRequests: "Change requests",
         ending: "Ending this year",
+        elections: "Elections",
+        kkwPanel: "Electoral commission",
+        electionRequests: "Election requests",
         bodies: "Bodies",
         fees: "Fees",
         cockpit: "Finance cockpit",

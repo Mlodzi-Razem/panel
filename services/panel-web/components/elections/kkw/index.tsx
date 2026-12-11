@@ -16,6 +16,7 @@
  */
 
 import React from "react";
+import electionStyles from "../Elections.module.scss";
 import { getTranslations } from "next-intl/server";
 import {
     EditElectionForm,
@@ -32,11 +33,12 @@ import { Badge, Card, DescriptionList, Muted, Notice, TableWrap } from "@/compon
 import { getParity, getRollPreview, listElectionEvents } from "@/panel-api/elections/elections";
 import { MANUAL_TARGET_STATES, NEXT_STATES } from "@/panel-api/elections/types";
 import type { ElectionSchedule, RollPreview } from "@/panel-api/elections/types";
+import {getKkwAdmin} from "@/panel-api/elections/workflow";
 import { listBodies } from "@/panel-api/members/bodies";
 
 const SCHEDULE_FIELDS = [
-    'nominationsOpenAt', 'nominationsCloseAt', 'verificationDeadlineAt',
-    'votingOpenAt', 'votingCloseAt', 'resultsAnnouncementAt',
+    'nominationsOpenAt', 'nominationsCloseAt', 'campaignEndAt',
+    'votingOpenAt', 'votingCloseAt',
 ] as const satisfies readonly (keyof ElectionSchedule)[];
 
 const TIMELINE_FIELDS = ['silenceFrom', 'silenceUntil', 'resultDeadline', 'appealsUntil', 'rulingUntil'] as const;
@@ -65,6 +67,7 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
 
     const parity = parameters && access.commission ? await getParity(election.id) : null;
     const notSet = t("kkw.facts.notSet");
+    const workflow=access.commission?await getKkwAdmin(election.id):null;
 
     return <>
         {!bodiesResult.ok && <ApiErrorNotice error={bodiesResult.error}/>}
@@ -78,6 +81,7 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
                 {election.districtBodyId != null &&
                     <Fact label={t("kkw.facts.district")}>{bodyName(election.districtBodyId)}</Fact>}
                 <Fact label={t("kkw.facts.decisionReference")}>{election.decisionReference || notSet}</Fact>
+                {workflow?.ok&&workflow.data.requester&&<Fact label="Osoba zgłaszająca wybory">{workflow.data.requester.name}</Fact>}
                 <Fact label={t("kkw.facts.createdAt")}><FormattedDate value={election.createdAt}/></Fact>
             </DescriptionList>
             {access.canManage && election.state === 'DRAFT' && bodiesResult.ok &&
@@ -86,10 +90,10 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
 
         <Card title={t("kkw.sections.schedule")}>
             {editable
-                ? <ScheduleForm electionId={election.id} schedule={election.schedule}/>
+                ? <ScheduleForm election={election}/>
                 : <DescriptionList>
                     {SCHEDULE_FIELDS.map(field => <Fact key={field} label={t(`kkw.schedule.${field}`)}>
-                        {election.schedule[field] ? <FormattedDate value={election.schedule[field]}/> : notSet}
+                        {field==='nominationsOpenAt'&&election.schedule.nominationsOnAnnouncement&&!election.schedule[field]?'Od ogłoszenia uchwały':election.schedule[field] ? <FormattedDate value={election.schedule[field]}/> : notSet}
                     </Fact>)}
                 </DescriptionList>}
         </Card>
@@ -106,13 +110,9 @@ export async function KkwOverviewTab({election, access, detail}: ElectionTabProp
                 <Fact label={t("kkw.parameters.ballotMode")}>
                     {election.ballotMode ? t(`kkw.parameters.ballotModes.${election.ballotMode}`) : notSet}
                 </Fact>
-                <Fact label={t("kkw.parameters.tieRule")}>{t(`kkw.parameters.tieRules.${parameters.tieRule}`)}</Fact>
-                <Fact label={t("kkw.parameters.minTurnoutPercent")}>
-                    {parameters.minTurnoutPercent ?? notSet}
-                </Fact>
             </DescriptionList>}
             {!parameters && !editable && <Muted>{notSet}</Muted>}
-            {editable && bodiesResult.ok && <ParametersForm election={election} bodies={bodies}/>}
+            {editable && bodiesResult.ok && <ParametersForm election={election} bodies={bodies} request={workflow?.ok?workflow.data.linkedRequest:null} parity={parity?.ok?parity.data:null}/>}
         </Card>
 
         {ballot && <Card title={t("kkw.sections.ballot")}>
@@ -255,12 +255,12 @@ export async function KkwTimelineTab({election, detail}: ElectionTabProps): Prom
         <Card title={t("kkw.sections.events")}>
             {!result.ok && <ApiErrorNotice error={result.error}/>}
             {result.ok && events.length === 0 && <Muted>{t("kkw.events.empty")}</Muted>}
-            {events.length > 0 && <ol>
-                {events.map(event => <li key={event.id}>
-                    <strong>
+            {events.length > 0 && <ol className={electionStyles.historyList}>
+                {events.map(event => <li key={event.id} className={electionStyles.historyItem}>
+                    <div className={electionStyles.historyHead}><strong>
                         {t.has(`kkw.eventTypes.${event.type}`) ? t(`kkw.eventTypes.${event.type}`) : event.type}
                     </strong>
-                    {' '}<Muted><FormattedDate value={event.createdAt}/></Muted>
+                    <Muted><FormattedDate value={event.createdAt}/></Muted></div>
                     {event.actorName && <div>{event.actorName}</div>}
                     {event.decisionReference && <div>
                         {t("fields.decisionReference")}: {event.decisionReference}

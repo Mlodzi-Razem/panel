@@ -159,3 +159,7 @@ export async function fetchElectionProtocol(electionId: number): Promise<Respons
         return new Response(null, {status: 503});
     }
 }
+
+const keyConfirmationSchema=z.array(z.object({memberId:z.number(),confirmedAt:z.string()}));
+export const getKeyConfirmations=(id:number)=>apiCall({method:'GET',path:`${base(id)}/trustees/key-confirmations`},keyConfirmationSchema);
+export const confirmTrusteeKey=(id:number)=>apiCall({method:'POST',path:`${base(id)}/trustees/key-confirmations`,body:{}},keyConfirmationSchema);

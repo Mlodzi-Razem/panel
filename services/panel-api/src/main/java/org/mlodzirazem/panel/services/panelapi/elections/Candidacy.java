@@ -35,6 +35,8 @@ public record Candidacy(
     @Nullable Instant decidedAt,
     @Nullable String decisionReference,
     @Nullable String decisionReason,
-    @Nullable ParityGroup parityGroup
+    @Nullable ParityGroup parityGroup,
+    @Nullable Instant withdrawnAt,
+    @Nullable String withdrawalReason
 ) {
 }

@@ -1,0 +1,11 @@
+# e-KKW — aktualizacja 58
+
+- Nowe wybory mają jawny zakres krajowy lub okręgowy. Dla typu BODY i SUPPLEMENTARY zakres krajowy oznacza brak districtBodyId. W szkicu można wyczyścić okręg, o ile nie ma już parametrów ani zatwierdzonego wniosku. We wnioskach organy krajowe są opisane i wyświetlane przed okręgowymi.
+- Po podaniu końca zgłoszeń formularz proponuje 72 godziny do końca kampanii, co najmniej 24 godziny ciszy przed głosowaniem i co najmniej 24 godziny głosowania. To edytowalna propozycja, nie norma regulaminowa. Czas Europe/Warsaw, rzeczywiste odstępy; niejednoznaczne godziny są pomijane. Zapis nadal waliduje harmonogram.
+- Podgląd parytetu wykorzystuje floor(pełny skład / 2)+1. W wyborach uzupełniających backend uwzględnia obsadzone mandaty. We wniosku okręgowym o wybory zwyczajne podgląd zakłada wybór całego składu, którego liczebność potwierdza komisja.
+- Remis i próg frekwencji nie są edytowane w uproszczonym formularzu. Nowe wybory: KKW_DECISION i brak progu. Istniejące wartości zachowane; mechanizm rozstrzygania rzeczywistego remisu pozostaje.
+- Historia wyborów, wniosków i wersji latarników: karty, czytelne daty, subtelne przejścia, respektowanie prefers-reduced-motion.
+- Belenios: pierwsze wywołanie setup przygotowuje szkic. Powiernicy kończą natywną procedurę kluczy w Beleniosie, zachowują klucze prywatne poza MR Panelem, następnie każdy zalogowany powiernik osobno potwierdza ich zachowanie. Kolejne wywołanie setup zatwierdza szkic dopiero przy trusteesReady, credentialsReady i wszystkich potwierdzeniach. Ponowienie nie resetuje wykonanych kroków. Potwierdzenie jest oświadczeniem, nie dowodem posiadania kopii klucza; faktyczna zdolność do deszyfrowania jest weryfikowana przez Beleniosa. Dystrybucja indywidualnych odnośników do natywnego interfejsu Beleniosa pozostaje po jego stronie. Wcześniej zatwierdzone wybory nie są cofane.
+- Migracja 0.0.58.00 dodaje wyłącznie tabelę potwierdzeń, bez materiału kryptograficznego. Nie modyfikuj poprzednich migracji.
+
+Sprawdzone: kompilator TypeScript, 8 przypadków generatora harmonogramu, git diff --check, git apply --check. Dodano testy regresji Javy, nie uruchomiono ich w środowisku bez JDK 25/Dockera. Wymaga testów z rzeczywistym Beleniosem i PostgreSQL oraz przeglądarką.

@@ -101,9 +101,9 @@ class DefaultElectionService implements ElectionService {
     private static final String SELECT_ELECTION = """
         SELECT id, title, kind, district_body_id, kkw_body_id, decision_reference, state,
                nominations_open_at, nominations_close_at, verification_deadline_at, voting_open_at,
-               voting_close_at, results_announcement_at, trustee_threshold, belenios_uuid, election_fingerprint,
+               voting_close_at, results_announcement_at, campaign_end_at, trustee_threshold, belenios_uuid, election_fingerprint,
                created_at, target_body_id, seats_to_fill, seats_full, roll_date, blank_vote, tie_rule,
-               min_turnout_percent, parameters_set_at, ballot_mode
+               min_turnout_percent, parameters_set_at, ballot_mode, nominations_on_announcement
         FROM elections
         """;
 
@@ -111,7 +111,7 @@ class DefaultElectionService implements ElectionService {
         SELECT c.id, c.election_id, c.question_id, c.candidate_member_id,
                m.preferred_name_first || ' ' || m.preferred_name_last AS candidate_name,
                c.submitted_by_member_id, c.submitted_at, c.consent_at, c.verification_decision,
-               c.verification_decided_at, c.verification_decision_reference, c.verification_reason, c.parity_group
+               c.verification_decided_at, c.verification_decision_reference, c.verification_reason, c.parity_group, c.withdrawn_at, c.withdrawal_reason
         FROM election_candidacies c
                  JOIN members m ON m.id = c.candidate_member_id
         WHERE c.election_id = :election
@@ -216,10 +216,16 @@ class DefaultElectionService implements ElectionService {
             }
         }
 
-        if (command.districtBodyId() != null) {
-            Long value = checkedDistrict(election.kind(), command.districtBodyId());
-
-            if (!command.districtBodyId().equals(district)) {
+        if (command.clearDistrict() || command.districtBodyId() != null) {
+            if (command.clearDistrict() && command.districtBodyId() != null) {
+                throw new RuleViolationException("DISTRICT_INVALID", "Wybierz jeden zakres wyborów.");
+            }
+            Long value = checkedDistrict(election.kind(), command.clearDistrict() ? null : command.districtBodyId());
+            if (!Objects.equals(value, district)) {
+                if (election.parameters() != null || Boolean.TRUE.equals(jdbc.sql("SELECT EXISTS (SELECT 1 FROM kkw_requests WHERE election_id=:id)")
+                    .param("id", electionId).query(Boolean.class).single())) {
+                    throw new ConflictException("DISTRICT_LOCKED", "Zakres wyborów jest związany z parametrami lub zatwierdzonym wnioskiem. Utwórz nowy szkic.");
+                }
                 district = value;
                 changed.add("districtBodyId");
             }
@@ -266,6 +272,12 @@ class DefaultElectionService implements ElectionService {
         addIfChanged(changed, "votingCloseAt", old.votingCloseAt(), schedule.votingCloseAt());
         addIfChanged(changed, "resultsAnnouncementAt", old.resultsAnnouncementAt(), schedule.resultsAnnouncementAt());
 
+        addIfChanged(changed, "campaignEndAt", old.campaignEndAt(), schedule.campaignEndAt());
+        if (old.nominationsOnAnnouncement() != schedule.nominationsOnAnnouncement()) changed.add("nominationsOnAnnouncement");
+        if (election.state() != ElectionState.DRAFT && (old.nominationsOnAnnouncement() != schedule.nominationsOnAnnouncement()
+            || (old.nominationsOnAnnouncement() && !Objects.equals(old.nominationsOpenAt(), schedule.nominationsOpenAt()))))
+            throw new ConflictException("NOMINATIONS_MODE_LOCKED", "Nie można zmienić trybu otwarcia po ogłoszeniu wyborów.");
+
         if (changed.isEmpty()) {
             return election;
         }
@@ -283,15 +295,18 @@ class DefaultElectionService implements ElectionService {
                 voting_open_at = CAST(:votingOpenAt AS TIMESTAMPTZ),
                 voting_close_at = CAST(:votingCloseAt AS TIMESTAMPTZ),
                 results_announcement_at = CAST(:resultsAnnouncementAt AS TIMESTAMPTZ),
+                campaign_end_at = CAST(:campaignEndAt AS TIMESTAMPTZ),
+                nominations_on_announcement = :onAnnouncement,
                 updated_at = now()
             WHERE id = :id
             """).param("id", electionId);
-        update = ts(update, "nominationsOpenAt", schedule.nominationsOpenAt());
+        update = ts(update, "nominationsOpenAt", schedule.nominationsOpenAt()).param("onAnnouncement", schedule.nominationsOnAnnouncement());
         update = ts(update, "nominationsCloseAt", schedule.nominationsCloseAt());
         update = ts(update, "verificationDeadlineAt", schedule.verificationDeadlineAt());
         update = ts(update, "votingOpenAt", schedule.votingOpenAt());
         update = ts(update, "votingCloseAt", schedule.votingCloseAt());
         update = ts(update, "resultsAnnouncementAt", schedule.resultsAnnouncementAt());
+        update = ts(update, "campaignEndAt", schedule.campaignEndAt());
         update.update();
 
         logEvent(electionId, ElectionEventType.SCHEDULE_SET, actorMemberId, changed, Map.of(), reason, reference);
@@ -371,7 +386,14 @@ class DefaultElectionService implements ElectionService {
         String reference = optionalText(command.decisionReference(), "DECISION_REFERENCE", 200);
 
         switch (target) {
-            case NOMINATIONS_OPEN -> requireReadyToOpenNominations(election);
+            case NOMINATIONS_OPEN -> {
+                ElectionSchedule s = election.schedule();
+                if (s.nominationsOnAnnouncement()) {
+                    var announced = ElectionSchedule.simplified(clock.instant(), s.nominationsCloseAt(), s.campaignEndAt(), s.votingOpenAt(), s.votingCloseAt(), true);
+                    election = setSchedule(electionId, new ScheduleChange(announced, null, null), actorMemberId);
+                }
+                requireReadyToOpenNominations(election);
+            }
             case READY -> {
                 requireAllCandidaciesDecided(electionId);
                 requireRollFrozen(election);
@@ -494,6 +516,7 @@ class DefaultElectionService implements ElectionService {
         Election election = load(electionId, true);
         Candidacy candidacy = candidacy(electionId, candidacyId);
 
+        if (candidacy.withdrawnAt() != null) throw new ConflictException("CANDIDACY_WITHDRAWN", "Kandydatura została wycofana.");
         if (candidacy.candidateMemberId() != actorMemberId) {
             throw new ForbiddenException("Only the candidate can give the consent");
         }
@@ -521,6 +544,11 @@ class DefaultElectionService implements ElectionService {
     public Candidacy verifyCandidacy(long electionId, long candidacyId, VerifyCandidacy command, long actorMemberId) {
         Election election = load(electionId, true);
         Candidacy candidacy = candidacy(electionId, candidacyId);
+
+        if (candidacy.withdrawnAt() != null) throw new ConflictException("CANDIDACY_WITHDRAWN", "Kandydatura została wycofana.");
+        if (candidacy.candidateMemberId() == actorMemberId) {
+            throw new ForbiddenException("Nie można rozpatrywać własnej kandydatury");
+        }
 
         if (election.state() != ElectionState.VERIFICATION) {
             throw new ConflictException("ELECTION_NOT_IN_VERIFICATION", "The election is not in the verification stage");
@@ -759,6 +787,9 @@ class DefaultElectionService implements ElectionService {
         }
 
         long targetId = command.targetBodyId();
+        Integer mismatch = jdbc.sql("SELECT COUNT(*) FROM kkw_requests WHERE election_id=:id AND (target_id<>:target OR seats IS DISTINCT FROM :seats)")
+            .param("id", electionId).param("target", targetId).param("seats", command.seatsToFill(), Types.INTEGER).query(Integer.class).single();
+        if (mismatch != null && mismatch > 0) throw new RuleViolationException("KKW_REQUEST_PARAMETERS_MISMATCH", "Organ i liczba mandatów muszą odpowiadać zatwierdzonemu wnioskowi.");
         TBody target = bodies.findById(targetId).orElseThrow(() -> new NotFoundException("Body", targetId));
         BodyKind kind = kindOf(target);
 
@@ -1298,7 +1329,7 @@ class DefaultElectionService implements ElectionService {
 
     private void requireAllCandidaciesDecided(long electionId) {
         Integer undecided = jdbc.sql("SELECT COUNT(*) FROM election_candidacies WHERE election_id = :id"
-                + " AND verification_decision IS NULL")
+                + " AND verification_decision IS NULL AND withdrawn_at IS NULL")
                                 .param("id", electionId)
                                 .query(Integer.class)
                                 .single();
@@ -1411,9 +1442,10 @@ class DefaultElectionService implements ElectionService {
     }
 
     private @Nullable Long checkedDistrict(ElectionKind kind, @Nullable Long districtBodyId) {
-        if (kind != ElectionKind.DISTRICT_ASSEMBLY) {
+        if ((kind == ElectionKind.SUPPLEMENTARY || kind == ElectionKind.BODY) && districtBodyId == null) return null;
+        if (kind != ElectionKind.DISTRICT_ASSEMBLY && kind != ElectionKind.SUPPLEMENTARY && kind != ElectionKind.BODY) {
             if (districtBodyId != null) {
-                throw new RuleViolationException("DISTRICT_NOT_ALLOWED", "Only a district assembly election has a district");
+                throw new RuleViolationException("DISTRICT_NOT_ALLOWED", "Only elections to organs, district assemblies or supplementary elections have a district");
             }
 
             return null;
@@ -1511,7 +1543,7 @@ class DefaultElectionService implements ElectionService {
                 instant(rs, "verification_deadline_at"),
                 instant(rs, "voting_open_at"),
                 instant(rs, "voting_close_at"),
-                instant(rs, "results_announcement_at")),
+                instant(rs, "results_announcement_at"), instant(rs, "campaign_end_at"), rs.getBoolean("nominations_on_announcement")),
             rs.getInt("trustee_threshold"),
             rs.getString("belenios_uuid"),
             rs.getString("election_fingerprint"),
@@ -1545,6 +1577,7 @@ class DefaultElectionService implements ElectionService {
             instant(rs, "verification_decided_at"),
             rs.getString("verification_decision_reference"),
             rs.getString("verification_reason"),
-            rs.getString("parity_group") == null ? null : ParityGroup.valueOf(rs.getString("parity_group")));
+            rs.getString("parity_group") == null ? null : ParityGroup.valueOf(rs.getString("parity_group")),
+            instant(rs, "withdrawn_at"), rs.getString("withdrawal_reason"));
     }
 }

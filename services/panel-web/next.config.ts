@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
     experimental: {
         viewTransition: true,
         optimizePackageImports: ["@phosphor-icons/react"],
-        serverActions: {bodySizeLimit: '12mb'},
+        serverActions: {bodySizeLimit: '16mb'},
     }
 };
 

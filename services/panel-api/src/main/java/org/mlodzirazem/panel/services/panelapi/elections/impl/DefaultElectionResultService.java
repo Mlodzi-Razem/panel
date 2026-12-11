@@ -489,7 +489,7 @@ class DefaultElectionResultService implements ElectionResultService {
 
     private List<Candidacy> acceptedCandidacies(Election election, ElectionQuestion question) {
         return elections.candidacies(election.id()).stream()
-                        .filter(c -> c.questionId() == question.id() && c.decision() == VerificationDecision.ACCEPTED)
+                        .filter(c -> c.questionId() == question.id() && c.decision() == VerificationDecision.ACCEPTED && c.withdrawnAt() == null)
                         .toList();
     }
 

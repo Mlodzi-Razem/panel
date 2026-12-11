@@ -1,0 +1,86 @@
+/*!
+ * Copyright (C) 2026 Stowarzyszenie Młodzi Razem
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-4); }
+.metric { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-5); display: grid; gap: var(--space-2); }
+.metric span, .muted { color: var(--color-text-muted); font-size: .875rem; }
+.metric strong { font-size: 1.8rem; font-weight: 650; color: var(--color-text); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--space-4); }
+.stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: var(--space-3); }
+.field { display: grid; gap: var(--space-1); font-size: .875rem; font-weight: 500; }
+.field input { min-width: 0; width: 100%; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: inherit; font: inherit; }
+.subcard { padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-3); }
+.inline { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.nav { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.nav a { color: var(--color-primary); text-decoration: underline; }
+
+.field select { min-width: 0; width: 100%; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: inherit; font: inherit; }
+fieldset.field {min-width:0; border: 1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-2);}
+
+.parityGrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);}
+.parityGrid > div {display:grid;gap:var(--space-1);padding:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-md);}
+.parityGrid strong {font-size:1.35rem;font-variant-numeric:tabular-nums;}
+.proposalDates {display:grid;gap:var(--space-2);margin:0;}
+.proposalDates > div {display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);}
+.proposalDates dd {margin:0;font-weight:600;}
+.proposalButton {align-self:flex-start;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);border-radius:var(--radius-md);padding:var(--space-3);font:inherit;font-weight:600;cursor:pointer;}
+.proposalButton:hover {border-color:var(--color-primary);}
+.historyList {list-style:none;padding:0;margin:0;display:grid;gap:var(--space-3);}
+.historyItem {position:relative;display:grid;gap:var(--space-2);padding:var(--space-4);border:1px solid var(--color-border);border-inline-start:3px solid var(--color-primary);border-radius:var(--radius-md);overflow-wrap:anywhere;}
+.historyHead {display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);align-items:baseline;}
+.historyHead time {font-size:.875rem;color:var(--color-text-muted);}
+.historyDisclosure {border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-3);}
+.historyDisclosure summary {cursor:pointer;font-weight:600;}
+@keyframes reveal {from {opacity:0;transform:translateY(5px);}to {opacity:1;transform:translateY(0);}}
+@media (prefers-reduced-motion:no-preference) {
+  .reveal,.historyItem,.historyDisclosure[open] > :not(summary) {animation:reveal 180ms ease-out both;}
+  .proposalButton,.field input,.field select,.subcard,.historyItem {transition:border-color 160ms ease,box-shadow 160ms ease,background-color 160ms ease;}
+  .field input:focus-visible,.field select:focus-visible,.proposalButton:focus-visible {outline:2px solid var(--color-primary);outline-offset:2px;}
+}
+
+.silenceField { gap: var(--space-2); }
+.silenceDuration { font-size: 1.65rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.silenceValid { background: color-mix(in srgb, #27985d 9%, var(--color-surface)); border-color: color-mix(in srgb, #27985d 45%, var(--color-border)); }
+.silenceInvalid { background: color-mix(in srgb, #d84545 9%, var(--color-surface)); border-color: color-mix(in srgb, #d84545 45%, var(--color-border)); }
+
+// Keep the parity card independent of the height of individual form controls.
+.parameterLayout {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--space-5);align-items:start;}
+.parameterFields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4) var(--space-5);align-items:start;min-width:0;}
+.parameterWide {grid-column:1 / -1;min-width:0;}
+.parameterParity {min-width:0;align-self:start;}
+.parameterParity .parityGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));}
+@media (max-width: 1000px) {.parameterLayout {grid-template-columns:minmax(0,1fr);}}
+@media (max-width: 580px) {.parameterFields {grid-template-columns:minmax(0,1fr);}}
+
+.portalActions {display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-top:var(--space-3);}
+.portalActions a {white-space:normal;text-align:center;}
+.openEnrollment {display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control-height);padding:0 1.1rem;border-radius:var(--radius-pill);border:1px solid color-mix(in srgb,var(--success-strong) 35%,var(--color-border));background:var(--color-success-bg);color:var(--success-strong);font-size:.9rem;font-weight:550;text-align:center;}
+.openEnrollment::before {content:"";width:.5rem;height:.5rem;flex-shrink:0;border-radius:50%;background:currentColor;}
+
+.graphicField {display:grid;gap:var(--space-2);min-width:0;}
+.graphicPicker {display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);border:1px dashed var(--color-border-strong);border-radius:var(--radius-lg);background:var(--color-surface);min-width:0;}
+.graphicPicker:focus-within {border-color:var(--color-primary);box-shadow:0 0 0 3px var(--color-focus);}
+.graphicInput {width:100%;min-width:0;max-width:100%;font:inherit;font-size:.875rem;color:var(--color-text);cursor:pointer;}
+.graphicInput::file-selector-button {min-height:var(--control-height);padding:0 1.1rem;margin-inline-end:var(--space-3);border:1px solid var(--color-border-strong);border-radius:var(--radius-pill);background:var(--color-surface);color:var(--color-text);font:inherit;font-weight:550;cursor:pointer;}
+.graphicInput:hover::file-selector-button {border-color:var(--color-primary);background:var(--gray-50);}
+.graphicInput:focus-visible {outline:2px solid var(--color-primary);outline-offset:3px;border-radius:var(--radius-sm);}
+.graphicError {color:var(--color-danger);font-size:.85rem;}
+@media (prefers-reduced-motion:no-preference) {.graphicPicker,.graphicInput::file-selector-button {transition:var(--transition-all);}}
+
+.candidacySection {display:flex;flex-direction:column;gap:var(--space-3);}
+.candidacySection + .candidacySection {border-top:1px solid var(--color-border);padding-top:var(--space-4);}

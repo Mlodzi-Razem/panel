@@ -18,7 +18,6 @@
 import React from "react";
 import { getTranslations } from "next-intl/server";
 import CandidaciesList from "@/components/elections/candidacies/CandidaciesList";
-import SubmitCandidacyForm from "@/components/elections/candidacies/SubmitCandidacyForm";
 import type { ElectionTabProps } from "@/components/elections/tabProps";
 import ApiErrorNotice from "@/components/members/ApiErrorNotice";
 import { Card } from "@/components/page/Page";
@@ -34,12 +33,11 @@ export async function CandidaciesTab({election, access, detail, memberId}: Elect
     }
 
     return <>
-        {election.state === 'NOMINATIONS_OPEN' &&
-            <SubmitCandidacyForm electionId={election.id} questions={detail.questions} memberId={memberId}/>}
         <Card title={t("title")}>
             <CandidaciesList electionId={election.id}
                              candidacies={result.data}
                              questions={detail.questions.map(q => ({id: q.id, title: q.title}))}
+                             currentMemberId={memberId}
                              canManage={access.canManage}
                              verifying={election.state === 'VERIFICATION'}/>
         </Card>

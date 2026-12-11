@@ -125,6 +125,23 @@ class ElectionBeleniosTest extends ElectionTestBase {
         return move(election.id(), ElectionState.READY);
     }
 
+    private void prepareAwaitingConfirmations(Election election) {
+        assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId()))
+            .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("code", "SETUP_AWAITING_PARTICIPANTS");
+    }
+
+    private void confirmAllKeys(Election election) {
+        for (ElectionTrustee trustee : elections.trustees(election.id())) {
+            if (trustee.role() == TrusteeRole.TRUSTEE) belenios.confirmKey(election.id(), trustee.memberId());
+        }
+    }
+
+    private Election setupConfirmed(Election election) {
+        prepareAwaitingConfirmations(election);
+        confirmAllKeys(election);
+        return belenios.setup(election.id(), chair.getId());
+    }
+
     private List<String> types(long electionId) {
         return elections.events(electionId).stream().map(ElectionEvent::type).toList();
     }
@@ -133,7 +150,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
     void theSetupBuildsTheDraftStepByStepAndIsIdempotent() {
         Election election = readyElection();
 
-        Election verified = belenios.setup(election.id(), chair.getId());
+        Election verified = setupConfirmed(election);
 
         assertThat(verified.beleniosUuid()).isEqualTo(UUID);
         assertThat(types(election.id())).contains("BELENIOS_DRAFT_CREATED", "BELENIOS_QUESTIONS_SET",
@@ -165,7 +182,17 @@ class ElectionBeleniosTest extends ElectionTestBase {
 
         when(CLIENT.draftStatus(UUID)).thenReturn(status(true, true));
 
+        prepareAwaitingConfirmations(election);
+        assertThatThrownBy(() -> belenios.confirmKey(election.id(), kandydat.getId()))
+            .isInstanceOf(org.mlodzirazem.panel.services.panelapi.core.error.ForbiddenException.class);
+        long trustee = elections.trustees(election.id()).stream().filter(x -> x.role() == TrusteeRole.TRUSTEE).findFirst().orElseThrow().memberId();
+        belenios.confirmKey(election.id(), trustee);
+        assertThat(belenios.confirmKey(election.id(), trustee)).hasSize(1);
+        prepareAwaitingConfirmations(election);
+        verify(CLIENT, never()).validateDraft(anyString(), any());
+        confirmAllKeys(election);
         assertThat(belenios.setup(election.id(), chair.getId()).beleniosUuid()).isEqualTo(UUID);
+        verify(CLIENT, times(1)).resetTrustees(UUID, "t1");
         assertThat(types(election.id())).contains("BELENIOS_VALIDATED", "SETUP_VERIFIED");
         verify(CLIENT, times(1)).createDraft(any());
     }
@@ -175,7 +202,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
         Election election = readyElection();
         when(CLIENT.draftStatus(UUID)).thenReturn(status(true, false)).thenReturn(status(true, true));
 
-        belenios.setup(election.id(), chair.getId());
+        setupConfirmed(election);
         belenios.setup(election.id(), chair.getId());
 
         verify(CLIENT, times(1)).generateCredentials(UUID);
@@ -211,6 +238,9 @@ class ElectionBeleniosTest extends ElectionTestBase {
 
         assertThat(belenios.votingUrl(elections.get(election.id()))).isNull();
 
+        prepareAwaitingConfirmations(election);
+        assertThat(belenios.votingUrl(elections.get(election.id()))).isNull();
+        confirmAllKeys(election);
         belenios.setup(election.id(), chair.getId());
 
         assertThat(belenios.votingUrl(elections.get(election.id()))).isEqualTo("https://wybory.test/elections/u1/");
@@ -219,7 +249,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
     @Test
     void anElectionClosedBeforeItsOpeningDateIsNotTreatedAsFinished() {
         Election election = readyElection();
-        belenios.setup(election.id(), chair.getId());
+        setupConfirmed(election);
         when(CLIENT.autoDates(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
             new BeleniosAdminClient.AutoDates(Instant.now().plusSeconds(3600), Instant.now().plusSeconds(7200), null,
                 null), "a2"));
@@ -235,7 +265,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
     @Test
     void theOpenElectionsFollowTheVotingServerWithoutAnyone() {
         Election election = readyElection();
-        belenios.setup(election.id(), chair.getId());
+        setupConfirmed(election);
         when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
             new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.OPEN, false, null, null), "s1"));
 
@@ -256,7 +286,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
     @Test
     void countingWhileTheVotingServerIsStillOpenIsRefused() {
         Election election = readyElection();
-        belenios.setup(election.id(), chair.getId());
+        setupConfirmed(election);
         when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
             new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.CLOSED, false, null, null), "s1"));
         belenios.sync(election.id(), chair.getId());
@@ -307,7 +337,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
     void theBallotIsAcceptanceWhenTheAcceptedCandidatesFitTheSeats() {
         Election election = readyElection();
 
-        belenios.setup(election.id(), chair.getId());
+        setupConfirmed(election);
 
         assertThat(elections.get(election.id()).ballotMode()).isEqualTo(BallotMode.ACCEPTANCE);
         assertThat(jdbc.queryForList("SELECT reason FROM election_events WHERE election_id = ?"
@@ -325,7 +355,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
         Election election = readyElection();
         jdbc.update("UPDATE elections SET seats_to_fill = 1 WHERE id = ?", election.id());
 
-        belenios.setup(election.id(), chair.getId());
+        setupConfirmed(election);
 
         assertThat(elections.get(election.id()).ballotMode()).isEqualTo(BallotMode.PLURALITY);
 
@@ -352,6 +382,8 @@ class ElectionBeleniosTest extends ElectionTestBase {
         when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
             new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.OPEN, false, null, null), "s1"));
 
+        prepareAwaitingConfirmations(election);
+        confirmAllKeys(election);
         assertThatThrownBy(() -> belenios.setup(election.id(), chair.getId())).isInstanceOf(RuleViolationException.class)
             .hasFieldOrPropertyWithValue("code", "BELENIOS_SETUP_DEFECTIVE");
 
@@ -366,7 +398,7 @@ class ElectionBeleniosTest extends ElectionTestBase {
     @Test
     void theVotingRunsThroughTheTallyToAResultTheCommissionApproves() {
         Election election = readyElection();
-        belenios.setup(election.id(), chair.getId());
+        setupConfirmed(election);
 
         when(CLIENT.electionStatus(UUID)).thenReturn(new BeleniosAdminClient.Versioned<>(
             new BeleniosAdminClient.ElectionStatus(BeleniosAdminClient.ElectionPhase.OPEN, false, null, null), "s1"));

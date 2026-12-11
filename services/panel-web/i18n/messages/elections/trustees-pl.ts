@@ -43,6 +43,7 @@ const trusteesPl: typeof trusteesEn = {
             BELENIOS_CREDENTIALS_GENERATED: "Kody wyborców wygenerowane",
             BELENIOS_TRUSTEES_SET: "Powiernicy ustawieni",
             BELENIOS_DATES_SET: "Terminy ustawione",
+            CREDENTIALS_SECRECY_VERIFIED: "Sprawdzono tajność poświadczeń wyborców",
             BELENIOS_VALIDATED: "Przygotowanie zatwierdzone",
         },
         stepDone: "Gotowe",

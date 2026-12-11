@@ -89,6 +89,8 @@ public class ElectionsController {
     private final ElectionResultService results;
     private final ElectionBeleniosService belenios;
     private final ElectionProtocolService protocols;
+    private final java.time.Clock clock;
+    private final org.mlodzirazem.panel.services.panelapi.elections.KkwWorkflow workflow;
 
     public record CreateElectionRequest(
         @Nullable String title,
@@ -102,7 +104,8 @@ public class ElectionsController {
     public record UpdateElectionRequest(
         @Nullable String title,
         @Nullable Long districtBodyId,
-        @Nullable String decisionReference
+        @Nullable String decisionReference,
+        boolean clearDistrict
     ) {
     }
 
@@ -113,8 +116,10 @@ public class ElectionsController {
         @Nullable Instant votingOpenAt,
         @Nullable Instant votingCloseAt,
         @Nullable Instant resultsAnnouncementAt,
+        @Nullable Instant campaignEndAt,
         @Nullable String reason,
-        @Nullable String decisionReference
+        @Nullable String decisionReference,
+        @Nullable Boolean nominationsOnAnnouncement
     ) {
     }
 
@@ -211,11 +216,10 @@ public class ElectionsController {
             throw ApiException.badRequest("KIND_REQUIRED", "The kind of the election is required", List.of("kind"));
         }
 
-        if (request.kkwBodyId() == null) {
-            throw ApiException.badRequest("KKW_BODY_REQUIRED", "The commission is required", List.of("kkwBodyId"));
-        }
-
-        if (!caller.permissions().canOnBody(PermissionType.ELECTIONS_MANAGE, request.kkwBodyId())) {
+        long commission = workflow.commissionId();
+        if (request.kkwBodyId() != null && request.kkwBodyId() != commission)
+            throw new ForbiddenException("Nieprawidłowa komisja wyborcza.");
+        if (!workflow.canManageCommission(caller.id(), caller.permissions(), commission)) {
             throw new ForbiddenException("ELECTIONS_MANAGE is required for the commission of the election");
         }
 
@@ -223,7 +227,7 @@ public class ElectionsController {
             nullToEmpty(request.title()),
             request.kind(),
             request.districtBodyId(),
-            request.kkwBodyId(),
+            commission,
             nullToEmpty(request.decisionReference())
         ), caller.id());
     }
@@ -240,7 +244,8 @@ public class ElectionsController {
         return new ElectionDetail(election, elections.questions(electionId), trustees,
             new Access(true, canManage(caller, election), commission, participant),
             commission ? elections.roll(electionId) : null,
-            ElectionPlanning.timeline(election.schedule()),
+            ElectionPlanning.timeline(election.schedule(), election.state() == ElectionState.RESULT_PUBLISHED
+                ? elections.events(electionId).stream().filter(e -> e.type().equals("RESULT_PUBLISHED")).map(org.mlodzirazem.panel.services.panelapi.elections.ElectionEvent::createdAt).findFirst().orElse(null) : null),
             commission ? belenios.setupStatus(electionId) : List.of(),
             belenios.votingUrl(election));
     }
@@ -251,20 +256,28 @@ public class ElectionsController {
         manageable(caller, electionId);
 
         return elections.updateDraft(electionId,
-            new UpdateElection(request.title(), request.districtBodyId(), request.decisionReference()), caller.id());
+            new UpdateElection(request.title(), request.districtBodyId(), request.decisionReference(), request.clearDistrict()), caller.id());
     }
 
     @PutMapping("/elections/{id}/schedule")
     public Election schedule(@PathVariable("id") long electionId, @RequestBody ScheduleRequest request) {
         Caller caller = callers.require();
-        manageable(caller, electionId);
-
-        ElectionSchedule schedule = new ElectionSchedule(request.nominationsOpenAt(), request.nominationsCloseAt(),
-            request.verificationDeadlineAt(), request.votingOpenAt(), request.votingCloseAt(),
-            request.resultsAnnouncementAt());
-
+        Election election = manageable(caller, electionId);
+        ElectionSchedule schedule;
+        if (request.nominationsOnAnnouncement() != null) {
+            boolean onAnnouncement = request.nominationsOnAnnouncement();
+            Instant open = onAnnouncement ? (election.state() == ElectionState.DRAFT ? null : election.schedule().nominationsOpenAt()) : request.nominationsOpenAt();
+            schedule = ElectionSchedule.simplified(open, request.nominationsCloseAt(), request.campaignEndAt(), request.votingOpenAt(), request.votingCloseAt(), onAnnouncement);
+            schedule.validateQuarterHours();
+            if (!schedule.complete() || schedule.campaignEndAt() == null)
+                throw ApiException.badRequest("SCHEDULE_INCOMPLETE", "Uzupełnij harmonogram", List.of("schedule"));
+        } else {
+            schedule = new ElectionSchedule(request.nominationsOpenAt(), request.nominationsCloseAt(),
+                request.verificationDeadlineAt(), request.votingOpenAt(), request.votingCloseAt(),
+                request.resultsAnnouncementAt(), request.campaignEndAt());
+        }
         return elections.setSchedule(electionId,
-            new ScheduleChange(schedule, request.reason(), request.decisionReference()), caller.id());
+            new ScheduleChange(schedule, request.reason(), request.decisionReference() == null ? election.decisionReference() : request.decisionReference()), caller.id());
     }
 
     @PutMapping("/elections/{id}/questions")
@@ -303,9 +316,9 @@ public class ElectionsController {
     @GetMapping("/elections/{id}/candidacies")
     public List<Candidacy> candidacies(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        voterReadable(caller, electionId);
-
-        return elections.candidacies(electionId);
+        Election election = voterReadable(caller, electionId);
+        var all = elections.candidacies(electionId);
+        return canRead(caller, election) ? all : all.stream().filter(c -> c.candidateMemberId() == caller.id()).toList();
     }
 
     @PostMapping("/elections/{id}/candidacies")
@@ -322,7 +335,7 @@ public class ElectionsController {
             throw new ForbiddenException("CANDIDACY_SELF_ONLY", "Only the candidate can submit the candidacy");
         }
 
-        return elections.submitCandidacy(electionId, new NewCandidacy(request.questionId(),
+        return workflow.submitNative(electionId, new NewCandidacy(request.questionId(),
             request.candidateMemberId(), request.parityGroup()), caller.id());
     }
 
@@ -402,7 +415,7 @@ public class ElectionsController {
     public List<MandateParity> parityDeclarations(@RequestParam("bodyId") long bodyId) {
         Caller caller = callers.require();
 
-        if (!caller.permissions().canAny(PermissionType.ELECTIONS_READ, PermissionType.ELECTIONS_MANAGE)) {
+        if (!workflow.canReadCommission(caller.id(),caller.permissions(),workflow.commissionId())) {
             throw new ForbiddenException("ELECTIONS_READ is required");
         }
 
@@ -414,7 +427,7 @@ public class ElectionsController {
     public MandateParity declareParity(@RequestBody ParityDeclarationRequest request) {
         Caller caller = callers.require();
 
-        if (!caller.permissions().can(PermissionType.ELECTIONS_MANAGE)) {
+        if (!workflow.canManageCommission(caller.id(),caller.permissions(),workflow.commissionId())) {
             throw new ForbiddenException("ELECTIONS_MANAGE is required");
         }
 
@@ -430,9 +443,8 @@ public class ElectionsController {
     @GetMapping("/elections/{id}/result")
     public @Nullable ElectionResult result(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        voterReadable(caller, electionId);
-
-        return results.result(electionId);
+        Election election = voterReadable(caller, electionId);
+        return canRead(caller, election) || election.state() == ElectionState.RESULT_PUBLISHED ? results.result(electionId) : null;
     }
 
     @GetMapping(value = "/elections/{id}/protocol", produces = MediaType.APPLICATION_PDF_VALUE)
@@ -469,10 +481,24 @@ public class ElectionsController {
     @PostMapping("/elections/{id}/result/approval")
     public ElectionResult approve(@PathVariable("id") long electionId, @RequestBody ApprovalRequest request) {
         Caller caller = callers.require();
-        manageable(caller, electionId);
+        requireVotingEnded(manageable(caller, electionId));
 
         return results.approve(electionId, new ApproveResult(request.decisionReference(), request.termStart(),
             request.confirmedWarnings() == null ? Set.of() : new HashSet<>(request.confirmedWarnings())), caller.id());
+    }
+
+    @GetMapping("/elections/{id}/trustees/key-confirmations")
+    public List<ElectionBeleniosService.KeyConfirmation> keyConfirmations(@PathVariable("id") long electionId) {
+        readable(callers.require(), electionId);
+        return belenios.keyConfirmations(electionId);
+    }
+
+    @PostMapping("/elections/{id}/trustees/key-confirmations")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<ElectionBeleniosService.KeyConfirmation> confirmKey(@PathVariable("id") long electionId) {
+        Caller caller = callers.require();
+        readable(caller, electionId);
+        return belenios.confirmKey(electionId, caller.id());
     }
 
     @PostMapping("/elections/{id}/belenios/setup")
@@ -497,7 +523,7 @@ public class ElectionsController {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Election beleniosTally(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        manageable(caller, electionId);
+        requireVotingEnded(manageable(caller, electionId));
 
         return belenios.requestTally(electionId, caller.id());
     }
@@ -506,7 +532,7 @@ public class ElectionsController {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ElectionResult beleniosResult(@PathVariable("id") long electionId) {
         Caller caller = callers.require();
-        manageable(caller, electionId);
+        requireVotingEnded(manageable(caller, electionId));
 
         return belenios.fetchResult(electionId, caller.id());
     }
@@ -537,6 +563,10 @@ public class ElectionsController {
         return belenios.turnout(electionId);
     }
 
+    private void requireVotingEnded(Election election) {
+        Instant close=election.schedule().votingCloseAt();
+        if(close==null || clock.instant().isBefore(close)) throw new org.mlodzirazem.panel.services.panelapi.core.error.ConflictException("ELECTION_VOTING_NOT_ENDED", "Nie upłynął termin głosowania.");
+    }
     private Election readable(Caller caller, long electionId) {
         Election election = elections.get(electionId);
 
@@ -572,13 +602,12 @@ public class ElectionsController {
         return election;
     }
 
-    private static boolean canRead(Caller caller, Election election) {
-        return caller.permissions().canOnBody(PermissionType.ELECTIONS_READ, election.kkwBodyId())
-            || canManage(caller, election);
+    private boolean canRead(Caller caller, Election election) {
+        return workflow.canReadCommission(caller.id(), caller.permissions(), election.kkwBodyId());
     }
 
-    private static boolean canManage(Caller caller, Election election) {
-        return caller.permissions().canOnBody(PermissionType.ELECTIONS_MANAGE, election.kkwBodyId());
+    private boolean canManage(Caller caller, Election election) {
+        return workflow.canManageCommission(caller.id(), caller.permissions(), election.kkwBodyId());
     }
 
     private static String nullToEmpty(@Nullable String value) {

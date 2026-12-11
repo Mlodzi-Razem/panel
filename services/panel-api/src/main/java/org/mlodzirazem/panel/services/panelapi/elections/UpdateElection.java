@@ -21,6 +21,10 @@ import org.jspecify.annotations.Nullable;
 public record UpdateElection(
     @Nullable String title,
     @Nullable Long districtBodyId,
-    @Nullable String decisionReference
+    @Nullable String decisionReference,
+    boolean clearDistrict
 ) {
+    public UpdateElection(@Nullable String title, @Nullable Long districtBodyId, @Nullable String decisionReference) {
+        this(title, districtBodyId, decisionReference, false);
+    }
 }

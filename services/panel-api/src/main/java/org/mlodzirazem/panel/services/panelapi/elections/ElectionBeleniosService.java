@@ -19,6 +19,7 @@ package org.mlodzirazem.panel.services.panelapi.elections;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.time.Instant;
 
 public interface ElectionBeleniosService {
     Election setup(long electionId, long actorMemberId);
@@ -34,6 +35,12 @@ public interface ElectionBeleniosService {
     Turnout turnout(long electionId);
 
     List<String> setupStatus(long electionId);
+
+    List<KeyConfirmation> keyConfirmations(long electionId);
+
+    List<KeyConfirmation> confirmKey(long electionId, long actorMemberId);
+
+    record KeyConfirmation(long memberId, Instant confirmedAt) {}
 
     record Turnout(int voted, int rollSize) {
     }
